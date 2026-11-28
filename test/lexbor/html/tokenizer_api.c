@@ -478,6 +478,267 @@ TEST_BEGIN(inherit_failure)
 }
 TEST_END
 
+TEST_BEGIN(callback_rewind)
+{
+    size_t len;
+    lxb_status_t status;
+    const lxb_char_t *name;
+    lxb_html_tree_t *tree;
+    lxb_html_token_t *kept;
+    lxb_html_tokenizer_t *tkz;
+
+    static const lxb_char_t html[] = "<p a=b>x</p><div c=d e=f>y</div>";
+
+    kept = NULL;
+
+    tkz = lxb_html_tokenizer_create();
+    status = lxb_html_tokenizer_init(tkz);
+    test_eq(status, LXB_STATUS_OK);
+
+    tree = lxb_html_tree_create();
+    status = lxb_html_tree_init(tree, tkz);
+    test_eq(status, LXB_STATUS_OK);
+
+    lxb_html_tokenizer_callback_token_done_set(tkz, keep_first_p, &kept);
+
+    status = tokenize(tkz, html, sizeof(html) - 1);
+    test_eq(status, LXB_STATUS_OK);
+    test_ne(kept, NULL);
+
+    test_ne(kept->attr_first, NULL);
+    test_eq(kept->attr_first, kept->attr_last);
+
+    name = lxb_html_token_attr_name(kept->attr_first, &len);
+    test_eq_str_n(name, len, "a", 1);
+    test_eq_str_n(kept->attr_first->value, kept->attr_first->value_size,
+                  "b", 1);
+
+    lxb_html_tree_destroy(tree);
+    lxb_html_tokenizer_unref(tkz);
+}
+TEST_END
+
+TEST_BEGIN(callback_assigned)
+{
+    size_t len;
+    lxb_status_t status;
+    const lxb_char_t *name;
+    lxb_html_tree_t *tree;
+    lxb_html_token_t *kept;
+    lxb_html_tokenizer_t *tkz;
+
+    static const lxb_char_t html[] = "<p a=b>x</p><div c=d e=f>y</div>";
+
+    kept = NULL;
+
+    tkz = lxb_html_tokenizer_create();
+    status = lxb_html_tokenizer_init(tkz);
+    test_eq(status, LXB_STATUS_OK);
+
+    tree = lxb_html_tree_create();
+    status = lxb_html_tree_init(tree, tkz);
+    test_eq(status, LXB_STATUS_OK);
+
+    tkz->callback_token_done = keep_first_p;
+    tkz->callback_token_ctx = &kept;
+
+    status = tokenize(tkz, html, sizeof(html) - 1);
+    test_eq(status, LXB_STATUS_OK);
+    test_ne(kept, NULL);
+
+    test_ne(kept->attr_first, NULL);
+    test_eq(kept->attr_first, kept->attr_last);
+
+    name = lxb_html_token_attr_name(kept->attr_first, &len);
+    test_eq_str_n(name, len, "a", 1);
+    test_eq_str_n(kept->attr_first->value, kept->attr_first->value_size,
+                  "b", 1);
+
+    lxb_html_tree_destroy(tree);
+    lxb_html_tokenizer_unref(tkz);
+}
+TEST_END
+
+TEST_BEGIN(callback_assigned_in_tag)
+{
+    size_t len;
+    void *tree_ctx;
+    lxb_status_t status;
+    const lxb_char_t *name;
+    lxb_html_tree_t *tree;
+    lxb_html_token_t *kept;
+    lxb_html_document_t *document;
+    lxb_html_tokenizer_t *tkz;
+    lxb_html_tokenizer_token_f tree_callback;
+
+    static const lxb_char_t first[] = "<p a=b";
+    static const lxb_char_t second[] = ">x</p>";
+    static const lxb_char_t third[] = "<div c=d e=f>y</div><i g=h>z</i>";
+
+    kept = NULL;
+
+    tkz = lxb_html_tokenizer_create();
+    status = lxb_html_tokenizer_init(tkz);
+    test_eq(status, LXB_STATUS_OK);
+
+    document = lxb_html_document_create();
+    test_ne(document, NULL);
+
+    tree = lxb_html_tree_create();
+    status = lxb_html_tree_init(tree, tkz);
+    test_eq(status, LXB_STATUS_OK);
+
+    lxb_html_tokenizer_tree_set(tkz, tree);
+    lxb_html_tokenizer_tags_set(tkz, document->dom_document.tags);
+    lxb_html_tokenizer_attrs_set(tkz, document->dom_document.attrs);
+    lxb_html_tokenizer_attrs_mraw_set(tkz, document->dom_document.text);
+
+    tree_callback = tkz->callback_token_done;
+    tree_ctx = tkz->callback_token_ctx;
+
+    status = lxb_html_tree_begin(tree, document);
+    test_eq(status, LXB_STATUS_OK);
+
+    status = lxb_html_tree_chunk(tree, first, sizeof(first) - 1);
+    test_eq(status, LXB_STATUS_OK);
+
+    tkz->callback_token_done = keep_first_p;
+    tkz->callback_token_ctx = &kept;
+
+    status = lxb_html_tree_chunk(tree, second, sizeof(second) - 1);
+    test_eq(status, LXB_STATUS_OK);
+    test_ne(kept, NULL);
+
+    tkz->callback_token_done = tree_callback;
+    tkz->callback_token_ctx = tree_ctx;
+
+    status = lxb_html_tree_chunk(tree, third, sizeof(third) - 1);
+    test_eq(status, LXB_STATUS_OK);
+
+    status = lxb_html_tree_end(tree);
+    test_eq(status, LXB_STATUS_OK);
+
+    test_ne(kept->attr_first, NULL);
+    test_eq(kept->attr_first, kept->attr_last);
+
+    name = lxb_html_token_attr_name(kept->attr_first, &len);
+    test_eq_str_n(name, len, "a", 1);
+    test_eq_str_n(kept->attr_first->value, kept->attr_first->value_size,
+                  "b", 1);
+
+    lxb_html_tree_destroy(tree);
+    lxb_html_document_destroy(document);
+    lxb_html_tokenizer_unref(tkz);
+}
+TEST_END
+
+TEST_BEGIN(tree_after_callback)
+{
+    size_t len;
+    lxb_status_t status;
+    const lxb_char_t *name;
+    lxb_html_tree_t *tree;
+    lxb_html_token_t *kept;
+    lxb_html_document_t *document;
+    lxb_html_tokenizer_t *tkz;
+
+    static const lxb_char_t html[] = "<p a=b>x</p>";
+    static const lxb_char_t other[] = "<div c=d e=f>y</div><i g=h>z</i>";
+
+    kept = NULL;
+
+    tkz = lxb_html_tokenizer_create();
+    status = lxb_html_tokenizer_init(tkz);
+    test_eq(status, LXB_STATUS_OK);
+
+    document = lxb_html_document_create();
+    test_ne(document, NULL);
+
+    lxb_html_tokenizer_tags_set(tkz, document->dom_document.tags);
+    lxb_html_tokenizer_attrs_set(tkz, document->dom_document.attrs);
+    lxb_html_tokenizer_attrs_mraw_set(tkz, document->dom_document.text);
+
+    lxb_html_tokenizer_callback_token_done_set(tkz, keep_first_p, &kept);
+
+    status = tokenize(tkz, html, sizeof(html) - 1);
+    test_eq(status, LXB_STATUS_OK);
+    test_ne(kept, NULL);
+
+    tree = lxb_html_tree_create();
+    status = lxb_html_tree_init(tree, tkz);
+    test_eq(status, LXB_STATUS_OK);
+
+    lxb_html_tokenizer_tree_set(tkz, tree);
+
+    status = lxb_html_tree_build(tree, document, other, sizeof(other) - 1);
+    test_eq(status, LXB_STATUS_OK);
+
+    test_ne(kept->attr_first, NULL);
+    test_eq(kept->attr_first, kept->attr_last);
+
+    name = lxb_html_token_attr_name(kept->attr_first, &len);
+    test_eq_str_n(name, len, "a", 1);
+    test_eq_str_n(kept->attr_first->value, kept->attr_first->value_size,
+                  "b", 1);
+
+    lxb_html_tree_destroy(tree);
+    lxb_html_document_destroy(document);
+    lxb_html_tokenizer_unref(tkz);
+}
+TEST_END
+
+TEST_BEGIN(inherit_attr_pool)
+{
+    size_t len;
+    lxb_status_t status;
+    const lxb_char_t *name;
+    lxb_html_token_t *kept;
+    lxb_html_tokenizer_t *base, *child;
+
+    static const lxb_char_t html[] = "<p a=b>x</p>";
+    static const lxb_char_t other[] = "<div c=d e=f>y</div><i g=h>z</i>";
+
+    kept = NULL;
+
+    base = lxb_html_tokenizer_create();
+    status = lxb_html_tokenizer_init(base);
+    test_eq(status, LXB_STATUS_OK);
+
+    lxb_html_tokenizer_callback_token_done_set(base, keep_first_p, &kept);
+
+    status = tokenize(base, html, sizeof(html) - 1);
+    test_eq(status, LXB_STATUS_OK);
+    test_ne(kept, NULL);
+
+    child = lxb_html_tokenizer_create();
+    test_ne(child, NULL);
+
+    status = lxb_html_tokenizer_inherit(child, base);
+    test_eq(status, LXB_STATUS_OK);
+
+    test_ne(child->dobj_token_attr, base->dobj_token_attr);
+
+    lxb_html_tokenizer_attr_rewind_set(child, true);
+
+    status = tokenize(child, other, sizeof(other) - 1);
+    test_eq(status, LXB_STATUS_OK);
+
+    test_eq_size(lexbor_dobject_allocated(child->dobj_token_attr), 1UL);
+    test_eq_size(lexbor_dobject_allocated(base->dobj_token_attr), 1UL);
+
+    test_ne(kept->attr_first, NULL);
+    test_eq(kept->attr_first, kept->attr_last);
+
+    name = lxb_html_token_attr_name(kept->attr_first, &len);
+    test_eq_str_n(name, len, "a", 1);
+    test_eq_str_n(kept->attr_first->value, kept->attr_first->value_size,
+                  "b", 1);
+
+    lxb_html_tokenizer_destroy(child);
+    lxb_html_tokenizer_destroy(base);
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -492,6 +753,11 @@ main(int argc, const char * argv[])
     TEST_ADD(inherit_token_replaced);
     TEST_ADD(inherit_buffer);
     TEST_ADD(inherit_failure);
+    TEST_ADD(callback_rewind);
+    TEST_ADD(callback_assigned);
+    TEST_ADD(callback_assigned_in_tag);
+    TEST_ADD(tree_after_callback);
+    TEST_ADD(inherit_attr_pool);
 
     TEST_RUN("lexbor/html/tokenizer_api");
     TEST_RELEASE();

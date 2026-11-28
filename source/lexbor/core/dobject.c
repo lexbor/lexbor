@@ -78,6 +78,37 @@ lexbor_dobject_clean(lexbor_dobject_t *dobject)
     }
 }
 
+void
+lexbor_dobject_rewind(lexbor_dobject_t *dobject)
+{
+    lexbor_mem_t *mem;
+    lexbor_mem_chunk_t *chunk, *prev;
+
+    mem = dobject->mem;
+    chunk = mem->chunk->prev;
+
+    while (chunk != NULL) {
+        prev = chunk->prev;
+
+        lexbor_mem_chunk_destroy(mem, chunk, true);
+
+        chunk = prev;
+    }
+
+    mem->chunk->prev = NULL;
+    mem->chunk->length = 0;
+
+    mem->chunk_first = mem->chunk;
+    mem->chunk_length = 1;
+
+    dobject->cache->length = 0;
+    dobject->allocated = 0UL;
+
+#if defined(LEXBOR_HAVE_ADDRESS_SANITIZER)
+    ASAN_POISON_MEMORY_REGION(mem->chunk->data, mem->chunk->size);
+#endif
+}
+
 lexbor_dobject_t *
 lexbor_dobject_destroy(lexbor_dobject_t *dobject, bool destroy_self)
 {
@@ -189,6 +220,29 @@ lexbor_dobject_free(lexbor_dobject_t *dobject, void *data)
     dobject->allocated--;
 
     return NULL;
+}
+
+void *
+lexbor_dobject_rewind_alloc(lexbor_dobject_t *dobject)
+{
+#if !defined(LEXBOR_HAVE_ADDRESS_SANITIZER)
+    lexbor_mem_chunk_t *chunk;
+
+    chunk = dobject->mem->chunk;
+
+    if (chunk == dobject->mem->chunk_first) {
+        chunk->length = dobject->struct_size;
+
+        dobject->cache->length = 0;
+        dobject->allocated = 1UL;
+
+        return chunk->data;
+    }
+#endif
+
+    lexbor_dobject_rewind(dobject);
+
+    return lexbor_dobject_alloc(dobject);
 }
 
 void *

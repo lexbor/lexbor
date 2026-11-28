@@ -358,6 +358,59 @@ TEST_BEGIN(document_clean_collection)
 }
 TEST_END
 
+TEST_BEGIN(token_attributes)
+{
+    size_t i;
+    lxb_status_t status;
+    lexbor_dobject_t *attrs;
+    lxb_html_parser_t *parser;
+    lxb_html_document_t *document;
+
+    static const lxb_char_t head[] =
+        "<!DOCTYPE html PUBLIC \"-//W3C//DTD HTML 4.01//EN\" "
+        "\"http://www.w3.org/TR/html4/strict.dtd\">"
+        "<html lang=en><head a=b><body class=a id=b>";
+
+    static const lxb_char_t data[] =
+        "<p class=a id=b title=c>text</p>"
+        "<br clear=all></br clear=all></p class=a><head a=b>"
+        "<html lang=de><body class=c dir=ltr>"
+        "<svg width=1><font color=red>a</font></svg>"
+        "<math definitionurl=a><mi xlink:href=b></mi></math>"
+        "<table><input type=hidden name=a><tr x=y></table>"
+        "<a href=b href=c>link</a>";
+
+    document = lxb_html_document_create();
+    test_ne(document, NULL);
+
+    status = lxb_html_document_parse_chunk_begin(document);
+    test_eq(status, LXB_STATUS_OK);
+
+    parser = document->dom_document.parser;
+    attrs = parser->tkz->dobj_token_attr;
+
+    status = lxb_html_document_parse_chunk(document, head, sizeof(head) - 1);
+    test_eq(status, LXB_STATUS_OK);
+
+    test_eq_size(lexbor_dobject_allocated(attrs), 2UL);
+
+    for (i = 0; i < 100; i++) {
+        status = lxb_html_document_parse_chunk(document, data,
+                                               sizeof(data) - 1);
+        test_eq(status, LXB_STATUS_OK);
+
+        test_eq_size(lexbor_dobject_allocated(attrs), 2UL);
+    }
+
+    status = lxb_html_document_parse_chunk_end(document);
+    test_eq(status, LXB_STATUS_OK);
+
+    test_eq_size(lexbor_dobject_allocated(attrs), 2UL);
+
+    lxb_html_document_destroy(document);
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -374,6 +427,7 @@ main(int argc, const char * argv[])
     TEST_ADD(parser_chunk_three);
 
     TEST_ADD(document_clean_collection);
+    TEST_ADD(token_attributes);
 
     TEST_RUN("lexbor/html/parse");
     TEST_RELEASE();

@@ -469,6 +469,161 @@ TEST_BEGIN(chunk_poison)
 }
 TEST_END
 
+TEST_BEGIN(obj_rewind)
+{
+    size_t i;
+    void *data;
+    lxb_status_t status;
+    lexbor_dobject_t dobj;
+    lexbor_mem_chunk_t *chunk;
+    void *slots[28];
+
+    status = lexbor_dobject_init(&dobj, 4, 16);
+    test_eq(status, LXB_STATUS_OK);
+
+    for (i = 0; i < 3; i++) {
+        slots[i] = lexbor_dobject_alloc(&dobj);
+        test_ne(slots[i], NULL);
+    }
+
+    lexbor_dobject_free(&dobj, slots[1]);
+
+    lexbor_dobject_rewind(&dobj);
+
+    test_eq_size(lexbor_dobject_allocated(&dobj), 0UL);
+    test_eq_size(lexbor_dobject_cache_length(&dobj), 0UL);
+    test_eq_size(dobj.mem->chunk_length, 1UL);
+    test_eq(dobj.mem->chunk, dobj.mem->chunk_first);
+    test_eq_size(dobj.mem->chunk->length, 0UL);
+
+    for (i = 0; i < 3; i++) {
+        data = lexbor_dobject_alloc(&dobj);
+        test_eq(data, slots[i]);
+    }
+
+    for (i = 3; i < 28; i++) {
+        slots[i] = lexbor_dobject_alloc(&dobj);
+        test_ne(slots[i], NULL);
+    }
+
+    test_eq_size(dobj.mem->chunk_length, 3UL);
+
+    chunk = dobj.mem->chunk;
+
+    lexbor_dobject_rewind(&dobj);
+
+    test_eq_size(lexbor_dobject_allocated(&dobj), 0UL);
+    test_eq_size(dobj.mem->chunk_length, 1UL);
+    test_eq(dobj.mem->chunk_first, chunk);
+    test_eq(dobj.mem->chunk, chunk);
+    test_eq(chunk->prev, NULL);
+    test_eq(chunk->next, NULL);
+    test_eq_size(chunk->size, 16UL * 16UL);
+    test_eq_size(chunk->length, 0UL);
+
+    for (i = 0; i < 16; i++) {
+        data = lexbor_dobject_alloc(&dobj);
+        test_eq(data, &chunk->data[i * 16]);
+        test_eq(lexbor_dobject_by_absolute_position(&dobj, i), data);
+    }
+
+    test_eq_size(dobj.mem->chunk_length, 1UL);
+
+    data = lexbor_dobject_alloc(&dobj);
+    test_ne(data, NULL);
+
+    test_eq_size(dobj.mem->chunk_length, 2UL);
+    test_eq_size(dobj.mem->chunk->size, 32UL * 16UL);
+
+    lexbor_dobject_destroy(&dobj, false);
+}
+TEST_END
+
+TEST_BEGIN(obj_rewind_alloc)
+{
+    size_t i;
+    void *data;
+    lxb_status_t status;
+    lexbor_dobject_t dobj;
+    lexbor_mem_chunk_t *chunk;
+    void *slots[28];
+
+    status = lexbor_dobject_init(&dobj, 4, 16);
+    test_eq(status, LXB_STATUS_OK);
+
+    for (i = 0; i < 3; i++) {
+        slots[i] = lexbor_dobject_alloc(&dobj);
+        test_ne(slots[i], NULL);
+    }
+
+    lexbor_dobject_free(&dobj, slots[2]);
+
+    data = lexbor_dobject_rewind_alloc(&dobj);
+    test_eq(data, slots[0]);
+
+    test_eq_size(lexbor_dobject_allocated(&dobj), 1UL);
+    test_eq_size(lexbor_dobject_cache_length(&dobj), 0UL);
+
+    data = lexbor_dobject_alloc(&dobj);
+    test_eq(data, slots[1]);
+
+    for (i = 2; i < 28; i++) {
+        slots[i] = lexbor_dobject_alloc(&dobj);
+        test_ne(slots[i], NULL);
+    }
+
+    test_eq_size(dobj.mem->chunk_length, 3UL);
+
+    chunk = dobj.mem->chunk;
+
+    data = lexbor_dobject_rewind_alloc(&dobj);
+    test_eq(data, chunk->data);
+
+    test_eq_size(lexbor_dobject_allocated(&dobj), 1UL);
+    test_eq_size(dobj.mem->chunk_length, 1UL);
+    test_eq(dobj.mem->chunk_first, chunk);
+    test_eq_size(chunk->length, 16UL);
+
+    data = lexbor_dobject_alloc(&dobj);
+    test_eq(data, &chunk->data[16]);
+
+    lexbor_dobject_destroy(&dobj, false);
+}
+TEST_END
+
+TEST_BEGIN(obj_rewind_poison)
+{
+#if defined(LEXBOR_HAVE_ADDRESS_SANITIZER)
+    size_t i;
+    uint8_t *data;
+    lxb_status_t status;
+    lexbor_dobject_t dobj;
+    uint8_t *slots[5];
+
+    status = lexbor_dobject_init(&dobj, 4, 16);
+    test_eq(status, LXB_STATUS_OK);
+
+    for (i = 0; i < 5; i++) {
+        slots[i] = lexbor_dobject_alloc(&dobj);
+        test_ne(slots[i], NULL);
+    }
+
+    lexbor_dobject_rewind(&dobj);
+
+    test_eq_int(__asan_address_is_poisoned(slots[4]), 1);
+
+    data = lexbor_dobject_rewind_alloc(&dobj);
+    test_eq(data, slots[4]);
+
+    test_eq_int(__asan_address_is_poisoned(data), 0);
+    test_eq_int(__asan_address_is_poisoned(data + 15), 0);
+    test_eq_int(__asan_address_is_poisoned(data + 16), 1);
+
+    lexbor_dobject_destroy(&dobj, false);
+#endif
+}
+TEST_END
+
 TEST_BEGIN(obj_free)
 {
     lexbor_dobject_t dobj;
@@ -574,6 +729,9 @@ main(int argc, const char * argv[])
     TEST_ADD(chunk_growth_large);
     TEST_ADD(chunk_growth_clean);
     TEST_ADD(chunk_poison);
+    TEST_ADD(obj_rewind);
+    TEST_ADD(obj_rewind_alloc);
+    TEST_ADD(obj_rewind_poison);
     TEST_ADD(obj_free);
     TEST_ADD(destroy);
     TEST_ADD(destroy_stack);

@@ -39,9 +39,24 @@ enum {
 const lxb_char_t *lxb_html_tokenizer_eof = (const lxb_char_t *) "\x00";
 
 
+lxb_html_token_t *
+lxb_html_tree_token_callback(lxb_html_tokenizer_t *tkz,
+                             lxb_html_token_t *token, void *ctx);
+
 static lxb_html_token_t *
 lxb_html_tokenizer_token_done(lxb_html_tokenizer_t *tkz,
                               lxb_html_token_t *token, void *ctx);
+
+
+lxb_inline void
+lxb_html_tokenizer_attr_rewind_tree_check(lxb_html_tokenizer_t *tkz)
+{
+    if ((tkz->opt & LXB_HTML_TOKENIZER_OPT_ATTR_REWIND_TREE)
+        && tkz->callback_token_done != lxb_html_tree_token_callback)
+    {
+        tkz->opt &= ~LXB_HTML_TOKENIZER_OPT_ATTR_REWIND_TREE;
+    }
+}
 
 
 lxb_html_tokenizer_t *
@@ -148,7 +163,13 @@ lxb_html_tokenizer_inherit(lxb_html_tokenizer_t *tkz_to,
         return status;
     }
 
-    tkz_to->dobj_token_attr = tkz_from->dobj_token_attr;
+    tkz_to->dobj_token_attr = lexbor_dobject_create();
+    status = lexbor_dobject_init(tkz_to->dobj_token_attr,
+                                 LXB_HTML_TKZ_ATTR_POOL_SIZE,
+                                 sizeof(lxb_html_token_attr_t));
+    if (status != LXB_STATUS_OK) {
+        return status;
+    }
 
     /* Parse errors */
     tkz_to->parse_errors = lexbor_array_obj_create();
@@ -223,10 +244,10 @@ lxb_html_tokenizer_clean(lxb_html_tokenizer_t *tkz)
 
     if (tkz->base == NULL) {
         lexbor_mraw_clean(tkz->mraw);
-        lexbor_dobject_clean(tkz->dobj_token_attr);
     }
 
     lexbor_dobject_clean(tkz->dobj_token);
+    lexbor_dobject_clean(tkz->dobj_token_attr);
 
     lexbor_array_obj_clean(tkz->parse_errors);
 }
@@ -248,10 +269,10 @@ lxb_html_tokenizer_destroy(lxb_html_tokenizer_t *tkz)
 
     if (tkz->base == NULL) {
         lexbor_mraw_destroy(tkz->mraw, true);
-        lexbor_dobject_destroy(tkz->dobj_token_attr, true);
     }
 
     lexbor_dobject_destroy(tkz->dobj_token, true);
+    lexbor_dobject_destroy(tkz->dobj_token_attr, true);
     lexbor_free(tkz->start);
 
     tkz->parse_errors = lexbor_array_obj_destroy(tkz->parse_errors, true);
@@ -584,6 +605,8 @@ lxb_html_tokenizer_chunk(lxb_html_tokenizer_t *tkz, const lxb_char_t *data,
         lxb_html_tokenizer_validate_input(tkz, data, size);
     }
 
+    lxb_html_tokenizer_attr_rewind_tree_check(tkz);
+
     tkz->is_eof = false;
     tkz->status = LXB_STATUS_OK;
     tkz->last = end;
@@ -599,6 +622,8 @@ lxb_status_t
 lxb_html_tokenizer_end(lxb_html_tokenizer_t *tkz)
 {
     const lxb_char_t *data, *end;
+
+    lxb_html_tokenizer_attr_rewind_tree_check(tkz);
 
     tkz->status = LXB_STATUS_OK;
 
@@ -736,6 +761,20 @@ lxb_html_tokenizer_attr_last_duplicate(lxb_html_tokenizer_t *tkz)
     }
 }
 
+lxb_html_token_attr_t *
+lxb_html_tokenizer_attr_first(lxb_html_tokenizer_t *tkz)
+{
+    if ((tkz->opt & LXB_HTML_TOKENIZER_OPT_ATTR_REWIND)
+        || tkz->callback_token_done == lxb_html_tree_token_callback)
+    {
+        return lxb_html_token_attr_first(tkz->token, tkz->dobj_token_attr);
+    }
+
+    tkz->opt &= ~LXB_HTML_TOKENIZER_OPT_ATTR_REWIND_TREE;
+
+    return lxb_html_token_attr_append(tkz->token, tkz->dobj_token_attr);
+}
+
 void
 lxb_html_tokenizer_validate_close_tag(lxb_html_tokenizer_t *tkz)
 {
@@ -827,4 +866,11 @@ lxb_html_tokenizer_keep_duplicate_set_noi(lxb_html_tokenizer_t *tkz,
                                           bool keep)
 {
     lxb_html_tokenizer_keep_duplicate_set(tkz, keep);
+}
+
+void
+lxb_html_tokenizer_attr_rewind_set_noi(lxb_html_tokenizer_t *tkz,
+                                       bool rewind)
+{
+    lxb_html_tokenizer_attr_rewind_set(tkz, rewind);
 }

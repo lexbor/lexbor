@@ -37,7 +37,7 @@ const lxb_tag_data_t *
 lxb_tag_append_lower(lexbor_hash_t *hash,
                      const lxb_char_t *name, size_t length);
 
-static lxb_html_token_t *
+lxb_html_token_t *
 lxb_html_tree_token_callback(lxb_html_tokenizer_t *tkz,
                              lxb_html_token_t *token, void *ctx);
 
@@ -127,6 +127,12 @@ lxb_html_tree_init(lxb_html_tree_t *tree, lxb_html_tokenizer_t *tkz)
                                                lxb_html_tree_token_callback,
                                                tree);
 
+    if (tkz->dobj_token_attr != NULL
+        && lexbor_dobject_allocated(tkz->dobj_token_attr) == 0)
+    {
+        tkz->opt |= LXB_HTML_TOKENIZER_OPT_ATTR_REWIND_TREE;
+    }
+
     return LXB_STATUS_OK;
 }
 
@@ -205,7 +211,7 @@ lxb_html_tree_destroy(lxb_html_tree_t *tree)
     return lexbor_free(tree);
 }
 
-static lxb_html_token_t *
+lxb_html_token_t *
 lxb_html_tree_token_callback(lxb_html_tokenizer_t *tkz,
                              lxb_html_token_t *token, void *ctx)
 {

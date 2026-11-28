@@ -24,7 +24,9 @@ extern "C" {
 enum {
     LXB_HTML_TOKENIZER_OPT_UNDEF               = 0x00,
     LXB_HTML_TOKENIZER_OPT_VALIDATE_INPUT      = 1 << 3,
-    LXB_HTML_TOKENIZER_OPT_ATTR_KEEP_DUPLICATE = 1 << 4
+    LXB_HTML_TOKENIZER_OPT_ATTR_KEEP_DUPLICATE = 1 << 4,
+    LXB_HTML_TOKENIZER_OPT_ATTR_REWIND         = 1 << 5,
+    LXB_HTML_TOKENIZER_OPT_ATTR_REWIND_TREE    = 1 << 6
 };
 
 /* State */
@@ -168,6 +170,9 @@ lxb_html_tokenizer_set_state_by_tag(lxb_html_tokenizer_t *tkz, bool scripting,
 LXB_API void
 lxb_html_tokenizer_attr_last_duplicate(lxb_html_tokenizer_t *tkz);
 
+LXB_API lxb_html_token_attr_t *
+lxb_html_tokenizer_attr_first(lxb_html_tokenizer_t *tkz);
+
 LXB_API void
 lxb_html_tokenizer_validate_close_tag(lxb_html_tokenizer_t *tkz);
 
@@ -224,6 +229,9 @@ lxb_html_tokenizer_callback_token_done_set(lxb_html_tokenizer_t *tkz,
 {
     tkz->callback_token_done = call_func;
     tkz->callback_token_ctx = ctx;
+
+    tkz->opt &= ~(LXB_HTML_TOKENIZER_OPT_ATTR_REWIND
+                  | LXB_HTML_TOKENIZER_OPT_ATTR_REWIND_TREE);
 }
 
 lxb_inline void *
@@ -283,6 +291,18 @@ lxb_html_tokenizer_keep_duplicate_set(lxb_html_tokenizer_t *tkz, bool keep)
     }
     else {
         tkz->opt &= ~LXB_HTML_TOKENIZER_OPT_ATTR_KEEP_DUPLICATE;
+    }
+}
+
+lxb_inline void
+lxb_html_tokenizer_attr_rewind_set(lxb_html_tokenizer_t *tkz, bool rewind)
+{
+    if (rewind) {
+        tkz->opt |= LXB_HTML_TOKENIZER_OPT_ATTR_REWIND;
+    }
+    else {
+        tkz->opt &= ~(LXB_HTML_TOKENIZER_OPT_ATTR_REWIND
+                      | LXB_HTML_TOKENIZER_OPT_ATTR_REWIND_TREE);
     }
 }
 
@@ -395,6 +415,10 @@ lxb_html_tokenizer_tags_noi(lxb_html_tokenizer_t *tkz);
 LXB_API void
 lxb_html_tokenizer_keep_duplicate_set_noi(lxb_html_tokenizer_t *tkz,
                                           bool keep);
+
+LXB_API void
+lxb_html_tokenizer_attr_rewind_set_noi(lxb_html_tokenizer_t *tkz,
+                                       bool rewind);
 
 
 #ifdef __cplusplus

@@ -75,6 +75,9 @@ lxb_html_token_destroy(lxb_html_token_t *token, lexbor_dobject_t *dobj);
 LXB_API lxb_html_token_attr_t *
 lxb_html_token_attr_append(lxb_html_token_t *token, lexbor_dobject_t *dobj);
 
+LXB_API lxb_html_token_attr_t *
+lxb_html_token_attr_first(lxb_html_token_t *token, lexbor_dobject_t *dobj);
+
 LXB_API void
 lxb_html_token_attr_remove(lxb_html_token_t *token,
                            lxb_html_token_attr_t *attr);
