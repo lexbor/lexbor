@@ -32,14 +32,24 @@ lexbor_dobject_init(lexbor_dobject_t *dobject,
         return LXB_STATUS_ERROR_WRONG_ARGS;
     }
 
+    if (struct_size > lexbor_mem_align_floor(SIZE_MAX)) {
+        return LXB_STATUS_ERROR_OVERFLOW;
+    }
+
+    struct_size = lexbor_mem_align(struct_size);
+
+    if (chunk_size > SIZE_MAX / struct_size) {
+        return LXB_STATUS_ERROR_OVERFLOW;
+    }
+
     /* Set params */
     dobject->allocated = 0UL;
-    dobject->struct_size = lexbor_mem_align(struct_size);
+    dobject->struct_size = struct_size;
 
     /* Init memory */
     dobject->mem = lexbor_mem_create();
 
-    status = lexbor_mem_init(dobject->mem, chunk_size * dobject->struct_size);
+    status = lexbor_mem_init(dobject->mem, chunk_size * struct_size);
     if (status) {
         return status;
     }

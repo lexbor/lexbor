@@ -64,6 +64,14 @@ TEST_BEGIN(init_args)
     status = lexbor_dobject_init(&dobj, 0, 0);
     test_eq(status, LXB_STATUS_ERROR_WRONG_ARGS);
 
+    status = lexbor_dobject_init(&dobj, 1, SIZE_MAX);
+    test_eq(status, LXB_STATUS_ERROR_OVERFLOW);
+    test_eq(dobj.mem, NULL);
+
+    status = lexbor_dobject_init(&dobj, (SIZE_MAX / 2) + 2, 2);
+    test_eq(status, LXB_STATUS_ERROR_OVERFLOW);
+    test_eq(dobj.mem, NULL);
+
     lexbor_dobject_destroy(&dobj, false);
 }
 TEST_END

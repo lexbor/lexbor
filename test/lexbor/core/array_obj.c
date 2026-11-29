@@ -68,6 +68,19 @@ TEST_BEGIN(init_alloc_size)
 }
 TEST_END
 
+TEST_BEGIN(init_overflow)
+{
+    lxb_status_t status;
+    lexbor_array_obj_t array = {0};
+
+    status = lexbor_array_obj_init(&array, (SIZE_MAX / 2) + 2, 2);
+    test_eq(status, LXB_STATUS_ERROR_OVERFLOW);
+    test_eq(array.list, NULL);
+
+    lexbor_array_obj_destroy(&array, false);
+}
+TEST_END
+
 TEST_BEGIN(init_null)
 {
     lxb_status_t status = lexbor_array_obj_init(NULL, 32, sizeof(test_struct_t));
@@ -356,6 +369,21 @@ TEST_BEGIN(expand_alloc_size)
 }
 TEST_END
 
+TEST_BEGIN(expand_overflow)
+{
+    lxb_status_t status;
+    lexbor_array_obj_t array;
+
+    status = lexbor_array_obj_init(&array, 32, 2);
+    test_eq(status, LXB_STATUS_OK);
+
+    test_eq(lexbor_array_obj_expand(&array, (SIZE_MAX / 2) + 2), NULL);
+    test_eq_size(lexbor_array_obj_size(&array), 32UL);
+
+    lexbor_array_obj_destroy(&array, false);
+}
+TEST_END
+
 TEST_BEGIN(destroy)
 {
     lexbor_array_obj_t *array = lexbor_array_obj_create();
@@ -388,6 +416,7 @@ main(int argc, const char * argv[])
 
     TEST_ADD(init);
     TEST_ADD(init_alloc_size);
+    TEST_ADD(init_overflow);
     TEST_ADD(init_null);
     TEST_ADD(init_stack);
     TEST_ADD(clean);
@@ -399,6 +428,7 @@ main(int argc, const char * argv[])
     TEST_ADD(delete_if_empty);
     TEST_ADD(expand);
     TEST_ADD(expand_alloc_size);
+    TEST_ADD(expand_overflow);
     TEST_ADD(destroy);
     TEST_ADD(destroy_stack);
 
