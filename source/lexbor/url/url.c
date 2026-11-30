@@ -3824,6 +3824,7 @@ lxb_url_host_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
             parser->idna = lxb_unicode_idna_create();
             status = lxb_unicode_idna_init(parser->idna);
             if (status != LXB_STATUS_OK) {
+                parser->idna = lxb_unicode_idna_destroy(parser->idna, true);
                 goto failed;
             }
         }
