@@ -3239,6 +3239,7 @@ static const lxb_char_t *
 lxb_url_remove_tab_newline(lxb_url_parser_t *parser,
                            const lxb_char_t *data, size_t *length)
 {
+    size_t bytes, matches;
     lxb_char_t c;
     const lxb_char_t *p, *end;
 
@@ -3247,7 +3248,30 @@ lxb_url_remove_tab_newline(lxb_url_parser_t *parser,
 
     /* Fast path. */
 
-    p = lexbor_swar_seek3(p, end, '\n', '\r', '\t');
+    if (LEXBOR_SWAR_IS_LITTLE_ENDIAN) {
+        while (p + sizeof(size_t) <= end) {
+            memcpy(&bytes, p, sizeof(size_t));
+
+            matches = (bytes - LEXBOR_SWAR_REPEAT(0x0e)) & ~bytes
+                      & LEXBOR_SWAR_REPEAT(0x80);
+
+            if (matches != 0) {
+                p += ((((matches - 1) & LEXBOR_SWAR_ONES) * LEXBOR_SWAR_ONES)
+                      >> (sizeof(size_t) * 8 - 8)) - 1;
+                c = *p;
+
+                if (c == '\n' || c == '\r' || c == '\t') {
+                    return lxb_url_remove_tab_newline_copy(parser, data, p,
+                                                           length);
+                }
+
+                p += 1;
+                continue;
+            }
+
+            p += sizeof(size_t);
+        }
+    }
 
     while (p < end) {
         c = *p;
@@ -3323,9 +3347,8 @@ lxb_url_remove_tab_newline_copy(lxb_url_parser_t *parser,
                 memcpy(&bytes, p, sizeof(size_t));
                 memcpy(p_buf, &bytes, sizeof(size_t));
 
-                matches = LEXBOR_SWAR_HAS_ZERO(bytes ^ LEXBOR_SWAR_REPEAT('\n'))
-                          | LEXBOR_SWAR_HAS_ZERO(bytes ^ LEXBOR_SWAR_REPEAT('\r'))
-                          | LEXBOR_SWAR_HAS_ZERO(bytes ^ LEXBOR_SWAR_REPEAT('\t'));
+                matches = (bytes - LEXBOR_SWAR_REPEAT(0x0e)) & ~bytes
+                          & LEXBOR_SWAR_REPEAT(0x80);
 
                 if (matches != 0) {
                     len = ((((matches - 1) & LEXBOR_SWAR_ONES) * LEXBOR_SWAR_ONES)
@@ -3333,8 +3356,15 @@ lxb_url_remove_tab_newline_copy(lxb_url_parser_t *parser,
 
                     p += len;
                     p_buf += len;
+                    c = *p;
 
-                    break;
+                    if (c == '\n' || c == '\r' || c == '\t') {
+                        break;
+                    }
+
+                    p += 1;
+                    p_buf += 1;
+                    continue;
                 }
 
                 p += sizeof(size_t);

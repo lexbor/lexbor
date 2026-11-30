@@ -268,6 +268,61 @@ TEST_BEGIN(tab_newline_many_runs)
 }
 TEST_END
 
+TEST_BEGIN(control_bytes_log_positions)
+{
+    size_t i;
+    lxb_url_t *url;
+    lxb_status_t status;
+    lxb_url_parser_t parser;
+    lexbor_plog_entry_t *error;
+    static const lexbor_str_t input = lexbor_str("http://a/\x01" "b\x0b\tc\x0c"
+                                                 "\\d\x07" "e\x08\x08\x08\x08"
+                                                 "\x08\x08\x08\x08\x08\nf");
+    static const lexbor_str_t path = lexbor_str("/%01b%0Bc%0C/d%07e%08%08%08%08"
+                                                "%08%08%08%08%08f");
+    static const log_entry_t entries[] = {
+        {LXB_URL_ERROR_TYPE_INVALID_URL_UNIT, 12},
+        {LXB_URL_ERROR_TYPE_INVALID_URL_UNIT, 9},
+        {LXB_URL_ERROR_TYPE_INVALID_URL_UNIT, 11},
+        {LXB_URL_ERROR_TYPE_INVALID_URL_UNIT, 14},
+        {LXB_URL_ERROR_TYPE_INVALID_REVERSE_SOLIDUS, 15},
+        {LXB_URL_ERROR_TYPE_INVALID_URL_UNIT, 17},
+        {LXB_URL_ERROR_TYPE_INVALID_URL_UNIT, 19},
+        {LXB_URL_ERROR_TYPE_INVALID_URL_UNIT, 20},
+        {LXB_URL_ERROR_TYPE_INVALID_URL_UNIT, 21},
+        {LXB_URL_ERROR_TYPE_INVALID_URL_UNIT, 22},
+        {LXB_URL_ERROR_TYPE_INVALID_URL_UNIT, 23},
+        {LXB_URL_ERROR_TYPE_INVALID_URL_UNIT, 24},
+        {LXB_URL_ERROR_TYPE_INVALID_URL_UNIT, 25},
+        {LXB_URL_ERROR_TYPE_INVALID_URL_UNIT, 26},
+        {LXB_URL_ERROR_TYPE_INVALID_URL_UNIT, 27}
+    };
+
+    status = lxb_url_parser_init(&parser, NULL);
+    test_eq(status, LXB_STATUS_OK);
+
+    url = lxb_url_parse(&parser, NULL, input.data, input.length);
+    test_ne(url, NULL);
+
+    test_eq_u_str_n(url->path.str.data, url->path.str.length,
+                    path.data, path.length);
+
+    test_ne(parser.log, NULL);
+    test_eq_size(lexbor_plog_length(parser.log),
+                 sizeof(entries) / sizeof(log_entry_t));
+
+    for (i = 0; i < sizeof(entries) / sizeof(log_entry_t); i++) {
+        error = lexbor_array_obj_get(&parser.log->list, i);
+
+        test_eq(error->id, entries[i].id);
+        test_eq(error->data, input.data + entries[i].offset);
+    }
+
+    lxb_url_parser_memory_destroy(&parser);
+    lxb_url_parser_destroy(&parser, false);
+}
+TEST_END
+
 TEST_BEGIN(port_set_log_position)
 {
     lxb_url_t *url;
@@ -355,6 +410,7 @@ main(int argc, const char * argv[])
     TEST_ADD(hostname_set_log_position);
     TEST_ADD(tab_newline_log_positions);
     TEST_ADD(tab_newline_many_runs);
+    TEST_ADD(control_bytes_log_positions);
     TEST_ADD(port_set_log_position);
     TEST_ADD(failed_host_memory);
 
