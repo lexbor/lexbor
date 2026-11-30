@@ -57,6 +57,22 @@ typedef struct {
 lxb_url_host_pos_t;
 
 typedef struct {
+    size_t offset;
+    size_t removed;
+}
+lxb_url_copy_run_t;
+
+typedef struct {
+    lxb_url_copy_run_t *runs;
+    size_t             runs_length;
+    size_t             runs_size;
+    size_t             length;
+    size_t             from;
+    lxb_url_copy_run_t runs_inline[8];
+}
+lxb_url_copy_t;
+
+typedef struct {
     lexbor_serialize_cb_f cb;
     void                  *ctx;
     bool                  called;
@@ -500,7 +516,7 @@ lxb_url_scheme_length = sizeof(lxb_url_scheme_res) / sizeof(lxb_url_scheme_data_
 #define lxb_url_parse_return(data, buf, status)                               \
     do {                                                                      \
         if ((buf) != (data)) {                                                \
-            parser->buffer = (lxb_char_t *) (buf);                            \
+            lxb_url_copy_destroy(parser, (data), (buf));                      \
         }                                                                     \
         return (status);                                                      \
     }                                                                         \
@@ -548,6 +564,15 @@ lxb_url_leading_trailing(lxb_url_parser_t *parser,
 static const lxb_char_t *
 lxb_url_remove_tab_newline(lxb_url_parser_t *parser,
                            const lxb_char_t *data, size_t *length);
+
+const lxb_char_t *
+lxb_url_remove_tab_newline_copy(lxb_url_parser_t *parser,
+                                const lxb_char_t *data, const lxb_char_t *p,
+                                size_t *length);
+
+static void
+lxb_url_copy_destroy(lxb_url_parser_t *parser, const lxb_char_t *data,
+                     const lxb_char_t *buf);
 
 static const lxb_url_scheme_data_t *
 lxb_url_scheme_find(const lxb_char_t *data, size_t length);
@@ -710,10 +735,6 @@ lxb_url_parser_clean(lxb_url_parser_t *parser)
     if (parser->log != NULL) {
         lexbor_plog_clean(parser->log);
     }
-
-    if (parser->buffer != NULL) {
-        parser->buffer = lexbor_free(parser->buffer);
-    }
 }
 
 lxb_url_parser_t *
@@ -725,10 +746,6 @@ lxb_url_parser_destroy(lxb_url_parser_t *parser, bool destroy_self)
 
     parser->log = lexbor_plog_destroy(parser->log, true);
     parser->idna = lxb_unicode_idna_destroy(parser->idna, true);
-
-    if (parser->buffer != NULL) {
-        parser->buffer = lexbor_free(parser->buffer);
-    }
 
     if (destroy_self) {
         return lexbor_free(parser);
@@ -3131,13 +3148,97 @@ lxb_url_leading_trailing(lxb_url_parser_t *parser,
     return LXB_STATUS_OK;
 }
 
+static lxb_status_t
+lxb_url_copy_runs_grow(lxb_url_copy_t *copy)
+{
+    size_t size;
+    lxb_url_copy_run_t *runs;
+
+    if (copy->runs_size > SIZE_MAX / 2 / sizeof(lxb_url_copy_run_t)) {
+        return LXB_STATUS_ERROR_OVERFLOW;
+    }
+
+    size = copy->runs_size * 2;
+
+    if (copy->runs == copy->runs_inline) {
+        runs = lexbor_malloc(size * sizeof(lxb_url_copy_run_t));
+        if (runs == NULL) {
+            return LXB_STATUS_ERROR_MEMORY_ALLOCATION;
+        }
+
+        memcpy(runs, copy->runs_inline, sizeof(copy->runs_inline));
+    }
+    else {
+        runs = lexbor_realloc(copy->runs, size * sizeof(lxb_url_copy_run_t));
+        if (runs == NULL) {
+            return LXB_STATUS_ERROR_MEMORY_ALLOCATION;
+        }
+    }
+
+    copy->runs = runs;
+    copy->runs_size = size;
+
+    return LXB_STATUS_OK;
+}
+
+static void
+lxb_url_copy_destroy(lxb_url_parser_t *parser, const lxb_char_t *data,
+                     const lxb_char_t *buf)
+{
+    size_t i, run, next, offset, last, removed, length;
+    lxb_url_copy_t *copy;
+    const lxb_char_t *buf_end;
+    lexbor_plog_entry_t *entry;
+    const lxb_url_copy_run_t *runs;
+
+    copy = (lxb_url_copy_t *) buf - 1;
+
+    runs = copy->runs;
+    buf_end = buf + copy->length;
+
+    run = 0;
+    last = 0;
+    removed = 0;
+    next = runs[0].offset;
+    length = lexbor_plog_length(parser->log);
+
+    for (i = copy->from; i < length; i++) {
+        entry = lexbor_array_obj_get(&parser->log->list, i);
+
+        if (entry->data < buf || entry->data > buf_end) {
+            continue;
+        }
+
+        offset = entry->data - buf;
+
+        if (offset < last) {
+            run = 0;
+            removed = 0;
+            next = runs[0].offset;
+        }
+
+        while (next <= offset) {
+            removed = runs[run].removed;
+            run += 1;
+            next = runs[run].offset;
+        }
+
+        last = offset;
+        entry->data = data + offset + removed;
+    }
+
+    if (copy->runs != copy->runs_inline) {
+        lexbor_free(copy->runs);
+    }
+
+    lexbor_free(copy);
+}
+
 static const lxb_char_t *
 lxb_url_remove_tab_newline(lxb_url_parser_t *parser,
                            const lxb_char_t *data, size_t *length)
 {
-    size_t len;
-    lxb_char_t c, *buf, *p_buf;
-    lxb_status_t status;
+    lxb_char_t c;
     const lxb_char_t *p, *end;
 
     p = data;
@@ -3152,15 +3253,27 @@ lxb_url_remove_tab_newline(lxb_url_parser_t *parser,
 
         if (c == '\n' || c == '\r' || c == '\t') {
             /* Slow path. */
-            goto oh_my;
+            return lxb_url_remove_tab_newline_copy(parser, data, p, length);
         }
 
         p += 1;
     }
 
     return data;
+}
 
-oh_my:
+const lxb_char_t *
+lxb_url_remove_tab_newline_copy(lxb_url_parser_t *parser,
+                                const lxb_char_t *data, const lxb_char_t *p,
+                                size_t *length)
+{
+    size_t len, removed, bytes, matches;
+    lxb_char_t c, *buf, *p_buf;
+    lxb_status_t status;
+    lxb_url_copy_t *copy;
+    const lxb_char_t *end;
+
+    end = data + *length;
 
     status = lxb_url_log_append(parser, p,
                                 LXB_URL_ERROR_TYPE_INVALID_URL_UNIT);
@@ -3168,36 +3281,107 @@ oh_my:
         return NULL;
     }
 
-    buf = lexbor_malloc(*length + 1);
-    if (buf == NULL) {
+    copy = lexbor_malloc(sizeof(lxb_url_copy_t) + *length + 1);
+    if (copy == NULL) {
         return NULL;
     }
 
-    p_buf = buf;
-    len = p - data;
-    p_buf += len;
+    copy->runs = copy->runs_inline;
+    copy->runs_length = 0;
+    copy->runs_size = sizeof(copy->runs_inline) / sizeof(lxb_url_copy_run_t);
+    copy->from = lexbor_plog_length(parser->log);
 
+    buf = (lxb_char_t *) (copy + 1);
+
+    len = p - data;
     memcpy(buf, data, len);
 
-    p += 1;
+    p_buf = buf + len;
+    removed = 0;
 
-    while (p < end) {
-        c = *p;
-
-        if (c == '\n' || c == '\r' || c == '\t') {
+    for (;;) {
+        do {
+            removed += 1;
             p += 1;
-            continue;
+        }
+        while (p < end && (*p == '\n' || *p == '\r' || *p == '\t'));
+
+        if (copy->runs_length == copy->runs_size) {
+            status = lxb_url_copy_runs_grow(copy);
+            if (status != LXB_STATUS_OK) {
+                goto failed;
+            }
         }
 
-        *p_buf++ = c;
-        p += 1;
+        copy->runs[copy->runs_length].offset = p_buf - buf;
+        copy->runs[copy->runs_length].removed = removed;
+        copy->runs_length += 1;
+
+        if (LEXBOR_SWAR_IS_LITTLE_ENDIAN) {
+            while (p + sizeof(size_t) <= end) {
+                memcpy(&bytes, p, sizeof(size_t));
+                memcpy(p_buf, &bytes, sizeof(size_t));
+
+                matches = LEXBOR_SWAR_HAS_ZERO(bytes ^ LEXBOR_SWAR_REPEAT('\n'))
+                          | LEXBOR_SWAR_HAS_ZERO(bytes ^ LEXBOR_SWAR_REPEAT('\r'))
+                          | LEXBOR_SWAR_HAS_ZERO(bytes ^ LEXBOR_SWAR_REPEAT('\t'));
+
+                if (matches != 0) {
+                    len = ((((matches - 1) & LEXBOR_SWAR_ONES) * LEXBOR_SWAR_ONES)
+                           >> (sizeof(size_t) * 8 - 8)) - 1;
+
+                    p += len;
+                    p_buf += len;
+
+                    break;
+                }
+
+                p += sizeof(size_t);
+                p_buf += sizeof(size_t);
+            }
+        }
+
+        while (p < end) {
+            c = *p;
+
+            if (c == '\n' || c == '\r' || c == '\t') {
+                break;
+            }
+
+            *p_buf++ = c;
+            p += 1;
+        }
+
+        if (p >= end) {
+            break;
+        }
     }
 
+    if (copy->runs_length == copy->runs_size) {
+        status = lxb_url_copy_runs_grow(copy);
+        if (status != LXB_STATUS_OK) {
+            goto failed;
+        }
+    }
+
+    copy->runs[copy->runs_length].offset = SIZE_MAX;
+
     *length = p_buf - buf;
+    copy->length = *length;
 
     buf[*length] = '\0';
 
     return buf;
+
+failed:
+
+    if (copy->runs != copy->runs_inline) {
+        lexbor_free(copy->runs);
+    }
+
+    lexbor_free(copy);
+
+    return NULL;
 }
 
 
@@ -4010,7 +4194,6 @@ lxb_url_parse_host_ipv6(lxb_url_parser_t *parser, const lxb_char_t *data,
 
         parser->log = NULL;
         parser->idna = NULL;
-        parser->buffer = NULL;
     }
 
     if (data < data + length && *data == '[') {
@@ -4678,7 +4861,6 @@ lxb_url_api_href_set(lxb_url_t *url, lxb_url_parser_t *parser,
 
         parser->log = NULL;
         parser->idna = NULL;
-        parser->buffer = NULL;
     }
 
     origin_mraw = parser->mraw;
@@ -4723,7 +4905,6 @@ lxb_url_api_protocol_set(lxb_url_t *url, lxb_url_parser_t *parser,
 
         parser->log = NULL;
         parser->idna = NULL;
-        parser->buffer = NULL;
     }
 
     status = lxb_url_parse_basic_h(parser, url, NULL, protocol, length,
@@ -4820,7 +5001,6 @@ lxb_url_host_set_h(lxb_url_t *url, lxb_url_parser_t *parser,
 
         parser->log = NULL;
         parser->idna = NULL;
-        parser->buffer = NULL;
     }
 
     old = url->host;
@@ -4875,7 +5055,6 @@ lxb_url_api_port_set(lxb_url_t *url, lxb_url_parser_t *parser,
 
         parser->log = NULL;
         parser->idna = NULL;
-        parser->buffer = NULL;
     }
 
     status = lxb_url_parse_basic_h(parser, url, NULL, port, length,
@@ -4910,7 +5089,6 @@ lxb_url_api_pathname_set(lxb_url_t *url, lxb_url_parser_t *parser,
 
         parser->log = NULL;
         parser->idna = NULL;
-        parser->buffer = NULL;
     }
 
     url->path.length = 0;
@@ -4953,7 +5131,6 @@ lxb_url_api_search_set(lxb_url_t *url, lxb_url_parser_t *parser,
 
         parser->log = NULL;
         parser->idna = NULL;
-        parser->buffer = NULL;
     }
 
     status = lxb_url_parse_basic_h(parser, url, NULL, search, length,
@@ -4993,7 +5170,6 @@ lxb_url_api_hash_set(lxb_url_t *url, lxb_url_parser_t *parser,
 
         parser->log = NULL;
         parser->idna = NULL;
-        parser->buffer = NULL;
     }
 
     status = lxb_url_parse_basic_h(parser, url, NULL, hash, length,

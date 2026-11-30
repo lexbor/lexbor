@@ -182,6 +182,123 @@ TEST_BEGIN(hostname_set_log_position)
 }
 TEST_END
 
+TEST_BEGIN(tab_newline_log_positions)
+{
+    size_t length;
+    lxb_url_t *url;
+    lxb_status_t status;
+    lxb_url_parser_t parser;
+    static const log_position_t entries[] = {
+        {(const lxb_char_t *) "http://a\tb/\\c", 2,
+         {{LXB_URL_ERROR_TYPE_INVALID_URL_UNIT, 8},
+          {LXB_URL_ERROR_TYPE_INVALID_REVERSE_SOLIDUS, 11}}},
+        {(const lxb_char_t *) "http://a/\t\\b\t\t\\c", 3,
+         {{LXB_URL_ERROR_TYPE_INVALID_URL_UNIT, 9},
+          {LXB_URL_ERROR_TYPE_INVALID_REVERSE_SOLIDUS, 10},
+          {LXB_URL_ERROR_TYPE_INVALID_REVERSE_SOLIDUS, 14}}},
+        {(const lxb_char_t *) "ht\r\ntp://a/\\\n", 3,
+         {{LXB_URL_ERROR_TYPE_INVALID_URL_UNIT, 12},
+          {LXB_URL_ERROR_TYPE_INVALID_URL_UNIT, 2},
+          {LXB_URL_ERROR_TYPE_INVALID_REVERSE_SOLIDUS, 11}}},
+        {(const lxb_char_t *) "http://1.2.\t3.4.5/", 2,
+         {{LXB_URL_ERROR_TYPE_INVALID_URL_UNIT, 11},
+          {LXB_URL_ERROR_TYPE_IPV4_TOO_MANY_PARTS, 16}}},
+        {(const lxb_char_t *) "h\tttp://ex%23\nample/", 2,
+         {{LXB_URL_ERROR_TYPE_INVALID_URL_UNIT, 1},
+          {LXB_URL_ERROR_TYPE_DOMAIN_INVALID_CODE_POINT, 10}}}
+    };
+
+    status = lxb_url_parser_init(&parser, NULL);
+    test_eq(status, LXB_STATUS_OK);
+
+    for (size_t i = 0; i < sizeof(entries) / sizeof(log_position_t); i++) {
+        length = strlen((const char *) entries[i].input);
+
+        url = lxb_url_parse(&parser, NULL, entries[i].input, length);
+
+        TEST_CALL_ARGS(log_positions, &parser, entries[i].input, &entries[i]);
+
+        lxb_url_destroy(url);
+        lxb_url_parser_clean(&parser);
+    }
+
+    lxb_url_parser_memory_destroy(&parser);
+    lxb_url_parser_destroy(&parser, false);
+}
+TEST_END
+
+TEST_BEGIN(tab_newline_many_runs)
+{
+    size_t i;
+    lxb_url_t *url;
+    lxb_status_t status;
+    lxb_url_parser_t parser;
+    lexbor_plog_entry_t *error;
+    lxb_char_t input[9 + 2 * 40];
+
+    memcpy(input, "http://a/", 9);
+
+    for (i = 0; i < 40; i++) {
+        input[9 + 2 * i] = (i % 2 == 0) ? '\n' : '\t';
+        input[10 + 2 * i] = '\\';
+    }
+
+    status = lxb_url_parser_init(&parser, NULL);
+    test_eq(status, LXB_STATUS_OK);
+
+    url = lxb_url_parse(&parser, NULL, input, sizeof(input));
+    test_ne(url, NULL);
+
+    test_ne(parser.log, NULL);
+    test_eq_size(lexbor_plog_length(parser.log), 41UL);
+
+    error = lexbor_array_obj_get(&parser.log->list, 0);
+    test_eq(error->id, LXB_URL_ERROR_TYPE_INVALID_URL_UNIT);
+    test_eq(error->data, input + 9);
+
+    for (i = 1; i <= 40; i++) {
+        error = lexbor_array_obj_get(&parser.log->list, i);
+
+        test_eq(error->id, LXB_URL_ERROR_TYPE_INVALID_REVERSE_SOLIDUS);
+        test_eq(error->data, input + 8 + 2 * i);
+    }
+
+    lxb_url_parser_memory_destroy(&parser);
+    lxb_url_parser_destroy(&parser, false);
+}
+TEST_END
+
+TEST_BEGIN(port_set_log_position)
+{
+    lxb_url_t *url;
+    lxb_status_t status;
+    lxb_url_parser_t parser;
+    static const lexbor_str_t input = lexbor_str("http://example.org/");
+    static const log_position_t pos = {
+        (const lxb_char_t *) "9\t9999\t", 2,
+        {{LXB_URL_ERROR_TYPE_INVALID_URL_UNIT, 1},
+         {LXB_URL_ERROR_TYPE_PORT_OUT_OF_RANGE, 7}}
+    };
+
+    status = lxb_url_parser_init(&parser, NULL);
+    test_eq(status, LXB_STATUS_OK);
+
+    url = lxb_url_parse(&parser, NULL, input.data, input.length);
+    test_ne(url, NULL);
+
+    lxb_url_parser_clean(&parser);
+
+    status = lxb_url_api_port_set(url, &parser, pos.input,
+                                  strlen((const char *) pos.input));
+    test_eq(status, LXB_STATUS_ERROR_UNEXPECTED_DATA);
+
+    TEST_CALL_ARGS(log_positions, &parser, pos.input, &pos);
+
+    lxb_url_parser_memory_destroy(&parser);
+    lxb_url_parser_destroy(&parser, false);
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -191,6 +308,9 @@ main(int argc, const char * argv[])
     TEST_ADD(empty_host_after_userinfo);
     TEST_ADD(host_log_positions);
     TEST_ADD(hostname_set_log_position);
+    TEST_ADD(tab_newline_log_positions);
+    TEST_ADD(tab_newline_many_runs);
+    TEST_ADD(port_set_log_position);
 
     TEST_RUN("lexbor/url/errors");
     TEST_RELEASE();
