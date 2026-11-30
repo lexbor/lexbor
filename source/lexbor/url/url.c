@@ -3875,7 +3875,7 @@ lxb_url_host_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
         status = lxb_url_ipv4_parse(parser, domain->data, domain_end, &ipv4,
                                     &hp);
 
-        (void) lexbor_str_destroy(domain, mraw, false);
+        domain->data = lexbor_mraw_free_last(mraw, domain->data);
 
         if (status != LXB_STATUS_OK) {
             return status;
@@ -3893,7 +3893,7 @@ lxb_url_host_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
 
 failed:
 
-    (void) lexbor_str_destroy(domain, mraw, false);
+    domain->data = lexbor_mraw_free_last(mraw, domain->data);
 
     return status;
 }

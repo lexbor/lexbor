@@ -412,6 +412,30 @@ lexbor_mraw_free(lexbor_mraw_t *mraw, void *data)
     return NULL;
 }
 
+void *
+lexbor_mraw_free_last(lexbor_mraw_t *mraw, void *data)
+{
+    size_t size;
+    lexbor_mem_chunk_t *chunk;
+
+    size = lexbor_mraw_data_size(data);
+    chunk = mraw->mem->chunk;
+
+    if (chunk->length < size || &chunk->data[chunk->length - size] != data) {
+        return lexbor_mraw_free(mraw, data);
+    }
+
+#if defined(LEXBOR_HAVE_ADDRESS_SANITIZER)
+    ASAN_POISON_MEMORY_REGION(((uint8_t *) data) - lexbor_mraw_meta_size(),
+                              size + lexbor_mraw_meta_size());
+#endif
+
+    chunk->length -= size + lexbor_mraw_meta_size();
+    mraw->ref_count--;
+
+    return NULL;
+}
+
 /*
  * No inline functions for ABI.
  */
