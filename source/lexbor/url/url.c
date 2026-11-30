@@ -3823,7 +3823,7 @@ lxb_url_host_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
             parser->idna = lxb_unicode_idna_create();
             status = lxb_unicode_idna_init(parser->idna);
             if (status != LXB_STATUS_OK) {
-                return status;
+                goto failed;
             }
         }
 
@@ -3839,24 +3839,26 @@ lxb_url_host_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
         lxb_unicode_idna_clean(parser->idna);
 
         if (status != LXB_STATUS_OK) {
-            return status;
+            goto failed;
         }
 
         forbidden = lxb_url_host_forbidden(domain) ? data : NULL;
     }
 
     if (domain->length == 0) {
-        return LXB_STATUS_ERROR_UNEXPECTED_DATA;
+        status = LXB_STATUS_ERROR_UNEXPECTED_DATA;
+        goto failed;
     }
 
     if (forbidden != NULL) {
         status = lxb_url_log_append(parser, forbidden,
                                  LXB_URL_ERROR_TYPE_DOMAIN_INVALID_CODE_POINT);
         if (status != LXB_STATUS_OK) {
-            return status;
+            goto failed;
         }
 
-        return LXB_STATUS_ERROR_UNEXPECTED_DATA;
+        status = LXB_STATUS_ERROR_UNEXPECTED_DATA;
+        goto failed;
     }
 
     domain_end = domain->data + domain->length;
@@ -3886,6 +3888,12 @@ lxb_url_host_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
     host->type = LXB_URL_HOST_TYPE_DOMAIN;
 
     return LXB_STATUS_OK;
+
+failed:
+
+    (void) lexbor_str_destroy(domain, mraw, false);
+
+    return status;
 }
 
 static lxb_status_t

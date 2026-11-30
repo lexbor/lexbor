@@ -299,6 +299,51 @@ TEST_BEGIN(port_set_log_position)
 }
 TEST_END
 
+TEST_BEGIN(failed_host_memory)
+{
+    size_t count;
+    lxb_url_t *url;
+    lxb_status_t status;
+    lxb_url_parser_t parser;
+    static const lexbor_str_t input = lexbor_str("http://example.org/");
+    static const lexbor_str_t host = lexbor_str("a<b");
+    static const char *entries[] = {
+        "http://a<b/",
+        "http://EXA%23mple.org/",
+        "http://\xd0\xbf\xd1\x80<.com/",
+        "http://\xc2\xad/",
+        "http://%C2%AD/",
+        "http://\xf4\x8f\xbf\xbf/"
+    };
+
+    status = lxb_url_parser_init(&parser, NULL);
+    test_eq(status, LXB_STATUS_OK);
+
+    for (size_t i = 0; i < sizeof(entries) / sizeof(entries[0]); i++) {
+        url = lxb_url_parse(&parser, NULL, (const lxb_char_t *) entries[i],
+                            strlen(entries[i]));
+        test_eq(url, NULL);
+
+        lxb_url_parser_clean(&parser);
+
+        test_eq_size(lexbor_mraw_reference_count(parser.mraw), 0UL);
+    }
+
+    url = lxb_url_parse(&parser, NULL, input.data, input.length);
+    test_ne(url, NULL);
+
+    count = lexbor_mraw_reference_count(parser.mraw);
+
+    status = lxb_url_api_hostname_set(url, &parser, host.data, host.length);
+    test_eq(status, LXB_STATUS_ERROR_UNEXPECTED_DATA);
+
+    test_eq_size(lexbor_mraw_reference_count(parser.mraw), count);
+
+    lxb_url_parser_memory_destroy(&parser);
+    lxb_url_parser_destroy(&parser, false);
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -311,6 +356,7 @@ main(int argc, const char * argv[])
     TEST_ADD(tab_newline_log_positions);
     TEST_ADD(tab_newline_many_runs);
     TEST_ADD(port_set_log_position);
+    TEST_ADD(failed_host_memory);
 
     TEST_RUN("lexbor/url/errors");
     TEST_RELEASE();
