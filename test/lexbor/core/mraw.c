@@ -8,6 +8,10 @@
 
 #include <lexbor/core/mraw.h>
 
+#if defined(LEXBOR_HAVE_ADDRESS_SANITIZER)
+    #include <sanitizer/asan_interface.h>
+#endif
+
 
 static void *
 test_malloc_fail(size_t size)
@@ -299,6 +303,29 @@ TEST_BEGIN(mraw_realloc_tail_0)
     test_eq(mraw.mem->chunk, mraw.mem->chunk_first);
 
     lexbor_mraw_destroy(&mraw, false);
+}
+TEST_END
+
+TEST_BEGIN(mraw_realloc_tail_0_poison)
+{
+#if defined(LEXBOR_HAVE_ADDRESS_SANITIZER)
+    uint8_t *data;
+    lexbor_mraw_t mraw = {0};
+
+    lexbor_mraw_init(&mraw, 1024);
+
+    data = lexbor_mraw_alloc(&mraw, 128);
+    test_ne(data, NULL);
+    test_eq_int(__asan_address_is_poisoned(data), 0);
+
+    test_eq(lexbor_mraw_realloc(&mraw, data, 0), NULL);
+    test_eq_size(mraw.mem->chunk->length, 0UL);
+
+    test_eq_int(__asan_address_is_poisoned(data), 1);
+    test_eq_int(__asan_address_is_poisoned(data + 127), 1);
+
+    lexbor_mraw_destroy(&mraw, false);
+#endif
 }
 TEST_END
 
@@ -744,6 +771,7 @@ main(int argc, const char * argv[])
     TEST_ADD(mraw_realloc);
     TEST_ADD(mraw_realloc_eq);
     TEST_ADD(mraw_realloc_tail_0);
+    TEST_ADD(mraw_realloc_tail_0_poison);
     TEST_ADD(mraw_realloc_tail_n);
     TEST_ADD(mraw_realloc_tail_less);
     TEST_ADD(mraw_realloc_tail_great);
