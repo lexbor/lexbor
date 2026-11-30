@@ -771,6 +771,7 @@ lxb_url_log_append(lxb_url_parser_t *parser, const lxb_char_t *pos,
         parser->log = lexbor_plog_create();
         status = lexbor_plog_init(parser->log, 5, sizeof(lexbor_plog_entry_t));
         if (status != LXB_STATUS_OK) {
+            parser->log = lexbor_plog_destroy(parser->log, true);
             return status;
         }
     }
