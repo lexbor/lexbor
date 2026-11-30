@@ -13,6 +13,19 @@ typedef struct {
 }
 empty_host_error_t;
 
+typedef struct {
+    lxb_url_error_type_t id;
+    size_t               offset;
+}
+log_entry_t;
+
+typedef struct {
+    const lxb_char_t *input;
+    size_t           length;
+    log_entry_t      entries[3];
+}
+log_position_t;
+
 
 TEST_BEGIN(use_log_after_free)
 {
@@ -79,6 +92,96 @@ TEST_BEGIN(empty_host_after_userinfo)
 }
 TEST_END
 
+TEST_BEGIN_ARGS(log_positions, lxb_url_parser_t *parser,
+                const lxb_char_t *input, const log_position_t *pos)
+{
+    lexbor_plog_entry_t *error;
+
+    test_ne(parser->log, NULL);
+    test_eq_size(lexbor_plog_length(parser->log), pos->length);
+
+    for (size_t i = 0; i < pos->length; i++) {
+        error = lexbor_array_obj_get(&parser->log->list, i);
+
+        test_eq(error->id, pos->entries[i].id);
+        test_eq(error->data, input + pos->entries[i].offset);
+    }
+}
+TEST_END
+
+TEST_BEGIN(host_log_positions)
+{
+    size_t length;
+    lxb_url_t *url;
+    lxb_status_t status;
+    lxb_url_parser_t parser;
+    static const log_position_t entries[] = {
+        {(const lxb_char_t *) "http://0x7f.0.0.1/", 1,
+         {{LXB_URL_ERROR_TYPE_IPV4_NON_DECIMAL_PART, 7}}},
+        {(const lxb_char_t *) "http://1.2.3.4.5/", 1,
+         {{LXB_URL_ERROR_TYPE_IPV4_TOO_MANY_PARTS, 15}}},
+        {(const lxb_char_t *) "http://1.0x100.0.1/", 2,
+         {{LXB_URL_ERROR_TYPE_IPV4_NON_DECIMAL_PART, 9},
+          {LXB_URL_ERROR_TYPE_IPV4_OUT_OF_RANGE_PART, 9}}},
+        {(const lxb_char_t *) "http://%31.0x%61.0.1/", 1,
+         {{LXB_URL_ERROR_TYPE_IPV4_NON_DECIMAL_PART, 11}}},
+        {(const lxb_char_t *) "http://1.\xef\xbc\x90x\xef\xbc\x97" "f.0.1/", 1,
+         {{LXB_URL_ERROR_TYPE_IPV4_NON_DECIMAL_PART, 7}}},
+        {(const lxb_char_t *) "http://a<b/", 1,
+         {{LXB_URL_ERROR_TYPE_DOMAIN_INVALID_CODE_POINT, 8}}},
+        {(const lxb_char_t *) "http://EXA%23mple.org/", 1,
+         {{LXB_URL_ERROR_TYPE_DOMAIN_INVALID_CODE_POINT, 10}}}
+    };
+
+    status = lxb_url_parser_init(&parser, NULL);
+    test_eq(status, LXB_STATUS_OK);
+
+    for (size_t i = 0; i < sizeof(entries) / sizeof(log_position_t); i++) {
+        length = strlen((const char *) entries[i].input);
+
+        url = lxb_url_parse(&parser, NULL, entries[i].input, length);
+
+        TEST_CALL_ARGS(log_positions, &parser, entries[i].input, &entries[i]);
+
+        lxb_url_destroy(url);
+        lxb_url_parser_clean(&parser);
+    }
+
+    lxb_url_parser_memory_destroy(&parser);
+    lxb_url_parser_destroy(&parser, false);
+}
+TEST_END
+
+TEST_BEGIN(hostname_set_log_position)
+{
+    lxb_url_t *url;
+    lxb_status_t status;
+    lxb_url_parser_t parser;
+    static const lexbor_str_t input = lexbor_str("http://example.org/");
+    static const log_position_t pos = {
+        (const lxb_char_t *) "a<b", 1,
+        {{LXB_URL_ERROR_TYPE_DOMAIN_INVALID_CODE_POINT, 1}}
+    };
+
+    status = lxb_url_parser_init(&parser, NULL);
+    test_eq(status, LXB_STATUS_OK);
+
+    url = lxb_url_parse(&parser, NULL, input.data, input.length);
+    test_ne(url, NULL);
+
+    lxb_url_parser_clean(&parser);
+
+    status = lxb_url_api_hostname_set(url, &parser, pos.input,
+                                      strlen((const char *) pos.input));
+    test_eq(status, LXB_STATUS_ERROR_UNEXPECTED_DATA);
+
+    TEST_CALL_ARGS(log_positions, &parser, pos.input, &pos);
+
+    lxb_url_parser_memory_destroy(&parser);
+    lxb_url_parser_destroy(&parser, false);
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -86,6 +189,8 @@ main(int argc, const char * argv[])
 
     TEST_ADD(use_log_after_free);
     TEST_ADD(empty_host_after_userinfo);
+    TEST_ADD(host_log_positions);
+    TEST_ADD(hostname_set_log_position);
 
     TEST_RUN("lexbor/url/errors");
     TEST_RELEASE();
