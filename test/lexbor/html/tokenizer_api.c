@@ -266,6 +266,76 @@ TEST_BEGIN(inherit_tables)
 }
 TEST_END
 
+TEST_BEGIN(tables_replaced)
+{
+    lxb_status_t status;
+    lxb_html_tokenizer_t *tkz;
+    lxb_html_document_t *document;
+
+    static const lxb_char_t html[] = "<p a=b>x</p>";
+
+    tkz = lxb_html_tokenizer_create();
+    status = lxb_html_tokenizer_init(tkz);
+    test_eq(status, LXB_STATUS_OK);
+
+    status = tokenize(tkz, html, sizeof(html) - 1);
+    test_eq(status, LXB_STATUS_OK);
+
+    document = lxb_html_document_create();
+    test_ne(document, NULL);
+
+    lxb_html_tokenizer_tags_set(tkz, document->dom_document.tags);
+    lxb_html_tokenizer_attrs_set(tkz, document->dom_document.attrs);
+
+    status = tokenize(tkz, html, sizeof(html) - 1);
+    test_eq(status, LXB_STATUS_OK);
+
+    lxb_html_tokenizer_destroy(tkz);
+
+    status = lxb_html_document_parse(document, html, sizeof(html) - 1);
+    test_eq(status, LXB_STATUS_OK);
+
+    lxb_html_document_destroy(document);
+}
+TEST_END
+
+TEST_BEGIN(begin_failure)
+{
+    size_t i;
+    lxb_status_t status, begun;
+    lxb_html_tokenizer_t *tkz;
+
+    static const lxb_char_t html[] = "<p a=b>x</p>";
+
+    for (i = 0; ; i++) {
+        tkz = lxb_html_tokenizer_create();
+        status = lxb_html_tokenizer_init(tkz);
+        test_eq(status, LXB_STATUS_OK);
+
+        fail_at = i;
+        fail_count = 0;
+
+        (void) lexbor_memory_setup(fail_malloc, fail_realloc, fail_calloc,
+                                   free);
+
+        begun = lxb_html_tokenizer_begin(tkz);
+
+        (void) lexbor_memory_setup(malloc, realloc, calloc, free);
+
+        status = tokenize(tkz, html, sizeof(html) - 1);
+        test_eq(status, LXB_STATUS_OK);
+
+        lxb_html_tokenizer_destroy(tkz);
+
+        if (begun == LXB_STATUS_OK) {
+            break;
+        }
+    }
+
+    test_ne_size(i, 0UL);
+}
+TEST_END
+
 TEST_BEGIN(inherit_clean)
 {
     size_t i, len, allocated;
@@ -748,6 +818,8 @@ main(int argc, const char * argv[])
     TEST_ADD(inherit_destroy);
     TEST_ADD(inherit_tree);
     TEST_ADD(inherit_tables);
+    TEST_ADD(tables_replaced);
+    TEST_ADD(begin_failure);
     TEST_ADD(inherit_clean);
     TEST_ADD(inherit_tokens);
     TEST_ADD(inherit_token_replaced);

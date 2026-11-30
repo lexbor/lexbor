@@ -30,8 +30,6 @@
 
 
 enum {
-    LXB_HTML_TOKENIZER_OPT_TAGS_SELF       = 1 << 0,
-    LXB_HTML_TOKENIZER_OPT_ATTRS_SELF      = 1 << 1,
     LXB_HTML_TOKENIZER_OPT_ATTRS_MRAW_SELF = 1 << 2
 };
 
@@ -122,6 +120,8 @@ lxb_html_tokenizer_init(lxb_html_tokenizer_t *tkz)
     tkz->tags = NULL;
     tkz->attrs = NULL;
     tkz->attrs_mraw = NULL;
+    tkz->tags_self = NULL;
+    tkz->attrs_self = NULL;
 
     tkz->state = lxb_html_tokenizer_state_data_before;
     tkz->state_return = NULL;
@@ -151,6 +151,8 @@ lxb_html_tokenizer_inherit(lxb_html_tokenizer_t *tkz_to,
     tkz_to->attrs = tkz_from->attrs;
     tkz_to->attrs_mraw = tkz_from->attrs_mraw;
     tkz_to->mraw = tkz_from->mraw;
+    tkz_to->tags_self = NULL;
+    tkz_to->attrs_self = NULL;
 
     /* Token and Attributes */
     tkz_to->token = NULL;
@@ -259,13 +261,8 @@ lxb_html_tokenizer_destroy(lxb_html_tokenizer_t *tkz)
         return NULL;
     }
 
-    if (tkz->opt & LXB_HTML_TOKENIZER_OPT_TAGS_SELF) {
-        lxb_html_tokenizer_tags_destroy(tkz);
-    }
-
-    if (tkz->opt & LXB_HTML_TOKENIZER_OPT_ATTRS_SELF) {
-        lxb_html_tokenizer_attrs_destroy(tkz);
-    }
+    lexbor_hash_destroy(tkz->tags_self, true);
+    lexbor_hash_destroy(tkz->attrs_self, true);
 
     if (tkz->base == NULL) {
         lexbor_mraw_destroy(tkz->mraw, true);
@@ -291,6 +288,10 @@ lxb_html_tokenizer_tags_make(lxb_html_tokenizer_t *tkz, size_t table_size)
 void
 lxb_html_tokenizer_tags_destroy(lxb_html_tokenizer_t *tkz)
 {
+    if (tkz->tags == tkz->tags_self) {
+        tkz->tags_self = NULL;
+    }
+
     tkz->tags = lexbor_hash_destroy(tkz->tags, true);
 }
 
@@ -305,6 +306,10 @@ lxb_html_tokenizer_attrs_make(lxb_html_tokenizer_t *tkz, size_t table_size)
 void
 lxb_html_tokenizer_attrs_destroy(lxb_html_tokenizer_t *tkz)
 {
+    if (tkz->attrs == tkz->attrs_self) {
+        tkz->attrs_self = NULL;
+    }
+
     tkz->attrs = lexbor_hash_destroy(tkz->attrs, true);
 }
 
@@ -312,21 +317,31 @@ lxb_status_t
 lxb_html_tokenizer_begin(lxb_html_tokenizer_t *tkz)
 {
     if (tkz->tags == NULL) {
-        tkz->status = lxb_html_tokenizer_tags_make(tkz, 256);
-        if (tkz->status != LXB_STATUS_OK) {
-            return tkz->status;
+        if (tkz->tags_self == NULL) {
+            tkz->status = lxb_html_tokenizer_tags_make(tkz, 256);
+            if (tkz->status != LXB_STATUS_OK) {
+                tkz->tags = lexbor_hash_destroy(tkz->tags, true);
+                return tkz->status;
+            }
+
+            tkz->tags_self = tkz->tags;
         }
 
-        tkz->opt |= LXB_HTML_TOKENIZER_OPT_TAGS_SELF;
+        tkz->tags = tkz->tags_self;
     }
 
     if (tkz->attrs == NULL) {
-        tkz->status = lxb_html_tokenizer_attrs_make(tkz, 256);
-        if (tkz->status != LXB_STATUS_OK) {
-            return tkz->status;
+        if (tkz->attrs_self == NULL) {
+            tkz->status = lxb_html_tokenizer_attrs_make(tkz, 256);
+            if (tkz->status != LXB_STATUS_OK) {
+                tkz->attrs = lexbor_hash_destroy(tkz->attrs, true);
+                return tkz->status;
+            }
+
+            tkz->attrs_self = tkz->attrs;
         }
 
-        tkz->opt |= LXB_HTML_TOKENIZER_OPT_ATTRS_SELF;
+        tkz->attrs = tkz->attrs_self;
     }
 
     if (tkz->attrs_mraw == NULL) {

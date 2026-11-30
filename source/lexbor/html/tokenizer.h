@@ -102,6 +102,9 @@ struct lxb_html_tokenizer {
 
     lxb_html_tokenizer_t             *base;
     size_t                           ref_count;
+
+    lexbor_hash_t                    *tags_self;
+    lexbor_hash_t                    *attrs_self;
 };
 
 
