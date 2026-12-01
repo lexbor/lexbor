@@ -399,6 +399,44 @@ TEST_BEGIN(failed_host_memory)
 }
 TEST_END
 
+TEST_BEGIN(ipv4_large_part)
+{
+    size_t length;
+    lxb_url_t *url;
+    lxb_status_t status;
+    lxb_url_parser_t parser;
+    static const log_position_t entries[] = {
+        {(const lxb_char_t *) "https://99999999999999999999z.1.2.3", 1,
+         {{LXB_URL_ERROR_TYPE_IPV4_NON_NUMERIC_PART, 8}}},
+        {(const lxb_char_t *) "https://0x1ffffffffg.1.2.3", 1,
+         {{LXB_URL_ERROR_TYPE_IPV4_NON_NUMERIC_PART, 8}}},
+        {(const lxb_char_t *) "https://0777777777779.1.2.3", 1,
+         {{LXB_URL_ERROR_TYPE_IPV4_NON_NUMERIC_PART, 8}}},
+        {(const lxb_char_t *) "https://99999999999999999999.1.2.3", 1,
+         {{LXB_URL_ERROR_TYPE_IPV4_OUT_OF_RANGE_PART, 8}}},
+        {(const lxb_char_t *) "https://1.2.3.99999999999999999999", 1,
+         {{LXB_URL_ERROR_TYPE_IPV4_OUT_OF_RANGE_PART, 14}}}
+    };
+
+    status = lxb_url_parser_init(&parser, NULL);
+    test_eq(status, LXB_STATUS_OK);
+
+    for (size_t i = 0; i < sizeof(entries) / sizeof(log_position_t); i++) {
+        length = strlen((const char *) entries[i].input);
+
+        url = lxb_url_parse(&parser, NULL, entries[i].input, length);
+        test_eq(url, NULL);
+
+        TEST_CALL_ARGS(log_positions, &parser, entries[i].input, &entries[i]);
+
+        lxb_url_parser_clean(&parser);
+    }
+
+    lxb_url_parser_memory_destroy(&parser);
+    lxb_url_parser_destroy(&parser, false);
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -413,6 +451,7 @@ main(int argc, const char * argv[])
     TEST_ADD(control_bytes_log_positions);
     TEST_ADD(port_set_log_position);
     TEST_ADD(failed_host_memory);
+    TEST_ADD(ipv4_large_part);
 
     TEST_RUN("lexbor/url/errors");
     TEST_RELEASE();

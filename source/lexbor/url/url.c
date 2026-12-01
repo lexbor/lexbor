@@ -4144,10 +4144,8 @@ lxb_url_ipv4_number_parse(const lxb_char_t *data,
             goto failed;
         }
 
-        n = str_map[c] + n * r;
-
-        if (n > UINT32_MAX) {
-            break;
+        if (n <= UINT32_MAX) {
+            n = str_map[c] + n * r;
         }
     }
 

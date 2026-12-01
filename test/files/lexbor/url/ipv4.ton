@@ -1,5 +1,5 @@
 [
-    /* Test count: 25 */
+    /* Test count: 38 */
     /* 1 */
     {
         "url": "https://1.2.3.4",
@@ -216,6 +216,112 @@
         "host": "1.2.3.4",
         "path": "/",
         "failed": false,
+        "encoding": "utf-8"
+    },
+    /* 26 */
+    {
+        "url": "https://123456789012345678901b",
+        "done": "https://123456789012345678901b/",
+        "scheme": "https",
+        "host": "123456789012345678901b",
+        "path": "/",
+        "failed": false,
+        "encoding": "utf-8"
+    },
+    /* 27 */
+    {
+        "url": "https://123456789012345678901b.",
+        "done": "https://123456789012345678901b./",
+        "scheme": "https",
+        "host": "123456789012345678901b.",
+        "path": "/",
+        "failed": false,
+        "encoding": "utf-8"
+    },
+    /* 28 */
+    {
+        "url": "https://1.2.3.123456789012345678901b",
+        "done": "https://1.2.3.123456789012345678901b/",
+        "scheme": "https",
+        "host": "1.2.3.123456789012345678901b",
+        "path": "/",
+        "failed": false,
+        "encoding": "utf-8"
+    },
+    /* 29 */
+    {
+        "url": "https://0x123456789x",
+        "done": "https://0x123456789x/",
+        "scheme": "https",
+        "host": "0x123456789x",
+        "path": "/",
+        "failed": false,
+        "encoding": "utf-8"
+    },
+    /* 30 */
+    {
+        "url": "https://0X123456789ABCX",
+        "done": "https://0x123456789abcx/",
+        "scheme": "https",
+        "host": "0x123456789abcx",
+        "path": "/",
+        "failed": false,
+        "encoding": "utf-8"
+    },
+    /* 31 */
+    {
+        "url": "https://077777777777b",
+        "done": "https://077777777777b/",
+        "scheme": "https",
+        "host": "077777777777b",
+        "path": "/",
+        "failed": false,
+        "encoding": "utf-8"
+    },
+    /* 32 */
+    {
+        "url": "https://ä.123456789012345678901B",
+        "done": "https://xn--4ca.123456789012345678901b/",
+        "scheme": "https",
+        "host": "xn--4ca.123456789012345678901b",
+        "path": "/",
+        "failed": false,
+        "encoding": "utf-8"
+    },
+    /* 33 */
+    {
+        "url": "https://99999999999999999999",
+        "failed": true,
+        "encoding": "utf-8"
+    },
+    /* 34 */
+    {
+        "url": "https://1.2.3.99999999999999999999",
+        "failed": true,
+        "encoding": "utf-8"
+    },
+    /* 35 */
+    {
+        "url": "https://0x1000000000000000000000",
+        "failed": true,
+        "encoding": "utf-8"
+    },
+    /* 36 */
+    {
+        "url": "https://0400000000000000000000",
+        "failed": true,
+        "encoding": "utf-8"
+    },
+    /* 37 */
+    {
+        "url": "https://0777777777779",
+        "failed": true,
+        "encoding": "utf-8"
+    },
+    /* 38 */
+    {
+        "url": "https://99999999999999999999z.1.2.3",
+        "failed": true,
         "encoding": "utf-8"
     },
 ]
