@@ -5402,9 +5402,7 @@ lxb_url_serialize_host_unicode(lxb_unicode_idna_t *idna,
     const lexbor_str_t *str;
     lxb_url_unicode_ctx_t context;
 
-    if (host->type != LXB_URL_HOST_TYPE_DOMAIN
-        && host->type != LXB_URL_HOST_TYPE_OPAQUE)
-    {
+    if (host->type != LXB_URL_HOST_TYPE_DOMAIN) {
         return lxb_url_serialize_host(host, cb, ctx);
     }
 
