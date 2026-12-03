@@ -606,6 +606,10 @@ static void
 lxb_url_path_fix_windows_drive(lxb_url_t *url, lxb_char_t *sbuf,
                                const lxb_char_t *last, size_t count);
 
+static bool
+lxb_url_normalized_windows_drive_letter(const lxb_char_t *data,
+                                        const lxb_char_t *end);
+
 static lxb_status_t
 lxb_url_percent_encode_after_encoding(const lxb_char_t *data,
                                       const lxb_char_t *end, lexbor_str_t *str,
@@ -1023,14 +1027,11 @@ lxb_url_path_shorten(lxb_url_t *url)
     str = &url->path.str;
 
     if (url->scheme.type == LXB_URL_SCHEMEL_TYPE_FILE
-        && url->path.length == 1)
+        && url->path.length == 1
+        && lxb_url_normalized_windows_drive_letter(&str->data[1],
+                                                   &str->data[str->length]))
     {
-        if (str->length >= 3
-            && lxb_url_is_windows_letter(str->data[1])
-            && str->data[2] == ':')
-        {
-            return;
-        }
+        return;
     }
 
     if (url->path.length == 0 || str->data == NULL) {
@@ -1321,7 +1322,7 @@ lxb_url_windows_drive_letter(const lxb_char_t *data, const lxb_char_t *end)
 {
     size_t length = end - data;
 
-    if (length < 2) {
+    if (length != 2) {
         return false;
     }
 
@@ -1335,7 +1336,7 @@ lxb_url_normalized_windows_drive_letter(const lxb_char_t *data,
 {
     size_t length = end - data;
 
-    if (length < 2) {
+    if (length != 2) {
         return false;
     }
 
@@ -3081,7 +3082,7 @@ lxb_url_path_fix_windows_drive(lxb_url_t *url, lxb_char_t *sbuf,
     if (url->scheme.type == LXB_URL_SCHEMEL_TYPE_FILE
         && count == 0
         && ((last - sbuf == 3 && (last[-1] == '/')) || last - sbuf == 2)
-        && lxb_url_windows_drive_letter(sbuf, last))
+        && lxb_url_windows_drive_letter(sbuf, sbuf + 2))
     {
         sbuf[1] = ':';
     }

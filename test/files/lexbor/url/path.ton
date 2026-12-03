@@ -1,5 +1,5 @@
 [
-    /* Test count: 71 */
+    /* Test count: 81 */
     /* 1 */
     {
         "url": "https://lexbor.com/docs",
@@ -711,6 +711,101 @@
         "scheme": "file",
         "host": "",
         "path": "/C:/",
+        "failed": false
+    },
+    /* 72 */
+    {
+        "url": "file:c:x/..",
+        "done": "file:///",
+        "scheme": "file",
+        "host": "",
+        "path": "/",
+        "failed": false
+    },
+    /* 73 */
+    {
+        "url": "file:u:p@h/..",
+        "done": "file:///",
+        "scheme": "file",
+        "host": "",
+        "path": "/",
+        "failed": false
+    },
+    /* 74 */
+    {
+        "url": "file:///c:x/..",
+        "done": "file:///",
+        "scheme": "file",
+        "host": "",
+        "path": "/",
+        "failed": false
+    },
+    /* 75 */
+    {
+        "url": "file:///c:x/%2e%2e",
+        "done": "file:///",
+        "scheme": "file",
+        "host": "",
+        "path": "/",
+        "failed": false
+    },
+    /* 76 */
+    {
+        "url": "..",
+        "base": "file:///c:x/",
+        "done": "file:///",
+        "scheme": "file",
+        "host": "",
+        "path": "/",
+        "failed": false
+    },
+    /* 77 */
+    {
+        "url": "x",
+        "base": "file:///c:x",
+        "done": "file:///x",
+        "scheme": "file",
+        "host": "",
+        "path": "/x",
+        "failed": false
+    },
+    /* 78 */
+    {
+        "url": "/foo",
+        "base": "file:///c:x/y",
+        "done": "file:///foo",
+        "scheme": "file",
+        "host": "",
+        "path": "/foo",
+        "failed": false
+    },
+    /* 79 */
+    {
+        "url": "file:///c:/%2e%2e",
+        "done": "file:///c:/",
+        "scheme": "file",
+        "host": "",
+        "path": "/c:/",
+        "failed": false
+    },
+    /* 80 */
+    {
+        "url": "/foo",
+        "base": "file:///c:/y",
+        "done": "file:///c:/foo",
+        "scheme": "file",
+        "host": "",
+        "path": "/c:/foo",
+        "failed": false
+    },
+    /* 81 */
+    {
+        "url": "x",
+        "base": "file:///c:/y",
+        "done": "file:///c:/x",
+        "scheme": "file",
+        "host": "",
+        "path": "/c:/x",
         "failed": false
     }
 ]
