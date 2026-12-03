@@ -1,5 +1,5 @@
 [
-    /* Test count: 49 */
+    /* Test count: 50 */
     /* 1 */
     {
         "url": "https://user:pass@lexbor.com/docs/html/path?x=y&a=b#best-fragment",
@@ -1068,6 +1068,29 @@
         "scheme": "file",
         "host": "",
         "path": "/q",
+        "failed": false
+    },
+    /* 50 */
+    {
+        "url": "a://h:0",
+        "done": "b://h:0",
+        "change": {
+            "href": null,
+            "protocol": "b",
+            "username": null,
+            "password": null,
+            "host": null,
+            "hostname": null,
+            "port": null,
+            "pathname": null,
+            "search": null,
+            "hash": null
+        },
+        "scheme": "b",
+        "host": "h",
+        "port": 0,
+        "has_port": true,
+        "path": "",
         "failed": false
     }
 ]

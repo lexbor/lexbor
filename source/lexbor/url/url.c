@@ -1519,7 +1519,9 @@ again:
         p += 1;
 
         if (override_state != LXB_URL_STATE__UNDEF) {
-            if (url->has_port && url->port == schm->port) {
+            if (url->has_port && lxb_url_is_special(url)
+                && lxb_url_scheme_equal_port(url->scheme.type, url->port))
+            {
                 url->port = 0;
                 url->has_port = false;
             }
