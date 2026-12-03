@@ -5150,8 +5150,6 @@ lxb_url_api_search_set(lxb_url_t *url, lxb_url_parser_t *parser,
     lxb_status_t status;
     lxb_url_parser_t self_parser;
 
-    lexbor_str_destroy(&url->query, url->mraw, false);
-
     url->query.length = 0;
 
     if (search == NULL || length == 0) {
@@ -5188,8 +5186,6 @@ lxb_url_api_hash_set(lxb_url_t *url, lxb_url_parser_t *parser,
 {
     lxb_status_t status;
     lxb_url_parser_t self_parser;
-
-    lexbor_str_destroy(&url->fragment, url->mraw, false);
 
     url->fragment.length = 0;
 
