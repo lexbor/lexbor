@@ -24,5 +24,91 @@
             }
         ],
         "errors": []
+    },
+
+    /* Bogus comment at EOF after text */
+    {
+        "data": "hello<!",
+        "tokens": [
+            {
+                "tag": "#text",
+                "text": "hello"
+            },
+            {
+                "tag": "!--",
+                "text": "",
+                "attr": []
+            }
+        ]
+    },
+    {
+        "data": "hello<![",
+        "tokens": [
+            {
+                "tag": "#text",
+                "text": "hello"
+            },
+            {
+                "tag": "!--",
+                "text": "[",
+                "attr": []
+            }
+        ]
+    },
+    {
+        "data": "hello<![CD",
+        "tokens": [
+            {
+                "tag": "#text",
+                "text": "hello"
+            },
+            {
+                "tag": "!--",
+                "text": "[CD",
+                "attr": []
+            }
+        ]
+    },
+    {
+        "data": "hello<![CDATA",
+        "tokens": [
+            {
+                "tag": "#text",
+                "text": "hello"
+            },
+            {
+                "tag": "!--",
+                "text": "[CDATA",
+                "attr": []
+            }
+        ]
+    },
+    {
+        "data": "hello<![CDX>",
+        "tokens": [
+            {
+                "tag": "#text",
+                "text": "hello"
+            },
+            {
+                "tag": "!--",
+                "text": "[CDX",
+                "attr": []
+            }
+        ]
+    },
+    {
+        "data": "hello<![CDATA[x]]>",
+        "tokens": [
+            {
+                "tag": "#text",
+                "text": "hello"
+            },
+            {
+                "tag": "!--",
+                "text": "[CDATA[x]]",
+                "attr": []
+            }
+        ]
     }
 ]
