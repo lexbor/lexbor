@@ -1585,7 +1585,7 @@ lxb_html_tokenizer_state_markup_declaration_cdata(lxb_html_tokenizer_t *tkz,
                                                   const lxb_char_t *end)
 {
     const lxb_char_t *pos;
-    pos = lexbor_str_data_ncasecmp_first(tkz->markup, data, (end - data));
+    pos = lexbor_str_data_ncmp_first(tkz->markup, data, (end - data));
 
     if (pos == NULL) {
         lxb_html_tokenizer_error_add(tkz->parse_errors, data,

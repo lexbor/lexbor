@@ -407,6 +407,30 @@ TEST_BEGIN(destroy_stack)
 }
 TEST_END
 
+TEST_BEGIN(data_ncmp_first)
+{
+    const lxb_char_t *pos;
+    const lxb_char_t *markup = (const lxb_char_t *) "[CDATA[";
+
+    pos = lexbor_str_data_ncmp_first(markup, (const lxb_char_t *) "", 0);
+    test_eq(pos, markup);
+
+    pos = lexbor_str_data_ncmp_first(markup, (const lxb_char_t *) "[CD", 3);
+    test_eq(pos, markup + 3);
+
+    pos = lexbor_str_data_ncmp_first(markup,
+                                     (const lxb_char_t *) "[CDATA[x", 8);
+    test_eq(pos, markup + 7);
+    test_eq(*pos, '\0');
+
+    pos = lexbor_str_data_ncmp_first(markup, (const lxb_char_t *) "[cd", 3);
+    test_eq(pos, NULL);
+
+    pos = lexbor_str_data_ncmp_first(markup, (const lxb_char_t *) "[CDATa", 6);
+    test_eq(pos, NULL);
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -427,6 +451,7 @@ main(int argc, const char * argv[])
     TEST_ADD(clean);
     TEST_ADD(destroy);
     TEST_ADD(destroy_stack);
+    TEST_ADD(data_ncmp_first);
 
     TEST_RUN("lexbor/core/str");
     TEST_RELEASE();
