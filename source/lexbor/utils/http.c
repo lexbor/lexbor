@@ -210,6 +210,7 @@ lxb_inline lxb_status_t
 lxb_utils_http_parse_version(lxb_utils_http_t *http, const lxb_char_t **data,
                              const lxb_char_t *end)
 {
+    lxb_char_t major, minor;
     lexbor_str_t *str;
     const lxb_char_t *p;
 
@@ -259,10 +260,20 @@ lxb_utils_http_parse_version(lxb_utils_http_t *http, const lxb_char_t **data,
     /* Skip version */
     p = str->data + 5;
 
-    http->version.number = lexbor_conv_data_to_double(&p, 3);
-    if (http->version.number < 1.0 || http->version.number > 1.1) {
+    major = p[0] - '0';
+    minor = p[2] - '0';
+
+    if (major > 9 || p[1] != '.' || minor > 9) {
         goto failed;
     }
+
+    if (major != 1 || minor > 1) {
+        goto failed;
+    }
+
+    http->version.number = major + minor / 10.0;
+
+    p += 3;
 
     /* Skip version */
     end = str->data + str->length;

@@ -83,6 +83,64 @@ TEST_BEGIN(htab_in_value)
 }
 TEST_END
 
+static lxb_status_t
+parse_version(const char *data, double *number, unsigned *code)
+{
+    lxb_status_t status;
+    lxb_utils_http_t http;
+
+    status = lxb_utils_http_init(&http, NULL);
+    if (status != LXB_STATUS_OK) {
+        return status;
+    }
+
+    status = parse_buf(&http, data);
+
+    if (status == LXB_STATUS_OK) {
+        *number = http.version.number;
+        *code = http.version.status;
+    }
+
+    lxb_utils_http_destroy(&http, false);
+
+    return status;
+}
+
+TEST_BEGIN(version)
+{
+    double number;
+    unsigned code;
+    size_t i;
+
+    static const char *const wrong[] = {
+        "HTTP/1 200 OK\r\n\r\n",
+        "HTTP/1. 200 OK\r\n\r\n",
+        "HTTP/1e0 200 OK\r\n\r\n",
+        "HTTP/001 200 OK\r\n\r\n",
+        "HTTP/1.10 200 OK\r\n\r\n",
+        "HTTP/1.2 200 OK\r\n\r\n",
+        "HTTP/0.9 200 OK\r\n\r\n",
+        "HTTP/2.0 200 OK\r\n\r\n",
+        "HTTP/a.1 200 OK\r\n\r\n",
+        "HTTP/1.b 200 OK\r\n\r\n"
+    };
+
+    test_eq(parse_version("HTTP/1.0 200 OK\r\n\r\n", &number, &code),
+            LXB_STATUS_OK);
+    test_eq(number, (double) 1.0);
+    test_eq(code, 200);
+
+    test_eq(parse_version("HTTP/1.1 404 Not Found\r\n\r\n", &number, &code),
+            LXB_STATUS_OK);
+    test_eq(number, (double) 1.1);
+    test_eq(code, 404);
+
+    for (i = 0; i < sizeof(wrong) / sizeof(wrong[0]); i++) {
+        test_eq(parse_version(wrong[i], &number, &code), LXB_STATUS_ABORTED);
+    }
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -94,6 +152,7 @@ main(int argc, const char * argv[])
     TEST_ADD(serialize_crlf);
     TEST_ADD(reject_cr_in_value);
     TEST_ADD(htab_in_value);
+    TEST_ADD(version);
 
     TEST_RUN("lexbor/utils/http");
     TEST_RELEASE();
