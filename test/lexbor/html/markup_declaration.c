@@ -18,10 +18,6 @@ typedef struct {
 test_comment_entry_t;
 
 
-/*
- * Text followed by a markup declaration that turns into a bogus comment.
- * The expected values follow the tokenizer of the HTML specification.
- */
 static const test_comment_entry_t comment_entries[] = {
     {"hello<!", ""},
     {"hello<![", "["},
@@ -171,7 +167,6 @@ TEST_BEGIN(comment_after_text)
         entry = &comment_entries[i];
         len = strlen(entry->html);
 
-        /* The whole input, then two chunks split at every position. */
         for (split = len; split > 0; split--) {
             test_eq(check_comment(parser, entry, split), true);
         }

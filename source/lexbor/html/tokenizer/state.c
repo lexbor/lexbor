@@ -1605,10 +1605,6 @@ lxb_html_tokenizer_state_markup_declaration_cdata(lxb_html_tokenizer_t *tkz,
             return data;
         }
 
-        /*
-         * The part of "[CDATA[" from the previous chunks is already in
-         * the buffer, the rest is read by the bogus comment state.
-         */
         lxb_html_tokenizer_error_add(tkz->parse_errors, data,
                                      LXB_HTML_TOKENIZER_ERROR_CDINHTCO);
 
@@ -1616,7 +1612,6 @@ lxb_html_tokenizer_state_markup_declaration_cdata(lxb_html_tokenizer_t *tkz,
         return data;
     }
 
-    /* Keep the matched part for a bogus comment. */
     lxb_html_tokenizer_state_append_m(tkz, data, (end - data));
 
     tkz->markup = pos;

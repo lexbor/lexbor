@@ -25,8 +25,6 @@
         ],
         "errors": []
     },
-
-    /* Bogus comment at EOF after text */
     {
         "data": "hello<!",
         "tokens": [
@@ -39,7 +37,8 @@
                 "text": "",
                 "attr": []
             }
-        ]
+        ],
+        "errors": [LXB_HTML_TOKENIZER_ERROR_INOPCO]
     },
     {
         "data": "hello<![",
@@ -53,7 +52,8 @@
                 "text": "[",
                 "attr": []
             }
-        ]
+        ],
+        "errors": [LXB_HTML_TOKENIZER_ERROR_INOPCO]
     },
     {
         "data": "hello<![CD",
@@ -67,7 +67,8 @@
                 "text": "[CD",
                 "attr": []
             }
-        ]
+        ],
+        "errors": [LXB_HTML_TOKENIZER_ERROR_INOPCO]
     },
     {
         "data": "hello<![CDATA",
@@ -81,7 +82,8 @@
                 "text": "[CDATA",
                 "attr": []
             }
-        ]
+        ],
+        "errors": [LXB_HTML_TOKENIZER_ERROR_INOPCO]
     },
     {
         "data": "hello<![CDX>",
@@ -95,7 +97,8 @@
                 "text": "[CDX",
                 "attr": []
             }
-        ]
+        ],
+        "errors": [LXB_HTML_TOKENIZER_ERROR_INOPCO]
     },
     {
         "data": "hello<![CDATA[x]]>",
@@ -109,6 +112,7 @@
                 "text": "[CDATA[x]]",
                 "attr": []
             }
-        ]
+        ],
+        "errors": [LXB_HTML_TOKENIZER_ERROR_CDINHTCO]
     }
 ]
