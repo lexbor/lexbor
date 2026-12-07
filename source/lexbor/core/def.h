@@ -12,7 +12,7 @@
 
 /* Format */
 #ifdef _WIN32
-    #define LEXBOR_FORMAT_Z "%hzu"
+    #define LEXBOR_FORMAT_Z "%Iu"
 #else
     #define LEXBOR_FORMAT_Z "%zu"
 #endif

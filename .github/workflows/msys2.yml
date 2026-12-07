@@ -20,20 +20,21 @@ jobs:
   build:
     runs-on: ${{ matrix.runs-on }}
     strategy:
+      fail-fast: false
       matrix:
         include:
-          - { sys: mingw32, cc: gcc, runs-on: 'windows-latest' }
-          - { sys: mingw64, cc: gcc, runs-on: 'windows-latest' }
-          - { sys: ucrt64, cc: gcc, runs-on: 'windows-latest' }
-          - { sys: clang64, cc: clang, runs-on: 'windows-latest' }
-          - { sys: clangarm64, cc: clang, runs-on: 'windows-11-arm' }
+          - { sys: mingw32, runs-on: 'windows-latest' }
+          - { sys: mingw64, runs-on: 'windows-latest' }
+          - { sys: ucrt64, runs-on: 'windows-latest' }
+          - { sys: clang64, runs-on: 'windows-latest' }
+          - { sys: clangarm64, runs-on: 'windows-11-arm' }
     name: ${{ matrix.sys }}
     defaults:
       run:
         shell: msys2 {0}
     steps:
     - name: 'Checkout'
-      uses: actions/checkout@master
+      uses: actions/checkout@v7
     - name: 'Setup msys2'
       uses: msys2/setup-msys2@v2
       with:
@@ -45,10 +46,10 @@ jobs:
           toolchain:p
           cmake:p
     - name: 'Configure CMake'
-      run: cmake -B build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DLEXBOR_BUILD_EXAMPLES=ON -DLEXBOR_BUILD_TESTS=ON -DLEXBOR_BUILD_UTILS=ON -DLEXBOR_C_FLAGS='-D__USE_MINGW_ANSI_STDIO=0'
+      run: cmake -B build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DLEXBOR_BUILD_EXAMPLES=ON -DLEXBOR_BUILD_TESTS=ON -DLEXBOR_BUILD_UTILS=ON
     - name: 'Build'
       run: cmake --build build --config ${{env.BUILD_TYPE}}
     - name: 'Tests'
       run: |
         cd build
-        ctest -C ${{env.BUILD_TYPE}}
+        ctest -C ${{env.BUILD_TYPE}} --output-on-failure
