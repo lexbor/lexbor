@@ -160,6 +160,52 @@ TEST_BEGIN(without_hidden)
 }
 TEST_END
 
+TEST_BEGIN(without_dir)
+{
+    fs_ctx_t fs;
+
+    test_eq(fs_read(dir_path, LEXBOR_FS_DIR_OPT_WITHOUT_DIR, 0, &fs),
+            LXB_STATUS_OK);
+    test_eq(fs.seen, FS_HIDDEN | FS_A | FS_B);
+    test_eq_size(fs.count, 3);
+    test_eq_bool(fs.unknown, false);
+    test_eq_bool(fs.repeated, false);
+    test_eq_bool(fs.bad_path, false);
+
+    test_eq(fs_read(dir_path, LEXBOR_FS_DIR_OPT_WITHOUT_DIR
+                    |LEXBOR_FS_DIR_OPT_WITHOUT_HIDDEN, 0, &fs),
+            LXB_STATUS_OK);
+    test_eq(fs.seen, FS_A | FS_B);
+    test_eq_size(fs.count, 2);
+    test_eq_bool(fs.unknown, false);
+    test_eq_bool(fs.repeated, false);
+    test_eq_bool(fs.bad_path, false);
+}
+TEST_END
+
+TEST_BEGIN(without_file)
+{
+    fs_ctx_t fs;
+
+    test_eq(fs_read(dir_path, LEXBOR_FS_DIR_OPT_WITHOUT_FILE, 0, &fs),
+            LXB_STATUS_OK);
+    test_eq(fs.seen, FS_DOT | FS_DOTDOT | FS_SUB);
+    test_eq_size(fs.count, 3);
+    test_eq_bool(fs.unknown, false);
+    test_eq_bool(fs.repeated, false);
+    test_eq_bool(fs.bad_path, false);
+
+    test_eq(fs_read(dir_path, LEXBOR_FS_DIR_OPT_WITHOUT_FILE
+                    |LEXBOR_FS_DIR_OPT_WITHOUT_HIDDEN, 0, &fs),
+            LXB_STATUS_OK);
+    test_eq(fs.seen, FS_SUB);
+    test_eq_size(fs.count, 1);
+    test_eq_bool(fs.unknown, false);
+    test_eq_bool(fs.repeated, false);
+    test_eq_bool(fs.bad_path, false);
+}
+TEST_END
+
 TEST_BEGIN(stop)
 {
     fs_ctx_t fs;
@@ -222,6 +268,8 @@ main(int argc, const char *argv[])
     TEST_ADD(all);
     TEST_ADD(trailing_slash);
     TEST_ADD(without_hidden);
+    TEST_ADD(without_dir);
+    TEST_ADD(without_file);
     TEST_ADD(stop);
     TEST_ADD(not_directory);
 
