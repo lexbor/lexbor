@@ -401,19 +401,32 @@ MACRO(EXECUTABLE_LIST name_prefix sources)
                               OUTPUT_NAME "${barename}")
 
         IF(WIN32 AND LEXBOR_BUILD_SHARED)
-            add_custom_command(TARGET "${exe_name}"
-                POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:${LEXBOR_LIB_NAME}> $<TARGET_FILE_DIR:${exe_name}>
-                COMMENT "Copy dll file to ${CMAKE_CURRENT_BINARY_DIR} directory" VERBATIM
-            )
+            set(copy_dll_target "copy_dll_${build_exe}")
 
-            IF(TEST_UNIT_LIB_NAME)
-                add_custom_command(TARGET "${exe_name}"
-                    POST_BUILD
-                    COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:${TEST_UNIT_LIB_NAME}> $<TARGET_FILE_DIR:${exe_name}>
-                    COMMENT "Copy dll file to ${CMAKE_CURRENT_BINARY_DIR} directory" VERBATIM
+            IF(NOT TARGET "${copy_dll_target}")
+                set(copy_dll_libs ${LEXBOR_LIB_NAME})
+
+                IF(TEST_UNIT_LIB_NAME)
+                    list(APPEND copy_dll_libs ${TEST_UNIT_LIB_NAME})
+                ENDIF()
+
+                set(copy_dll_commands "")
+
+                FOREACH(copy_dll_lib ${copy_dll_libs})
+                    list(APPEND copy_dll_commands
+                         COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                                 $<TARGET_FILE:${copy_dll_lib}>
+                                 $<TARGET_FILE_DIR:${exe_name}>)
+                ENDFOREACH()
+
+                add_custom_target("${copy_dll_target}" ${copy_dll_commands}
+                    COMMENT "Copy dll files to ${CMAKE_BINARY_DIR}/${build_dir} directory" VERBATIM
                 )
+
+                add_dependencies("${copy_dll_target}" ${copy_dll_libs})
             ENDIF()
+
+            add_dependencies("${exe_name}" "${copy_dll_target}")
         ENDIF()
 
         add_dependencies("${exe_name}" ${ARGN})
