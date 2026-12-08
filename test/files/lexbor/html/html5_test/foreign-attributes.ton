@@ -1,15 +1,5 @@
 [
     /* Test count: 5 */
-
-    /*
-     * Regression for https://github.com/lexbor/lexbor/issues/372
-     *
-     * Adjusting a foreign attribute (e.g. "xlink:href") rewrites its local
-     * name to "href". The duplicate check must take the namespace into account,
-     * otherwise a following unqualified "href" is wrongly dropped. The result
-     * must not depend on the source order of the attributes.
-     */
-
     /* Test number: 1 */
     {
         "data": $DATA{ ,12}
