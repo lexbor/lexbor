@@ -1,0 +1,52 @@
+[
+    /* Test count: 3 */
+    /* Test number: 1 */
+    {
+        "data": $DATA{ ,12}
+            <template><tr><i></tr>\u0020
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+                <template>
+                  #document-fragment
+                    <tr>
+                    <i>
+                    " "
+              <body>
+        $DATA
+    },
+    /* Test number: 2 */
+    {
+        "data": $DATA{ ,12}
+            <template><tbody><a></tbody>\u0020
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+                <template>
+                  #document-fragment
+                    <tbody>
+                    <a>
+                    " "
+              <body>
+        $DATA
+    },
+    /* Test number: 3 */
+    {
+        "data": $DATA{ ,12}
+            <template><tr><i></tr>x
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+                <template>
+                  #document-fragment
+                    <tr>
+                    <i>
+                    <i>
+                      "x"
+              <body>
+        $DATA
+    }
+]
