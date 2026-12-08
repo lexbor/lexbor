@@ -244,6 +244,50 @@ TEST_BEGIN(rp_rt)
 }
 TEST_END
 
+TEST_BEGIN(in_table_anything_else)
+{
+    size_t i;
+    lxb_status_t status;
+    lxb_html_parser_t *parser;
+    lexbor_array_obj_t *arr;
+    lxb_html_tree_error_t *error;
+    lxb_html_document_t *document;
+
+    static const struct {
+        const char *html;
+        size_t     count;
+    }
+    entries[] = {
+        {"<!DOCTYPE html><table><foo></foo></table>", 2},
+        {"<!DOCTYPE html><table><image></table>", 3},
+        {"<!DOCTYPE html><table><b> </table>", 2},
+        {"<!DOCTYPE html><table><tr><span></span></table>", 2}
+    };
+
+    for (i = 0; i < sizeof(entries) / sizeof(entries[0]); i++) {
+        parser = lxb_html_parser_create();
+        status = lxb_html_parser_init(parser);
+        test_eq(status, LXB_STATUS_OK);
+
+        document = lxb_html_parse(parser, (const lxb_char_t *) entries[i].html,
+                                  strlen(entries[i].html));
+        test_ne(document, NULL);
+
+        arr = parser->tree->parse_errors;
+
+        test_eq(lexbor_array_obj_length(arr), entries[i].count);
+
+        for (size_t j = 0; j < lexbor_array_obj_length(arr); j++) {
+            error = lexbor_array_obj_get(arr, j);
+            test_eq(error->id, LXB_HTML_RULES_ERROR_UNTO);
+        }
+
+        lxb_html_parser_destroy(parser);
+        lxb_html_document_destroy(document);
+    }
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -256,6 +300,7 @@ main(int argc, const char * argv[])
     TEST_ADD(select_size_selectedness);
     TEST_ADD(ruby_rp_rt);
     TEST_ADD(rp_rt);
+    TEST_ADD(in_table_anything_else);
 
     TEST_RUN("lexbor/html/other");
     TEST_RELEASE();

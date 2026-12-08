@@ -375,6 +375,8 @@ lxb_html_tree_insertion_mode_in_table_anything_else(lxb_html_tree_t *tree,
 {
     bool is;
 
+    lxb_html_tree_parse_error(tree, token, LXB_HTML_RULES_ERROR_UNTO);
+
     tree->foster_parenting = true;
 
     is = lxb_html_tree_insertion_mode_in_body(tree, token);
