@@ -1,0 +1,203 @@
+[
+    /* Test count: 7 */
+    /* Test number: 1 */
+    {
+        "data": $DATA{ ,12}
+            <b><s><div><u><x><y><z><div></b>x
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <b>
+                  <s>
+                <s>
+                  <div>
+                    <b>
+                      <u>
+                        <x>
+                          <y>
+                            <z>
+                    <div>
+                      <b>
+                      "x"
+        $DATA
+    },
+    /* Test number: 2 */
+    {
+        "data": $DATA{ ,12}
+            <a><s><h6><u><x><y><z><div><a>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <a>
+                  <s>
+                <s>
+                  <h6>
+                    <a>
+                      <u>
+                        <x>
+                          <y>
+                            <z>
+                    <div>
+                      <a>
+                      <a>
+        $DATA
+    },
+    /* Test number: 3 */
+    {
+        "data": $DATA{ ,12}
+            <nobr><strike><p><b><details><t><m><o><dd><b><nobr>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <nobr>
+                  <strike>
+                    <p>
+                      <b>
+                <strike>
+                  <details>
+                    <nobr>
+                      <b>
+                        <t>
+                          <m>
+                            <o>
+                    <dd>
+                      <nobr>
+                        <b>
+                      <b>
+                        <nobr>
+        $DATA
+    },
+    /* Test number: 4 */
+    {
+        "data": $DATA{ ,12}
+            <em><strong><u><menu><code><U><l><b><form></strong></u></em>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <em>
+                  <strong>
+                    <u>
+                  <u>
+                <u>
+                  <menu>
+                    <em>
+                      <strong>
+                        <code>
+                          <u>
+                            <l>
+                              <b>
+                      <u>
+                        <b>
+                      <b>
+                    <b>
+                      <form>
+                        <em>
+                          <u>
+                            <strong>
+        $DATA
+    },
+    /* Test number: 5 */
+    {
+        "data": $DATA{ ,12}
+            <small><TT><menu><u><m><e><x><address><code></small>&
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <small>
+                  <tt>
+                <tt>
+                  <menu>
+                    <small>
+                      <u>
+                        <m>
+                          <e>
+                            <x>
+                    <address>
+                      <small>
+                        <code>
+                      <code>
+                        "&"
+        $DATA
+    },
+    /* Test number: 6 */
+    {
+        "data": $DATA{ ,12}
+            <b><div><div><div><div><div><div><div><u><div><s></b></div>x
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <b>
+                <div>
+                  <b>
+                  <div>
+                    <b>
+                    <div>
+                      <b>
+                      <div>
+                        <b>
+                        <div>
+                          <b>
+                          <div>
+                            <b>
+                            <div>
+                              <b>
+                                <u>
+                              <u>
+                                <div>
+                                  <b>
+                                    <s>
+                                <b>
+                                  <s>
+                                    "x"
+        $DATA
+    },
+    /* Test number: 7 */
+    {
+        "data": $DATA{ ,12}
+            <b><div><div><div><div><div><div><div><i><x><y><u><div><s></b></div>x
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <b>
+                <div>
+                  <b>
+                  <div>
+                    <b>
+                    <div>
+                      <b>
+                      <div>
+                        <b>
+                        <div>
+                          <b>
+                          <div>
+                            <b>
+                            <div>
+                              <b>
+                                <i>
+                                  <x>
+                                    <y>
+                                      <u>
+                              <u>
+                                <div>
+                                  <b>
+                                    <s>
+                                <b>
+                                  <s>
+                                    "x"
+        $DATA
+    }
+]

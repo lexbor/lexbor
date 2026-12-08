@@ -1647,7 +1647,16 @@ lxb_html_tree_adoption_agency_algorithm(lxb_html_tree_t *tree,
                                                                       &afe_node_idx);
             /* State 14.5 */
             if (inner_loop_counter > 3 && is) {
-                lxb_html_tree_active_formatting_remove_by_node(tree, node);
+                lxb_html_tree_active_formatting_remove(tree, afe_node_idx);
+
+                if (afe_node_idx < formatting_index) {
+                    formatting_index--;
+                }
+
+                if (afe_node_idx < bookmark) {
+                    bookmark--;
+                }
+
                 is = false;
             }
 
@@ -1683,7 +1692,7 @@ lxb_html_tree_adoption_agency_algorithm(lxb_html_tree_t *tree,
             if (last == furthest_block) {
                 bookmark = afe_node_idx + 1;
 
-                lexbor_assert(bookmark < tree->active_formatting->length);
+                lexbor_assert(bookmark <= tree->active_formatting->length);
             }
 
             /* State 14.9 */
@@ -1747,11 +1756,11 @@ lxb_html_tree_adoption_agency_algorithm(lxb_html_tree_t *tree,
         lxb_dom_node_insert_child_wo_events(furthest_block, node);
 
         /* State 19 */
-        lxb_html_tree_active_formatting_remove(tree, formatting_index);
-
-        if (bookmark > tree->active_formatting->length) {
-            bookmark = tree->active_formatting->length;
+        if (bookmark > formatting_index) {
+            bookmark--;
         }
+
+        lxb_html_tree_active_formatting_remove(tree, formatting_index);
 
         *status = lxb_html_tree_active_formatting_insert(tree, node, bookmark);
         if (*status != LXB_STATUS_OK) {
