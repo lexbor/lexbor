@@ -1,0 +1,23 @@
+[
+    {
+        "data": "<table><image alt=x><tr><td>cell</td></tr></table>",
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <img alt="x">
+                <table>
+                  <tbody>
+                    <tr>
+                      <td>
+                        "cell"
+        $DATA
+    },
+    {
+        "data": "<image alt=x>",
+        "fragment": {"tag": "table", "ns": "html"},
+        "result": $DATA{ ,12}
+            <img alt="x">
+        $DATA
+    }
+]
