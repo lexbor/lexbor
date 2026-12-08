@@ -1,0 +1,68 @@
+[
+    /* Test count: 5 */
+    /* Test number: 1 */
+    {
+        "data": $DATA{ ,12}
+            <p><b></p></b><span>
+        $DATA,
+        "fragment": {"tag": "path", "ns": "svg"},
+        "result": $DATA{ ,12}
+            <p>
+              <b>
+            <b>
+              <span>
+        $DATA
+    },
+    /* Test number: 2 */
+    {
+        "data": $DATA{ ,12}
+            <p><b></p></b><span>
+        $DATA,
+        "fragment": {"tag": "mi", "ns": "math"},
+        "result": $DATA{ ,12}
+            <p>
+              <b>
+            <b>
+              <span>
+        $DATA
+    },
+    /* Test number: 3 */
+    {
+        "data": $DATA{ ,12}
+            <p><b></p></b><span>
+        $DATA,
+        "fragment": {"tag": "desc", "ns": "svg"},
+        "result": $DATA{ ,12}
+            <p>
+              <b>
+            <b>
+              <span>
+        $DATA
+    },
+    /* Test number: 4 */
+    {
+        "data": $DATA{ ,12}
+            <p><b></p></b><span>
+        $DATA,
+        "fragment": {"tag": "annotation-xml", "ns": "math"},
+        "result": $DATA{ ,12}
+            <p>
+              <b>
+            <b>
+              <span>
+        $DATA
+    },
+    /* Test number: 5 */
+    {
+        "data": $DATA{ ,12}
+            <p><a></p></a><span>
+        $DATA,
+        "fragment": {"tag": "path", "ns": "svg"},
+        "result": $DATA{ ,12}
+            <p>
+              <a>
+            <a>
+              <span>
+        $DATA
+    }
+]
