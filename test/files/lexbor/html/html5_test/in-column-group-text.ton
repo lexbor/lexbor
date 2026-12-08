@@ -1,0 +1,70 @@
+[
+    /* Test count: 5 */
+    /* Test number: 1 */
+    {
+        "data": $DATA{ ,12}
+            <template><col>a\u0020
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+                <template>
+                  #document-fragment
+                    <col>
+                    " "
+              <body>
+        $DATA
+    },
+    /* Test number: 2 */
+    {
+        "data": $DATA{ ,12}
+            <template><col> a b\u0020
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+                <template>
+                  #document-fragment
+                    <col>
+                    "   "
+              <body>
+        $DATA
+    },
+    /* Test number: 3 */
+    {
+        "data": $DATA{ ,12}
+            a\u0020
+        $DATA,
+        "fragment": {"tag": "colgroup", "ns": "html"},
+        "result": $DATA{ ,12}
+            " "
+        $DATA
+    },
+    /* Test number: 4 */
+    {
+        "data": $DATA{ ,12}
+            \u0020a<col>b\u0020
+        $DATA,
+        "fragment": {"tag": "colgroup", "ns": "html"},
+        "result": $DATA{ ,12}
+            " "
+            <col>
+            " "
+        $DATA
+    },
+    /* Test number: 5 */
+    {
+        "data": $DATA{ ,12}
+            <table><colgroup> x y </table>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                "x y "
+                <table>
+                  <colgroup>
+                    " "
+        $DATA
+    }
+]
