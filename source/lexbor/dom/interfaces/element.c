@@ -772,9 +772,18 @@ lxb_dom_element_upper_update(lxb_dom_element_t *element, size_t *len)
 const lxb_char_t *
 lxb_dom_element_local_name(lxb_dom_element_t *element, size_t *len)
 {
+    size_t length;
+    const lxb_char_t *name;
     const lxb_tag_data_t *data;
+    const lxb_ns_prefix_data_t *prefix;
 
-    data = lxb_tag_data_by_id(element->node.local_name);
+    if (element->qualified_name != 0) {
+        data = lxb_tag_data_by_id(element->qualified_name);
+    }
+    else {
+        data = lxb_tag_data_by_id(element->node.local_name);
+    }
+
     if (data == NULL) {
         if (len != NULL) {
             *len = 0;
@@ -783,11 +792,25 @@ lxb_dom_element_local_name(lxb_dom_element_t *element, size_t *len)
         return NULL;
     }
 
-    if (len != NULL) {
-        *len = data->entry.length;
+    name = lexbor_hash_entry_str(&data->entry);
+    length = data->entry.length;
+
+    if (element->qualified_name != 0
+        && element->node.prefix != LXB_NS__UNDEF)
+    {
+        prefix = lxb_ns_prefix_data_by_id(element->node.owner_document->prefix,
+                                          element->node.prefix);
+        if (prefix != NULL) {
+            name += prefix->entry.length + 1;
+            length -= prefix->entry.length + 1;
+        }
     }
 
-    return lexbor_hash_entry_str(&data->entry);
+    if (len != NULL) {
+        *len = length;
+    }
+
+    return name;
 }
 
 const lxb_char_t *
