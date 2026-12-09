@@ -93,12 +93,65 @@ TEST_BEGIN(attrs)
 }
 TEST_END
 
+TEST_BEGIN(foreign_attribute_local_names)
+{
+    size_t len;
+    lxb_status_t status;
+    lxb_dom_attr_t *attr;
+    lxb_dom_node_t *node;
+    const lxb_char_t *name;
+    lxb_html_document_t *document;
+    static const lxb_char_t source[] =
+        "<svg viewbox='first' viewBox='second' xlink:href='url'></svg>"
+        "<math definitionurl='example'></math><div viewBox='html'></div>";
+
+    document = lxb_html_document_create();
+    test_ne(document, NULL);
+    status = lxb_html_document_parse(document, source, sizeof(source) - 1);
+    test_eq(status, LXB_STATUS_OK);
+
+    node = lxb_dom_interface_node(document->body)->first_child;
+    test_ne(node, NULL);
+    attr = lxb_dom_interface_element(node)->first_attr;
+    test_ne(attr, NULL);
+    name = lxb_dom_attr_local_name(attr, &len);
+    test_eq_str_n(name, len, "viewBox", 7);
+    name = lxb_dom_attr_value(attr, &len);
+    test_eq_str_n(name, len, "first", 5);
+
+    attr = attr->next;
+    test_ne(attr, NULL);
+    name = lxb_dom_attr_local_name(attr, &len);
+    test_eq_str_n(name, len, "href", 4);
+    name = lxb_dom_attr_qualified_name(attr, &len);
+    test_eq_str_n(name, len, "xlink:href", 10);
+    test_eq(attr->next, NULL);
+
+    node = node->next;
+    test_ne(node, NULL);
+    attr = lxb_dom_interface_element(node)->first_attr;
+    test_ne(attr, NULL);
+    name = lxb_dom_attr_local_name(attr, &len);
+    test_eq_str_n(name, len, "definitionURL", 13);
+
+    node = node->next;
+    test_ne(node, NULL);
+    attr = lxb_dom_interface_element(node)->first_attr;
+    test_ne(attr, NULL);
+    name = lxb_dom_attr_local_name(attr, &len);
+    test_eq_str_n(name, len, "viewbox", 7);
+
+    lxb_html_document_destroy(document);
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
     TEST_INIT();
 
     TEST_ADD(attrs);
+    TEST_ADD(foreign_attribute_local_names);
 
     TEST_RUN("lexbor/html/attributes");
     TEST_RELEASE();

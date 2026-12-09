@@ -508,6 +508,14 @@ lxb_dom_attr_local_name(const lxb_dom_attr_t *attr, size_t *len)
 {
     const lxb_dom_attr_data_t *data;
 
+    /* The tree builder keeps the lowercase ID for matching tokens, but the
+     * adjusted spelling is the local name of an unprefixed foreign attribute. */
+    if (attr->node.prefix == LXB_NS__UNDEF
+        && (attr->node.ns == LXB_NS_SVG || attr->node.ns == LXB_NS_MATH))
+    {
+        return lxb_dom_attr_qualified_name(attr, len);
+    }
+
     data = lxb_dom_attr_data_by_id(attr->node.owner_document->attrs,
                                    attr->node.local_name);
 
