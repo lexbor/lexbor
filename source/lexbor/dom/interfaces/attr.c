@@ -139,6 +139,8 @@ lxb_dom_attr_set_name(lxb_dom_attr_t *attr, const lxb_char_t *name,
     }
 
     attr->node.local_name = data->attr_id;
+    attr->node.prefix = LXB_NS__UNDEF;
+    attr->qualified_name = 0;
 
     if (to_lowercase == false) {
         data = lxb_dom_attr_qualified_name_append(doc->attrs, name, length);
