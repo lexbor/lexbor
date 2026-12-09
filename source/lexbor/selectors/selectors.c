@@ -98,6 +98,11 @@ static bool
 lxb_selectors_match_attribute(const lxb_css_selector_t *selector,
                               lxb_dom_node_t *node, lxb_selectors_entry_t *entry);
 
+static lxb_dom_attr_t *
+lxb_selectors_attr_by_name(lxb_dom_node_t *node,
+                           const lxb_css_selector_t *selector,
+                           lxb_dom_attr_id_t attr_id);
+
 static bool
 lxb_selectors_match_attribute_html_case_insensitive(lxb_dom_node_t *node,
                                                    lxb_dom_attr_id_t attr_id);
@@ -1393,7 +1398,11 @@ static bool
 lxb_selectors_match_element(const lxb_css_selector_t *selector,
                             lxb_dom_node_t *node, lxb_selectors_entry_t *entry)
 {
+    size_t length;
     lxb_tag_id_t tag_id;
+    const lxb_char_t *name, *need;
+    const lxb_tag_data_t *data;
+    lxb_dom_element_t *element;
 
     if (entry->id == 0) {
         tag_id = lxb_tag_id_by_name(node->owner_document->tags,
@@ -1405,7 +1414,34 @@ lxb_selectors_match_element(const lxb_css_selector_t *selector,
         entry->id = tag_id;
     }
 
-    return node->local_name == entry->id;
+    if (node->local_name != entry->id) {
+        return false;
+    }
+
+    element = lxb_dom_interface_element(node);
+
+    if (node->ns == LXB_NS_HTML
+        && node->owner_document->type == LXB_DOM_DOCUMENT_DTYPE_HTML)
+    {
+        if (element->qualified_name == 0) {
+            return true;
+        }
+
+        data = lxb_tag_data_by_id(node->local_name);
+        if (data == NULL) {
+            return false;
+        }
+
+        need = lexbor_hash_entry_str(&data->entry);
+    }
+    else {
+        need = selector->name.data;
+    }
+
+    name = lxb_dom_element_local_name(element, &length);
+
+    return length == selector->name.length
+           && lexbor_str_data_ncmp(name, need, length);
 }
 
 static bool
@@ -1488,13 +1524,58 @@ lxb_selectors_match_class(const lexbor_str_t *target, const lexbor_str_t *src,
     return is_it;
 }
 
+static lxb_dom_attr_t *
+lxb_selectors_attr_by_name(lxb_dom_node_t *node,
+                           const lxb_css_selector_t *selector,
+                           lxb_dom_attr_id_t attr_id)
+{
+    bool html;
+    size_t length;
+    const lxb_char_t *name, *need;
+    lxb_dom_attr_t *attr;
+    const lxb_dom_attr_data_t *data;
+
+    html = node->ns == LXB_NS_HTML
+           && node->owner_document->type == LXB_DOM_DOCUMENT_DTYPE_HTML;
+
+    attr = lxb_dom_interface_element(node)->first_attr;
+
+    while (attr != NULL) {
+        if (attr->node.local_name == attr_id) {
+            if (html) {
+                if (attr->qualified_name == 0) {
+                    return attr;
+                }
+
+                data = lxb_dom_attr_data_by_id(node->owner_document->attrs,
+                                               attr_id);
+                need = lexbor_hash_entry_str(&data->entry);
+            }
+            else {
+                need = selector->name.data;
+            }
+
+            name = lxb_dom_attr_local_name(attr, &length);
+
+            if (length == selector->name.length
+                && lexbor_str_data_ncmp(name, need, length))
+            {
+                return attr;
+            }
+        }
+
+        attr = attr->next;
+    }
+
+    return NULL;
+}
+
 static bool
 lxb_selectors_match_attribute(const lxb_css_selector_t *selector,
                               lxb_dom_node_t *node, lxb_selectors_entry_t *entry)
 {
     bool res, ins;
     lxb_dom_attr_t *dom_attr;
-    lxb_dom_element_t *element;
     const lexbor_str_t *trg, *src;
     const lxb_dom_attr_data_t *attr_data;
     const lxb_css_selector_attribute_t *attr;
@@ -1504,7 +1585,6 @@ lxb_selectors_match_attribute(const lxb_css_selector_t *selector,
         .length = 0
     };
 
-    element = lxb_dom_interface_element(node);
     attr = &selector->u.attribute;
 
     if (entry->id == 0) {
@@ -1517,7 +1597,7 @@ lxb_selectors_match_attribute(const lxb_css_selector_t *selector,
         entry->id = attr_data->attr_id;
     }
 
-    dom_attr = lxb_dom_element_attr_by_id(element, entry->id);
+    dom_attr = lxb_selectors_attr_by_name(node, selector, entry->id);
     if (dom_attr == NULL) {
         return false;
     }

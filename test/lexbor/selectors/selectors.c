@@ -1320,6 +1320,85 @@ TEST_BEGIN(match_html_case_insensitive_attributes)
 }
 TEST_END
 
+TEST_BEGIN(match_foreign_case_sensitive_names)
+{
+    size_t count;
+    lxb_status_t status;
+    lxb_dom_node_t *node;
+    lxb_selectors_t *selectors;
+    lxb_css_parser_t *parser;
+    lxb_css_memory_t *memory;
+    lxb_css_selector_list_t *list;
+    lxb_html_document_t *document;
+
+    static const lxb_char_t html[] =
+        "<!DOCTYPE html>"
+        "<svg viewBox='1'><foreignObject></foreignObject><clippath/><rect/>"
+        "</svg>"
+        "<math definitionurl='x'></math>"
+        "<div data-x='1'></div>";
+
+    static const test_case_selector_count_t cases[] = {
+        {"svg[viewBox]", 1},
+        {"svg[viewbox]", 0},
+        {"[VIEWBOX]", 0},
+        {"math[definitionURL]", 1},
+        {"math[definitionurl]", 0},
+        {"foreignObject", 1},
+        {"foreignobject", 0},
+        {"FOREIGNOBJECT", 0},
+        {"clipPath", 1},
+        {"clippath", 0},
+        {"rect", 1},
+        {"RECT", 0},
+        {"SVG", 0},
+        {"DIV", 1},
+        {"div[DATA-X]", 1}
+    };
+
+    size_t cases_length = sizeof(cases) / sizeof(test_case_selector_count_t);
+
+    document = lxb_html_document_create();
+    status = lxb_html_document_parse(document, html, sizeof(html) - 1);
+    test_eq(status, LXB_STATUS_OK);
+
+    memory = lxb_css_memory_create();
+    status = lxb_css_memory_init(memory, 128);
+    test_eq(status, LXB_STATUS_OK);
+
+    parser = lxb_css_parser_create();
+    status = lxb_css_parser_init(parser, NULL);
+    test_eq(status, LXB_STATUS_OK);
+
+    lxb_css_parser_memory_set(parser, memory);
+
+    selectors = lxb_selectors_create();
+    status = lxb_selectors_init(selectors);
+    test_eq(status, LXB_STATUS_OK);
+
+    node = lxb_dom_interface_node(lxb_html_document_body_element(document));
+
+    for (size_t i = 0; i < cases_length; i++) {
+        list = lxb_css_selectors_parse(parser, (const lxb_char_t *) cases[i].sel,
+                                       strlen(cases[i].sel));
+        test_ne(list, NULL);
+
+        count = 0;
+        status = lxb_selectors_find(selectors, node, list,
+                                    find_callback_count, &count);
+        test_eq(status, LXB_STATUS_OK);
+        test_eq(count, cases[i].expected);
+
+        lxb_css_parser_erase(parser);
+    }
+
+    (void) lxb_css_memory_destroy(memory, true);
+    (void) lxb_html_document_destroy(document);
+    (void) lxb_css_parser_destroy(parser, true);
+    (void) lxb_selectors_destroy(selectors, true);
+}
+TEST_END
+
 TEST_BEGIN(match_descendant_retries)
 {
     size_t count;
@@ -1535,6 +1614,7 @@ main(int argc, const char * argv[])
     TEST_ADD(match_attribute_include_empty);
     TEST_ADD(match_eof_attribute_selector);
     TEST_ADD(match_html_case_insensitive_attributes);
+    TEST_ADD(match_foreign_case_sensitive_names);
     TEST_ADD(match_descendant_retries);
     TEST_ADD(match_descendant_deep);
 
