@@ -315,6 +315,162 @@ TEST_BEGIN(local_name_rename_prefixed)
 }
 TEST_END
 
+TEST_BEGIN(get_attribute_case)
+{
+    size_t len;
+    lxb_status_t status;
+    const lxb_char_t *value;
+    lxb_dom_element_t *svg, *div;
+    lxb_html_document_t *document;
+
+    static const lxb_char_t html[] =
+        "<svg viewBox='1' xlink:href='u'></svg><div data-x='2'></div>";
+
+    document = lxb_html_document_create();
+    status = lxb_html_document_parse(document, html, sizeof(html) - 1);
+    test_eq(status, LXB_STATUS_OK);
+
+    svg = element_by_tag(document, "svg");
+    test_ne(svg, NULL);
+
+    value = lxb_dom_element_get_attribute(svg, (const lxb_char_t *) "viewBox",
+                                          7, &len);
+    test_eq_str_n(value, len, "1", 1);
+
+    value = lxb_dom_element_get_attribute(svg, (const lxb_char_t *) "viewbox",
+                                          7, &len);
+    test_eq(value, NULL);
+
+    test_eq(lxb_dom_element_has_attribute(svg,
+                                    (const lxb_char_t *) "VIEWBOX", 7), false);
+
+    value = lxb_dom_element_get_attribute(svg,
+                                          (const lxb_char_t *) "xlink:href",
+                                          10, &len);
+    test_eq_str_n(value, len, "u", 1);
+
+    value = lxb_dom_element_get_attribute(svg, (const lxb_char_t *) "href",
+                                          4, &len);
+    test_eq(value, NULL);
+
+    div = element_by_tag(document, "DIV");
+    test_ne(div, NULL);
+
+    value = lxb_dom_element_get_attribute(div, (const lxb_char_t *) "DATA-X",
+                                          6, &len);
+    test_eq_str_n(value, len, "2", 1);
+
+    lxb_html_document_destroy(document);
+}
+TEST_END
+
+TEST_BEGIN(set_attribute_case)
+{
+    size_t len, count;
+    lxb_status_t status;
+    lxb_dom_attr_t *attr;
+    const lxb_char_t *value;
+    lxb_dom_element_t *svg, *div, *math;
+    lxb_html_document_t *document;
+
+    static const lxb_char_t html[] =
+        "<svg viewBox='1' id='a'></svg><div data-x='1'></div><math></math>";
+
+    document = lxb_html_document_create();
+    status = lxb_html_document_parse(document, html, sizeof(html) - 1);
+    test_eq(status, LXB_STATUS_OK);
+
+    svg = element_by_tag(document, "svg");
+    test_ne(svg, NULL);
+
+    attr = lxb_dom_element_set_attribute(svg, (const lxb_char_t *) "viewbox",
+                                         7, (const lxb_char_t *) "2", 1);
+    test_ne(attr, NULL);
+
+    value = lxb_dom_element_get_attribute(svg, (const lxb_char_t *) "viewBox",
+                                          7, &len);
+    test_eq_str_n(value, len, "1", 1);
+
+    value = lxb_dom_element_get_attribute(svg, (const lxb_char_t *) "viewbox",
+                                          7, &len);
+    test_eq_str_n(value, len, "2", 1);
+
+    attr = lxb_dom_element_set_attribute(svg, (const lxb_char_t *) "viewBox",
+                                         7, (const lxb_char_t *) "3", 1);
+    test_ne(attr, NULL);
+
+    value = lxb_dom_element_get_attribute(svg, (const lxb_char_t *) "viewBox",
+                                          7, &len);
+    test_eq_str_n(value, len, "3", 1);
+
+    status = lxb_dom_element_remove_attribute(svg,
+                                         (const lxb_char_t *) "viewbox", 7);
+    test_eq(status, LXB_STATUS_OK);
+
+    value = lxb_dom_element_get_attribute(svg, (const lxb_char_t *) "viewBox",
+                                          7, &len);
+    test_eq_str_n(value, len, "3", 1);
+
+    attr = lxb_dom_element_set_attribute(svg, (const lxb_char_t *) "ID",
+                                         2, (const lxb_char_t *) "b", 1);
+    test_ne(attr, NULL);
+
+    value = lxb_dom_element_id(svg, &len);
+    test_eq_str_n(value, len, "a", 1);
+
+    value = lxb_dom_element_get_attribute(svg, (const lxb_char_t *) "ID",
+                                          2, &len);
+    test_eq_str_n(value, len, "b", 1);
+
+    count = 0;
+    attr = lxb_dom_element_first_attribute(svg);
+
+    while (attr != NULL) {
+        count += 1;
+        attr = lxb_dom_element_next_attribute(attr);
+    }
+
+    test_eq(count, 3);
+
+    div = element_by_tag(document, "DIV");
+    test_ne(div, NULL);
+
+    attr = lxb_dom_element_set_attribute(div, (const lxb_char_t *) "DATA-X",
+                                         6, (const lxb_char_t *) "2", 1);
+    test_ne(attr, NULL);
+    test_eq(lxb_dom_element_first_attribute(div), attr);
+    test_eq(lxb_dom_element_next_attribute(attr), NULL);
+
+    value = lxb_dom_element_get_attribute(div, (const lxb_char_t *) "data-x",
+                                          6, &len);
+    test_eq_str_n(value, len, "2", 1);
+
+    math = element_by_tag(document, "math");
+    test_ne(math, NULL);
+
+    attr = lxb_dom_element_set_attribute(math, (const lxb_char_t *) "id",
+                                         2, (const lxb_char_t *) "m", 1);
+    test_ne(attr, NULL);
+
+    attr = lxb_dom_element_set_attribute(math, (const lxb_char_t *) "class",
+                                         5, (const lxb_char_t *) "c", 1);
+    test_ne(attr, NULL);
+
+    value = lxb_dom_element_id(math, &len);
+    test_eq_str_n(value, len, "m", 1);
+
+    value = lxb_dom_element_get_attribute(math, (const lxb_char_t *) "id",
+                                          2, &len);
+    test_eq_str_n(value, len, "m", 1);
+
+    value = lxb_dom_element_get_attribute(math, (const lxb_char_t *) "class",
+                                          5, &len);
+    test_eq_str_n(value, len, "c", 1);
+
+    lxb_html_document_destroy(document);
+}
+TEST_END
+
 int
 main(int argc, const char *argv[])
 {
@@ -326,6 +482,8 @@ main(int argc, const char *argv[])
     TEST_ADD(local_name_set_attribute);
     TEST_ADD(local_name_set_name);
     TEST_ADD(local_name_rename_prefixed);
+    TEST_ADD(get_attribute_case);
+    TEST_ADD(set_attribute_case);
 
     TEST_RUN("lexbor/dom/attr");
     TEST_RELEASE();

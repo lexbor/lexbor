@@ -254,7 +254,7 @@ lxb_dom_element_set_attribute(lxb_dom_element_t *element,
     lxb_status_t status;
     lxb_dom_attr_t *attr;
 
-    attr = lxb_dom_element_attr_is_exist(element, qualified_name, qn_len);
+    attr = lxb_dom_element_attr_by_name(element, qualified_name, qn_len);
 
     if (attr != NULL) {
         status = lxb_dom_attr_set_value(attr, value, value_len);
@@ -354,7 +354,10 @@ lxb_dom_element_attr_append(lxb_dom_element_t *element, lxb_dom_attr_t *attr)
     lxb_dom_attr_t *exist;
     lxb_dom_document_t *doc = lxb_dom_interface_node(element)->owner_document;
 
-    if (attr->node.local_name == LXB_DOM_ATTR_ID) {
+    if (attr->node.local_name == LXB_DOM_ATTR_ID
+        && (attr->qualified_name == 0
+            || attr->qualified_name == LXB_DOM_ATTR_ID))
+    {
         exist = element->attr_id;
 
         if (exist != NULL) {
@@ -364,7 +367,10 @@ lxb_dom_element_attr_append(lxb_dom_element_t *element, lxb_dom_attr_t *attr)
 
         element->attr_id = attr;
     }
-    else if (attr->node.local_name == LXB_DOM_ATTR_CLASS) {
+    else if (attr->node.local_name == LXB_DOM_ATTR_CLASS
+             && (attr->qualified_name == 0
+                 || attr->qualified_name == LXB_DOM_ATTR_CLASS))
+    {
         exist = element->attr_class;
 
         if (exist != NULL) {
@@ -443,9 +449,12 @@ lxb_dom_element_attr_by_name(lxb_dom_element_t *element,
     }
 
     while (attr != NULL) {
-        if (attr->node.local_name == data->attr_id
-            || attr->qualified_name == data->attr_id)
-        {
+        if (attr->qualified_name != 0) {
+            if (attr->qualified_name == data->attr_id) {
+                return attr;
+            }
+        }
+        else if (attr->node.local_name == data->attr_id) {
             return attr;
         }
 

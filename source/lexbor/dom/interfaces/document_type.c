@@ -73,7 +73,7 @@ lxb_dom_document_type_interface_clone(lxb_dom_document_t *document,
             return lxb_dom_document_type_interface_destroy(new);
         }
 
-        new->name = (lxb_dom_attr_id_t) data;
+        new->name = data->attr_id;
     }
 
     if (lexbor_str_copy(&new->public_id,
