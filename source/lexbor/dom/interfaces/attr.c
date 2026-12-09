@@ -508,16 +508,42 @@ lxb_dom_attr_qualified_name(const lxb_dom_attr_t *attr, size_t *len)
 const lxb_char_t *
 lxb_dom_attr_local_name(const lxb_dom_attr_t *attr, size_t *len)
 {
+    size_t length;
+    const lxb_char_t *name;
     const lxb_dom_attr_data_t *data;
+    const lxb_ns_prefix_data_t *prefix;
 
-    data = lxb_dom_attr_data_by_id(attr->node.owner_document->attrs,
-                                   attr->node.local_name);
+    if (attr->qualified_name == 0) {
+        data = lxb_dom_attr_data_by_id(attr->node.owner_document->attrs,
+                                       attr->node.local_name);
 
-    if (len != NULL) {
-        *len = data->entry.length;
+        if (len != NULL) {
+            *len = data->entry.length;
+        }
+
+        return lexbor_hash_entry_str(&data->entry);
     }
 
-    return lexbor_hash_entry_str(&data->entry);
+    data = lxb_dom_attr_data_by_id(attr->node.owner_document->attrs,
+                                   attr->qualified_name);
+
+    name = lexbor_hash_entry_str(&data->entry);
+    length = data->entry.length;
+
+    if (attr->node.prefix != LXB_NS__UNDEF) {
+        prefix = lxb_ns_prefix_data_by_id(attr->node.owner_document->prefix,
+                                          attr->node.prefix);
+        if (prefix != NULL) {
+            name += prefix->entry.length + 1;
+            length -= prefix->entry.length + 1;
+        }
+    }
+
+    if (len != NULL) {
+        *len = length;
+    }
+
+    return name;
 }
 
 /*
