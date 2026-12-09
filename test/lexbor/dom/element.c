@@ -179,6 +179,55 @@ TEST_BEGIN(local_name_prefix)
 }
 TEST_END
 
+TEST_BEGIN(create_mixed_case)
+{
+    size_t len;
+    const lxb_char_t *name;
+    lxb_dom_element_t *element;
+    lxb_dom_document_t *dom_document;
+    lxb_html_document_t *document;
+
+    document = lxb_html_document_create();
+    test_ne(document, NULL);
+
+    dom_document = lxb_dom_interface_document(document);
+
+    element = lxb_dom_element_create(dom_document, foreign_object_str,
+                                     sizeof(foreign_object_str) - 1,
+                                     svg_ns, sizeof(svg_ns) - 1,
+                                     NULL, 0, NULL, 0, false);
+    test_ne(element, NULL);
+
+    name = lxb_dom_element_local_name(element, &len);
+    test_eq_str_n(name, len, foreign_object_str,
+                  sizeof(foreign_object_str) - 1);
+
+    name = lxb_dom_element_qualified_name(element, &len);
+    test_eq_str_n(name, len, foreign_object_str,
+                  sizeof(foreign_object_str) - 1);
+
+    name = lxb_dom_element_tag_name(element, &len);
+    test_eq_str_n(name, len, foreign_object_str,
+                  sizeof(foreign_object_str) - 1);
+
+    lxb_dom_element_destroy(element);
+
+    element = lxb_dom_document_create_element(dom_document,
+                                              (const lxb_char_t *) "DiV", 3,
+                                              NULL);
+    test_ne(element, NULL);
+
+    name = lxb_dom_element_local_name(element, &len);
+    test_eq_str_n(name, len, "div", 3);
+
+    name = lxb_dom_element_tag_name(element, &len);
+    test_eq_str_n(name, len, "DIV", 3);
+
+    lxb_dom_element_destroy(element);
+    lxb_html_document_destroy(document);
+}
+TEST_END
+
 int
 main(int argc, const char *argv[])
 {
@@ -188,6 +237,7 @@ main(int argc, const char *argv[])
     TEST_ADD(prefix_without);
     TEST_ADD(local_name_parse);
     TEST_ADD(local_name_prefix);
+    TEST_ADD(create_mixed_case);
 
     TEST_RUN("lexbor/dom/element");
     TEST_RELEASE();

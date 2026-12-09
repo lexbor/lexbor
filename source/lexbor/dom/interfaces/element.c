@@ -213,6 +213,15 @@ lxb_dom_element_create(lxb_dom_document_t *document,
             return lxb_dom_document_destroy_interface(element);
         }
     }
+    else if (!lexbor_str_data_ncmp(lexbor_hash_entry_str(&tag_data->entry),
+                                   local_name, lname_len))
+    {
+        status = lxb_dom_element_qualified_name_set(element, NULL, 0,
+                                                    local_name, lname_len);
+        if (status != LXB_STATUS_OK) {
+            return lxb_dom_document_destroy_interface(element);
+        }
+    }
 
     if (is_len != 0) {
         status = lxb_dom_element_is_set(element, is, is_len);
