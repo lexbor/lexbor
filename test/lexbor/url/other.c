@@ -30,6 +30,12 @@ typedef struct {
 }
 test_own_value_t;
 
+typedef struct {
+    const char *input;
+    const char *href;
+}
+test_href_t;
+
 
 lxb_status_t
 callback(const lxb_char_t *data, size_t len, void *ctx)
@@ -489,6 +495,74 @@ TEST_BEGIN(url_host_ill_formed_utf_8)
 }
 TEST_END
 
+TEST_BEGIN(url_ill_formed_utf_8)
+{
+    size_t i;
+    lxb_status_t status;
+    lxb_url_t *url;
+    lexbor_str_t str;
+    lxb_url_parser_t parser;
+    const test_href_t *entry;
+
+    static const test_href_t entries[] = {
+        {"http://a/\xE0?q#f", "http://a/%EF%BF%BD?q#f"},
+        {"http://a/b\xE0/c\xF0\x9F?d", "http://a/b%EF%BF%BD/c%EF%BF%BD?d"},
+        {"http://a/\xE2\x82", "http://a/%EF%BF%BD"},
+        {"http://a/\xED\xA0\x80", "http://a/%EF%BF%BD%EF%BF%BD%EF%BF%BD"},
+        {"a:\xE0?q#f", "a:%EF%BF%BD?q#f"},
+        {"a:\xE0#f", "a:%EF%BF%BD#f"},
+        {"http://a/?\xE0#f", "http://a/?%EF%BF%BD#f"},
+        {"http://a/#\xC0\x80", "http://a/#%EF%BF%BD%EF%BF%BD"},
+        {"http://a/#\xF0" "ab", "http://a/#%EF%BF%BDab"},
+        {"http://\xC0\x80@a/", "http://%EF%BF%BD%EF%BF%BD@a/"},
+        {"http://u:\xE0@a/", "http://u:%EF%BF%BD@a/"},
+        {"foo://\xE0/x", "foo://%EF%BF%BD/x"},
+        {"\xC0\x80http://a/", NULL},
+        {" \xE0 ", NULL},
+        {"http://a/\xC0\x80", "http://a/%EF%BF%BD%EF%BF%BD"},
+        {"http://a/\xE0\x20", "http://a/%EF%BF%BD"},
+        {"http://a/\xC3\xA9?\xC3\xA9#\xC3\xA9",
+         "http://a/%C3%A9?%C3%A9#%C3%A9"}
+    };
+
+    status = lxb_url_parser_init(&parser, NULL);
+    test_eq(status, LXB_STATUS_OK);
+
+    str.data = lexbor_malloc(1024);
+    test_ne(str.data, NULL);
+
+    for (i = 0; i < sizeof(entries) / sizeof(test_href_t); i++) {
+        entry = &entries[i];
+
+        TEST_PRINTLN("Entry: " LEXBOR_FORMAT_Z, i);
+
+        url = lxb_url_parse(&parser, NULL, (const lxb_char_t *) entry->input,
+                            strlen(entry->input));
+
+        if (entry->href == NULL) {
+            test_eq(url, NULL);
+        }
+        else {
+            test_ne(url, NULL);
+
+            str.length = 0;
+
+            status = lxb_url_serialize(url, callback, &str, false);
+            test_eq(status, LXB_STATUS_OK);
+
+            test_eq_str(str.data, entry->href);
+        }
+
+        lxb_url_parser_clean(&parser);
+    }
+
+    lexbor_free(str.data);
+
+    lxb_url_parser_memory_destroy(&parser);
+    lxb_url_parser_destroy(&parser, false);
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -504,6 +578,7 @@ main(int argc, const char * argv[])
     TEST_ADD(url_pathname_invalid_percent);
     TEST_ADD(url_search_hash_set_own_value);
     TEST_ADD(url_host_ill_formed_utf_8);
+    TEST_ADD(url_ill_formed_utf_8);
 
     TEST_RUN("lexbor/url/other");
     TEST_RELEASE();

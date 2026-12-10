@@ -216,6 +216,51 @@ static const percent_encode_entry_t entries[] = {
         false,
         custom_url_map,
         lexbor_str("")
+    },
+    {
+        lexbor_str("\xC0\x80" "a\xC3\xA9\xE0"),
+        lexbor_str("%EF%BF%BD%EF%BF%BDa%C3%A9%EF%BF%BD"),
+        LXB_ENCODING_UTF_8,
+        LXB_URL_MAP_C0,
+        false,
+        NULL,
+        lexbor_str("")
+    },
+    {
+        lexbor_str("\xF0\x9F\x98" "b\xED\xA0\x80"),
+        lexbor_str("%EF%BF%BDb%EF%BF%BD%EF%BF%BD%EF%BF%BD"),
+        LXB_ENCODING_UTF_8,
+        LXB_URL_MAP_PATH,
+        false,
+        NULL,
+        lexbor_str("")
+    },
+    {
+        lexbor_str("\xE0"),
+        lexbor_str("prefix:%EF%BF%BD"),
+        LXB_ENCODING_UTF_8,
+        LXB_URL_MAP_C0,
+        false,
+        NULL,
+        lexbor_str("prefix:")
+    },
+    {
+        lexbor_str("\xC0" "a"),
+        lexbor_str("\xEF\xBF\xBD%61"),
+        LXB_ENCODING_UTF_8,
+        LXB_URL_MAP_QUERY,
+        false,
+        custom_url_map,
+        lexbor_str("")
+    },
+    {
+        lexbor_str("\xC0\x80" "a\xC3\xA9"),
+        lexbor_str("%26%2365533%3B%26%2365533%3Ba%E9"),
+        LXB_ENCODING_WINDOWS_1252,
+        LXB_URL_MAP_QUERY,
+        false,
+        NULL,
+        lexbor_str("")
     }
 };
 
@@ -281,12 +326,45 @@ TEST_BEGIN(percent_encode)
 }
 TEST_END
 
+TEST_BEGIN(percent_encode_ill_formed_grow)
+{
+    size_t i;
+    lxb_status_t status;
+    lexbor_mraw_t mraw;
+    lexbor_str_t str;
+    lxb_char_t input[4096];
+
+    status = lexbor_mraw_init(&mraw, 1024);
+    test_eq(status, LXB_STATUS_OK);
+
+    memset(input, 0xFF, sizeof(input));
+
+    str = (lexbor_str_t) {0};
+
+    status = lxb_url_percent_encode_utf_8(input, sizeof(input), &str, &mraw,
+                                          lxb_url_get_percent_encoding_map(),
+                                          LXB_URL_MAP_C0, false);
+    test_eq(status, LXB_STATUS_OK);
+    test_eq_size(str.length, sizeof(input) * 9);
+
+    for (i = 0; i < sizeof(input); i++) {
+        test_eq(memcmp(&str.data[i * 9], "%EF%BF%BD", 9), 0);
+    }
+
+    test_eq(str.data[str.length], 0x00);
+
+    lexbor_str_destroy(&str, &mraw, false);
+    lexbor_mraw_destroy(&mraw, false);
+}
+TEST_END
+
 int
 main(int argc, const char *argv[])
 {
     TEST_INIT();
 
     TEST_ADD(percent_encode);
+    TEST_ADD(percent_encode_ill_formed_grow);
 
     TEST_RUN("lexbor/url/percent_encode");
     TEST_RELEASE();

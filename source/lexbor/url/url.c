@@ -41,6 +41,17 @@ typedef enum {
 }
 lxb_url_host_opt_t;
 
+typedef enum {
+    LXB_URL_SCAN_UNDEF       = 0x00,
+    LXB_URL_SCAN_QUERY       = 1 << 0,
+    LXB_URL_SCAN_FRAGMENT    = 1 << 1,
+    LXB_URL_SCAN_OPAQUE_PATH = 1 << 2,
+    LXB_URL_SCAN_HASH        = 1 << 3,
+    LXB_URL_SCAN_QUESTION    = 1 << 4,
+    LXB_URL_SCAN_AUTHORITY   = 1 << 5
+}
+lxb_url_scan_t;
+
 typedef struct {
     lexbor_mraw_t *mraw;
     lexbor_str_t  *str;
@@ -383,6 +394,66 @@ static const lxb_char_t lxb_url_map_domain_lowercase[256] =
     0xfa, 0xfb, 0xfc, 0xfd, 0xfe, 0xff
 };
 
+static const lxb_char_t lxb_url_map_host_delimiter[256] =
+{
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00,
+    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x01,
+    0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
+    0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
+    0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
+    0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
+    0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
+    0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
+    0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
+    0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
+    0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
+    0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
+    0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
+    0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
+    0x01, 0x01, 0x01, 0x01, 0x01, 0x01
+};
+
+static const lxb_char_t lxb_url_map_scan[256] =
+{
+    0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
+    0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
+    0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
+    0x07, 0x07, 0x07, 0x00, 0x07, 0x2f, 0x00, 0x07, 0x00, 0x01,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x20, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x20, 0x00,
+    0x07, 0x00, 0x07, 0x34, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x07, 0x27, 0x07, 0x07, 0x00, 0x07, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x07, 0x07, 0x07, 0x00, 0x07, 0x07, 0x07,
+    0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
+    0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
+    0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
+    0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
+    0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
+    0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
+    0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
+    0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
+    0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
+    0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
+    0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
+    0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
+    0x07, 0x07, 0x07, 0x07, 0x07, 0x07
+};
+
 /*
  * U+0000 NULL, U+0009 TAB, U+000A LF, U+000D CR, U+0020 SPACE, U+0023 (#),
  * U+002F (/), U+003A (:), U+003C (<), U+003E (>), U+003F (?), U+0040 (@),
@@ -512,6 +583,8 @@ lxb_url_scheme_res[LXB_URL_SCHEMEL_TYPE__LAST_ENTRY] =
 static const size_t
 lxb_url_scheme_length = sizeof(lxb_url_scheme_res) / sizeof(lxb_url_scheme_data_t);
 
+static const lxb_char_t lxb_url_replacement[3] = {0xEF, 0xBF, 0xBD};
+
 
 #define lxb_url_parse_return(data, buf, status)                               \
     do {                                                                      \
@@ -616,14 +689,26 @@ lxb_url_percent_encode_after_encoding(const lxb_char_t *data,
                                       lexbor_mraw_t *mraw, const uint8_t *url_map,
                                       const lxb_encoding_data_t *encoding,
                                       lxb_url_map_type_t enmap,
-                                      bool space_as_plus);
+                                      bool space_as_plus, bool well_formed);
 
 static lxb_status_t
 lxb_url_percent_encode_after_utf_8(const lxb_char_t *data,
                                    const lxb_char_t *end, lexbor_str_t *str,
                                    lexbor_mraw_t *mraw, const uint8_t *url_map,
                                    lxb_url_map_type_t enmap,
-                                   bool space_as_plus);
+                                   bool space_as_plus, bool well_formed);
+
+static lxb_status_t
+lxb_url_percent_encode_sized(const lxb_char_t *data, const lxb_char_t *end,
+                             lexbor_str_t *str, lexbor_mraw_t *mraw,
+                             const uint8_t *url_map, lxb_url_map_type_t enmap,
+                             size_t length, bool space_as_plus,
+                             bool well_formed);
+
+static lxb_char_t *
+lxb_url_percent_encode_ill_formed(lxb_char_t *pd, const lxb_char_t *p,
+                                  const lxb_char_t *end, const uint8_t *url_map,
+                                  lxb_url_map_type_t enmap, bool space_as_plus);
 
 static lxb_status_t
 lxb_url_host_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
@@ -845,52 +930,8 @@ lxb_url_str_copy(const lexbor_str_t *src, lexbor_str_t *dst,
 lxb_inline bool
 lxb_url_is_noncharacter(lxb_codepoint_t cp)
 {
-    if (cp >= 0xFDD0 && cp <= 0xFDEF) {
-        return true;
-    }
-
-    switch (cp) {
-        case 0xFFFE:
-        case 0xFFFF:
-        case 0x1FFFE:
-        case 0x1FFFF:
-        case 0x2FFFE:
-        case 0x2FFFF:
-        case 0x3FFFE:
-        case 0x3FFFF:
-        case 0x4FFFE:
-        case 0x4FFFF:
-        case 0x5FFFE:
-        case 0x5FFFF:
-        case 0x6FFFE:
-        case 0x6FFFF:
-        case 0x7FFFE:
-        case 0x7FFFF:
-        case 0x8FFFE:
-        case 0x8FFFF:
-        case 0x9FFFE:
-        case 0x9FFFF:
-        case 0xAFFFE:
-        case 0xAFFFF:
-        case 0xBFFFE:
-        case 0xBFFFF:
-        case 0xCFFFE:
-        case 0xCFFFF:
-        case 0xDFFFE:
-        case 0xDFFFF:
-        case 0xEFFFE:
-        case 0xEFFFF:
-        case 0xFFFFE:
-        case 0xFFFFF:
-        case 0x10FFFE:
-        case 0x10FFFF:
-            return true;
-
-        default:
-            break;
-    }
-
-    return false;
+    return (cp >= 0xFDD0 && cp <= 0xFDEF)
+           || ((cp & 0xFFFE) == 0xFFFE && cp <= 0x10FFFF);
 }
 
 lxb_inline bool
@@ -906,6 +947,210 @@ lxb_url_is_url_codepoint(lxb_codepoint_t cp)
     }
 
     return lxb_url_codepoint_alphanumeric[(lxb_char_t) cp] != 0xFF;
+}
+
+static lxb_codepoint_t
+lxb_url_decode_utf_8_error(const lxb_char_t **data, const lxb_char_t *end)
+{
+    size_t need;
+    lxb_char_t c, lower, upper;
+    lxb_codepoint_t cp;
+    const lxb_char_t *p;
+
+    p = *data;
+    c = *p++;
+
+    lower = 0x80;
+    upper = 0xBF;
+
+    if (c >= 0xC2 && c <= 0xDF) {
+        need = 1;
+        cp = c & 0x1F;
+    }
+    else if (c >= 0xE0 && c <= 0xEF) {
+        if (c == 0xE0) {
+            lower = 0xA0;
+        }
+        else if (c == 0xED) {
+            upper = 0x9F;
+        }
+
+        need = 2;
+        cp = c & 0x0F;
+    }
+    else if (c >= 0xF0 && c <= 0xF4) {
+        if (c == 0xF0) {
+            lower = 0x90;
+        }
+        else if (c == 0xF4) {
+            upper = 0x8F;
+        }
+
+        need = 3;
+        cp = c & 0x07;
+    }
+    else {
+        *data = p;
+
+        return LXB_ENCODING_DECODE_ERROR;
+    }
+
+    while (need != 0) {
+        if (p >= end || *p < lower || *p > upper) {
+            *data = p;
+
+            return LXB_ENCODING_DECODE_ERROR;
+        }
+
+        cp = (cp << 6) | (*p++ & 0x3F);
+
+        lower = 0x80;
+        upper = 0xBF;
+        need -= 1;
+    }
+
+    *data = p;
+
+    return cp;
+}
+
+lxb_inline lxb_codepoint_t
+lxb_url_decode_utf_8_seq(const lxb_char_t **data, const lxb_char_t *end)
+{
+    lxb_codepoint_t cp;
+    const lxb_char_t *p = *data;
+
+    if (p[0] < 0xE0) {
+        if (p[0] >= 0xC2 && end - p >= 2 && (p[1] & 0xC0) == 0x80) {
+            *data = p + 2;
+
+            return ((lxb_codepoint_t) (p[0] & 0x1F) << 6) | (p[1] & 0x3F);
+        }
+    }
+    else if (p[0] < 0xF0) {
+        if (end - p >= 3
+            && (p[1] & 0xC0) == 0x80 && (p[2] & 0xC0) == 0x80)
+        {
+            cp = ((lxb_codepoint_t) (p[0] & 0x0F) << 12)
+                 | ((lxb_codepoint_t) (p[1] & 0x3F) << 6) | (p[2] & 0x3F);
+
+            if (cp >= 0x0800 && (cp < 0xD800 || cp > 0xDFFF)) {
+                *data = p + 3;
+
+                return cp;
+            }
+        }
+    }
+    else if (p[0] < 0xF5) {
+        if (end - p >= 4 && (p[1] & 0xC0) == 0x80
+            && (p[2] & 0xC0) == 0x80 && (p[3] & 0xC0) == 0x80)
+        {
+            cp = ((lxb_codepoint_t) (p[0] & 0x07) << 18)
+                 | ((lxb_codepoint_t) (p[1] & 0x3F) << 12)
+                 | ((lxb_codepoint_t) (p[2] & 0x3F) << 6) | (p[3] & 0x3F);
+
+            if (cp >= 0x10000 && cp <= LXB_ENCODING_MAX_CODEPOINT) {
+                *data = p + 4;
+
+                return cp;
+            }
+        }
+    }
+
+    return lxb_url_decode_utf_8_error(data, end);
+}
+
+lxb_inline lxb_codepoint_t
+lxb_url_decode_utf_8(const lxb_char_t **data, const lxb_char_t *end)
+{
+    if (**data < 0x80) {
+        return *(*data)++;
+    }
+
+    return lxb_url_decode_utf_8_seq(data, end);
+}
+
+lxb_inline const lxb_char_t *
+lxb_url_scan_plain(const lxb_char_t *p, const lxb_char_t *end,
+                   lxb_url_scan_t scan)
+{
+    while (p < end && (lxb_url_map_scan[*p] & scan) == 0) {
+        p += 1;
+    }
+
+    return p;
+}
+
+static const lxb_char_t *
+lxb_url_scan_units(lxb_url_parser_t *parser, const lxb_char_t *p,
+                   const lxb_char_t *end, lxb_url_scan_t scan,
+                   lxb_url_scan_t until, lxb_url_map_type_t enmap,
+                   size_t *length, bool *well_formed)
+{
+    bool wf, valid;
+    size_t len;
+    lxb_char_t c;
+    lxb_status_t status;
+    lxb_codepoint_t cp;
+    const lxb_char_t *next;
+
+    wf = true;
+    len = 0;
+
+    while (true) {
+        p = lxb_url_scan_plain(p, end, scan);
+
+        if (p >= end || (lxb_url_map_scan[*p] & until)) {
+            break;
+        }
+
+        c = *p;
+        next = p + 1;
+
+        if (c >= 0x80) {
+            next = p;
+            cp = lxb_url_decode_utf_8_seq(&next, end);
+
+            if (cp == LXB_ENCODING_DECODE_ERROR) {
+                wf = false;
+                valid = true;
+                len += sizeof(lxb_url_replacement) * 3 - (next - p);
+            }
+            else {
+                valid = lxb_url_is_url_codepoint(cp);
+                len += (next - p) * 2;
+            }
+        }
+        else {
+            if (lxb_url_map[c] & enmap) {
+                len += 2;
+            }
+
+            if (c == '%') {
+                valid = end - next >= 2
+                        && lexbor_str_res_map_hex[next[0]] != 0xff
+                        && lexbor_str_res_map_hex[next[1]] != 0xff;
+            }
+            else {
+                valid = lxb_url_codepoint_alphanumeric[c] != 0xff;
+            }
+        }
+
+        if (!valid) {
+            status = lxb_url_log_append(parser, p,
+                                        LXB_URL_ERROR_TYPE_INVALID_URL_UNIT);
+            if (status != LXB_STATUS_OK) {
+                return NULL;
+            }
+        }
+
+        p = next;
+    }
+
+    *length = len;
+    *well_formed = wf;
+
+    return p;
 }
 
 bool
@@ -1387,7 +1632,7 @@ lxb_url_parse_basic_h(lxb_url_parser_t *parser, lxb_url_t *url,
                       const lxb_char_t *data, size_t length,
                       lxb_url_state_t override_state, lxb_encoding_t encoding)
 {
-    bool at_sign, inside_bracket;
+    bool at_sign, inside_bracket, well_formed;
     size_t len;
     uint32_t port;
     lxb_status_t status;
@@ -1395,7 +1640,6 @@ lxb_url_parse_basic_h(lxb_url_parser_t *parser, lxb_url_t *url,
     lxb_url_state_t state;
     const lxb_char_t *p, *begin, *end, *tmp, *pswd, *buf, *orig_data;
     lxb_char_t c;
-    lxb_codepoint_t cp;
     lxb_url_map_type_t map_type;
     const lxb_url_scheme_data_t *schm;
     const lxb_encoding_data_t *enc;
@@ -1811,6 +2055,11 @@ again:
         while (p < end) {
             c = *p;
 
+            if ((lxb_url_map_scan[c] & LXB_URL_SCAN_AUTHORITY) == 0) {
+                p += 1;
+                continue;
+            }
+
             switch (c) {
                 case '@':
                     status = lxb_url_log_append(parser, p,
@@ -1829,7 +2078,7 @@ again:
                         status = lxb_url_percent_encode_after_utf_8(begin, tmp,
                                                     &url->username, url->mraw,
                                                     lxb_url_map, LXB_URL_MAP_USERINFO,
-                                                    false);
+                                                    false, false);
                         if (status != LXB_STATUS_OK) {
                             lxb_url_parse_return(orig_data, buf, status);
                         }
@@ -1838,7 +2087,7 @@ again:
                     if (pswd != NULL && p > pswd) {
                         status = lxb_url_percent_encode_after_utf_8(pswd, p,
                                         &url->password, url->mraw, lxb_url_map,
-                                        LXB_URL_MAP_USERINFO, false);
+                                        LXB_URL_MAP_USERINFO, false, false);
                         if (status != LXB_STATUS_OK) {
                             lxb_url_parse_return(orig_data, buf, status);
                         }
@@ -1916,6 +2165,15 @@ again:
         for (; p < end; p++) {
             c = *p;
 
+            if (lxb_url_map_host_delimiter[c] == 0x00) {
+                continue;
+            }
+
+            if (c >= 0x80) {
+                opt |= LXB_URL_HOST_OPT_IDNA;
+                continue;
+            }
+
             switch (c) {
                 case '/':
                 case '?':
@@ -1966,10 +2224,6 @@ again:
                     break;
 
                 default:
-                    if (c >= 0x80) {
-                        opt |= LXB_URL_HOST_OPT_IDNA;
-                    }
-
                     break;
             }
         }
@@ -2366,81 +2620,65 @@ again:
 
     case LXB_URL_STATE_OPAQUE_PATH_STATE:
         begin = p;
+        len = 0;
+        well_formed = true;
         url->path.opaque = true;
 
-        while (true) {
-            if (p >= end) {
-                tmp_str.data = NULL;
+        p = lxb_url_scan_plain(p, end, LXB_URL_SCAN_OPAQUE_PATH);
 
-                status = lxb_url_percent_encode_after_utf_8(begin, p, &tmp_str,
-                                                            url->mraw, lxb_url_map,
-                                                            LXB_URL_MAP_C0, false);
-                if (status != LXB_STATUS_OK) {
-                    lxb_url_parse_return(orig_data, buf, status);
-                }
-
-                status = lxb_url_path_list_push(url, &tmp_str);
-
-                lxb_url_parse_return(orig_data, buf, status);
-            }
-
-            c = *p;
-
-            if (c == '#' || c == '?') {
-                tmp_str.data = NULL;
-
-                status = lxb_url_percent_encode_after_utf_8(begin, p, &tmp_str,
-                                                            url->mraw, lxb_url_map,
-                                                            LXB_URL_MAP_C0, false);
-                if (status != LXB_STATUS_OK) {
-                    lxb_url_parse_return(orig_data, buf, status);
-                }
-
-                /* Encode only the space immediately before a query or fragment. */
-                if (p > begin && p[-1] == ' ') {
-                    tmp_str.length--;
-                    if (lexbor_str_append(&tmp_str, url->mraw,
-                                          (const lxb_char_t *) "%20", 3) == NULL)
-                    {
-                        lxb_url_parse_return(orig_data, buf,
-                                             LXB_STATUS_ERROR_MEMORY_ALLOCATION);
-                    }
-                }
-
-                status = lxb_url_path_list_push(url, &tmp_str);
-                if (status != LXB_STATUS_OK) {
-                    lxb_url_parse_return(orig_data, buf, status);
-                }
-
-                p += 1;
-
-                if (c == '#') {
-                    state = LXB_URL_STATE_FRAGMENT_STATE;
-                }
-                else {
-                    state = LXB_URL_STATE_QUERY_STATE;
-                }
-
-                goto again;
-            }
-
-            tmp = p;
-            cp = lxb_encoding_decode_valid_utf_8_single(&p, end);
-
-            if ((!lxb_url_is_url_codepoint(cp) && cp != '%')
-                || (cp == '%' && (end - p < 2
-                                  || lexbor_str_res_map_hex[p[0]] == 0xff
-                                  || lexbor_str_res_map_hex[p[1]] == 0xff)))
-            {
-                status = lxb_url_log_append(parser, tmp,
-                                            LXB_URL_ERROR_TYPE_INVALID_URL_UNIT);
-                if (status != LXB_STATUS_OK) {
-                    lxb_url_parse_return(orig_data, buf, status);
-                }
+        if (p < end && (lxb_url_map_scan[*p]
+                        & (LXB_URL_SCAN_HASH | LXB_URL_SCAN_QUESTION)) == 0)
+        {
+            p = lxb_url_scan_units(parser, p, end, LXB_URL_SCAN_OPAQUE_PATH,
+                                   LXB_URL_SCAN_HASH | LXB_URL_SCAN_QUESTION,
+                                   LXB_URL_MAP_C0, &len, &well_formed);
+            if (p == NULL) {
+                lxb_url_parse_return(orig_data, buf,
+                                     LXB_STATUS_ERROR_MEMORY_ALLOCATION);
             }
         }
 
-        break;
+        tmp_str.data = NULL;
+
+        status = lxb_url_percent_encode_sized(begin, p, &tmp_str, url->mraw,
+                                              lxb_url_map, LXB_URL_MAP_C0,
+                                              (p - begin) + len, false,
+                                              well_formed);
+        if (status != LXB_STATUS_OK) {
+            lxb_url_parse_return(orig_data, buf, status);
+        }
+
+        if (p >= end) {
+            status = lxb_url_path_list_push(url, &tmp_str);
+
+            lxb_url_parse_return(orig_data, buf, status);
+        }
+
+        /* Encode only the space immediately before a query or fragment. */
+        if (p > begin && p[-1] == ' ') {
+            tmp_str.length--;
+            if (lexbor_str_append(&tmp_str, url->mraw,
+                                  (const lxb_char_t *) "%20", 3) == NULL)
+            {
+                lxb_url_parse_return(orig_data, buf,
+                                     LXB_STATUS_ERROR_MEMORY_ALLOCATION);
+            }
+        }
+
+        status = lxb_url_path_list_push(url, &tmp_str);
+        if (status != LXB_STATUS_OK) {
+            lxb_url_parse_return(orig_data, buf, status);
+        }
+
+        if (*p == '#') {
+            state = LXB_URL_STATE_FRAGMENT_STATE;
+        }
+        else {
+            state = LXB_URL_STATE_QUERY_STATE;
+        }
+
+        p += 1;
+        goto again;
 
     case LXB_URL_STATE_QUERY_STATE:
         if (encoding != LXB_ENCODING_UTF_8
@@ -2456,78 +2694,81 @@ again:
             }
         }
 
+        if (lxb_url_is_special(url)) {
+            map_type = LXB_URL_MAP_SPECIAL_QUERY;
+        }
+        else {
+            map_type = LXB_URL_MAP_QUERY;
+        }
+
         begin = p;
+        len = 0;
+        well_formed = true;
 
-        while (true) {
-            c = (p < end) ? *p : '\0';
+        p = lxb_url_scan_plain(p, end, LXB_URL_SCAN_QUERY);
 
-            if (p >= end || (override_state == LXB_URL_STATE__UNDEF && *p == '#')) {
-                if (lxb_url_is_special(url)) {
-                    map_type = LXB_URL_MAP_SPECIAL_QUERY;
-                }
-                else {
-                    map_type = LXB_URL_MAP_QUERY;
-                }
-
-                status = lxb_url_percent_encode_after_encoding(begin, p,
-                                                               &url->query,
-                                                               url->mraw,
-                                                               lxb_url_map, enc,
-                                                               map_type, false);
-                if (status != LXB_STATUS_OK) {
-                    lxb_url_parse_return(orig_data, buf, status);
-                }
-
-                if (p < end) {
-                    p += 1;
-                    state = LXB_URL_STATE_FRAGMENT_STATE;
-                    goto again;
-                }
-
-                lxb_url_parse_return(orig_data, buf, LXB_STATUS_OK);
-            }
-
-            tmp = p;
-            cp = lxb_encoding_decode_valid_utf_8_single(&p, end);
-
-            if ((!lxb_url_is_url_codepoint(cp) && cp != '%')
-                || (cp == '%' && (end - p < 2
-                                  || lexbor_str_res_map_hex[p[0]] == 0xff
-                                  || lexbor_str_res_map_hex[p[1]] == 0xff)))
-            {
-                status = lxb_url_log_append(parser, tmp,
-                                            LXB_URL_ERROR_TYPE_INVALID_URL_UNIT);
-                if (status != LXB_STATUS_OK) {
-                    lxb_url_parse_return(orig_data, buf, status);
-                }
+        if (p < end
+            && (*p != '#' || override_state != LXB_URL_STATE__UNDEF))
+        {
+            p = lxb_url_scan_units(parser, p, end, LXB_URL_SCAN_QUERY,
+                                   (override_state == LXB_URL_STATE__UNDEF)
+                                   ? LXB_URL_SCAN_HASH : LXB_URL_SCAN_UNDEF,
+                                   map_type, &len, &well_formed);
+            if (p == NULL) {
+                lxb_url_parse_return(orig_data, buf,
+                                     LXB_STATUS_ERROR_MEMORY_ALLOCATION);
             }
         }
 
-        break;
+        if (encoding == LXB_ENCODING_UTF_8) {
+            status = lxb_url_percent_encode_sized(begin, p, &url->query,
+                                                  url->mraw, lxb_url_map,
+                                                  map_type, (p - begin) + len,
+                                                  false, well_formed);
+        }
+        else {
+            status = lxb_url_percent_encode_after_encoding(begin, p,
+                                                           &url->query,
+                                                           url->mraw,
+                                                           lxb_url_map, enc,
+                                                           map_type, false,
+                                                           well_formed);
+        }
+
+        if (status != LXB_STATUS_OK) {
+            lxb_url_parse_return(orig_data, buf, status);
+        }
+
+        if (p < end) {
+            p += 1;
+            state = LXB_URL_STATE_FRAGMENT_STATE;
+            goto again;
+        }
+
+        lxb_url_parse_return(orig_data, buf, LXB_STATUS_OK);
 
     case LXB_URL_STATE_FRAGMENT_STATE:
         begin = p;
+        len = 0;
+        well_formed = true;
 
-        while (p < end) {
-            tmp = p;
-            cp = lxb_encoding_decode_valid_utf_8_single(&p, end);
+        p = lxb_url_scan_plain(p, end, LXB_URL_SCAN_FRAGMENT);
 
-            if ((!lxb_url_is_url_codepoint(cp) && cp != '%')
-                || (cp == '%' && (end - p < 2
-                                  || lexbor_str_res_map_hex[p[0]] == 0xff
-                                  || lexbor_str_res_map_hex[p[1]] == 0xff)))
-            {
-                status = lxb_url_log_append(parser, tmp,
-                                            LXB_URL_ERROR_TYPE_INVALID_URL_UNIT);
-                if (status != LXB_STATUS_OK) {
-                    lxb_url_parse_return(orig_data, buf, status);
-                }
+        if (p < end) {
+            p = lxb_url_scan_units(parser, p, end, LXB_URL_SCAN_FRAGMENT,
+                                   LXB_URL_SCAN_UNDEF, LXB_URL_MAP_FRAGMENT,
+                                   &len, &well_formed);
+            if (p == NULL) {
+                lxb_url_parse_return(orig_data, buf,
+                                     LXB_STATUS_ERROR_MEMORY_ALLOCATION);
             }
         }
 
-        status = lxb_url_percent_encode_after_utf_8(begin, p, &url->fragment,
-                                                    url->mraw, lxb_url_map,
-                                                    LXB_URL_MAP_FRAGMENT, false);
+        status = lxb_url_percent_encode_sized(begin, p, &url->fragment,
+                                              url->mraw, lxb_url_map,
+                                              LXB_URL_MAP_FRAGMENT,
+                                              (p - begin) + len, false,
+                                              well_formed);
         lxb_url_parse_return(orig_data, buf, status);
 
     default:
@@ -2685,7 +2926,7 @@ lxb_url_path_slow_path(lxb_url_parser_t *parser, lxb_url_t *url,
     lexbor_str_t *str;
     lxb_status_t status;
     lxb_codepoint_t cp;
-    const lxb_char_t *p, *tmp, *sbuf_end;
+    const lxb_char_t *p, *tmp, *seq_end, *sbuf_end;
     lxb_char_t sbuffer[1024];
 
     p = data;
@@ -2727,23 +2968,31 @@ lxb_url_path_slow_path(lxb_url_parser_t *parser, lxb_url_t *url,
 
         if (c >= 0x80) {
             tmp = p;
-            cp = lxb_encoding_decode_valid_utf_8_single(&p, end);
+            cp = lxb_url_decode_utf_8(&p, end);
 
-            if (!lxb_url_is_url_codepoint(cp)) {
-                status = lxb_url_log_append(parser, tmp,
-                                            LXB_URL_ERROR_TYPE_INVALID_URL_UNIT);
-                if (status != LXB_STATUS_OK) {
-                    goto failed;
+            if (cp == LXB_ENCODING_DECODE_ERROR) {
+                tmp = lxb_url_replacement;
+                seq_end = tmp + sizeof(lxb_url_replacement);
+            }
+            else {
+                if (!lxb_url_is_url_codepoint(cp)) {
+                    status = lxb_url_log_append(parser, tmp,
+                                           LXB_URL_ERROR_TYPE_INVALID_URL_UNIT);
+                    if (status != LXB_STATUS_OK) {
+                        goto failed;
+                    }
                 }
+
+                seq_end = p;
             }
 
-            len = (p - tmp) * 3;
+            len = (seq_end - tmp) * 3;
 
             if (sbuf + len + 1 >= sbuf_end) {
                 LXB_URL_SBUF_REALLOC(sbuf, sbuf_begin, sbuf_end, sbuffer, last);
             }
 
-            while (tmp < p) {
+            while (tmp < seq_end) {
                 c = *tmp++;
 
                 *sbuf++ = '%';
@@ -3092,31 +3341,13 @@ static lxb_status_t
 lxb_url_leading_trailing(lxb_url_parser_t *parser,
                          const lxb_char_t **data, size_t *length)
 {
-    lxb_char_t c;
     lxb_status_t status;
-    lxb_codepoint_t cp;
-    const lxb_char_t *p, *end, *tmp;
+    const lxb_char_t *p, *end;
 
     p = *data;
     end = p + *length;
 
-    while (p < end) {
-        c = *p;
-
-        if (c > 0x1F && c < 0x80 && c != 0x20) {
-            break;
-        }
-        else if (c >= 0x80) {
-            tmp = p;
-            cp = lxb_encoding_decode_valid_utf_8_single(&p, end);
-            if (cp > 0x1F && cp != LXB_ENCODING_DECODE_ERROR) {
-                p = tmp;
-                break;
-            }
-
-            continue;
-        }
-
+    while (p < end && *p <= 0x20) {
         p += 1;
     }
 
@@ -3128,14 +3359,8 @@ lxb_url_leading_trailing(lxb_url_parser_t *parser,
         }
     }
 
-    while (end > p) {
-        tmp = end;
-        cp = lxb_encoding_decode_valid_utf_8_single_reverse(&end, p);
-
-        if (cp > 0x1F && cp != 0x20 && cp != LXB_ENCODING_DECODE_ERROR) {
-            end = tmp;
-            break;
-        }
+    while (end > p && end[-1] <= 0x20) {
+        end -= 1;
     }
 
     if (end != *data + *length) {
@@ -3449,7 +3674,7 @@ lxb_url_percent_encode_encoding(const lxb_char_t *data, size_t length,
 {
     return lxb_url_percent_encode_after_encoding(data, data + length, str, mraw,
                                                  url_map, encoding, enmap,
-                                                 space_as_plus);
+                                                 space_as_plus, false);
 }
 
 static lxb_status_t
@@ -3537,7 +3762,7 @@ lxb_url_percent_encode_after_encoding(const lxb_char_t *data,
                                       lexbor_mraw_t *mraw, const uint8_t *url_map,
                                       const lxb_encoding_data_t *encoding,
                                       lxb_url_map_type_t enmap,
-                                      bool space_as_plus)
+                                      bool space_as_plus, bool well_formed)
 {
     int8_t len;
     size_t length;
@@ -3552,7 +3777,7 @@ lxb_url_percent_encode_after_encoding(const lxb_char_t *data,
     if (lxb_url_output_encoding(encoding->encoding) == LXB_ENCODING_UTF_8) {
         return lxb_url_percent_encode_after_utf_8(data, end, str, mraw,
                                                   url_map, enmap,
-                                                  space_as_plus);
+                                                  space_as_plus, well_formed);
     }
 
     lxb_url_encoding_init(encoding, &encode);
@@ -3577,9 +3802,9 @@ lxb_url_percent_encode_after_encoding(const lxb_char_t *data,
     percent[0] = '%';
 
     while (p < end) {
-        cp = lxb_encoding_decode_valid_utf_8_single(&p, end);
-        if (cp > LXB_ENCODING_DECODE_MAX_CODEPOINT) {
-            continue;
+        cp = lxb_url_decode_utf_8(&p, end);
+        if (cp == LXB_ENCODING_DECODE_ERROR) {
+            cp = LXB_ENCODING_REPLACEMENT_CODEPOINT;
         }
 
         len = encoding->encode_single(&encode, &buf, buf_end, cp);
@@ -3647,7 +3872,28 @@ lxb_url_percent_encode_utf_8(const lxb_char_t *data, size_t length,
                              bool space_as_plus)
 {
     return lxb_url_percent_encode_after_utf_8(data, data + length, str, mraw,
-                                              url_map, enmap, space_as_plus);
+                                              url_map, enmap, space_as_plus,
+                                              false);
+}
+
+lxb_inline lxb_char_t *
+lxb_url_percent_encode_byte(lxb_char_t *pd, lxb_char_t c,
+                            const uint8_t *url_map, lxb_url_map_type_t enmap,
+                            bool space_as_plus)
+{
+    if (space_as_plus && c == ' ') {
+        *pd++ = '+';
+    }
+    else if (url_map[c] & enmap) {
+        *pd++ = '%';
+        *pd++ = lexbor_str_res_char_to_two_hex_value[c][0];
+        *pd++ = lexbor_str_res_char_to_two_hex_value[c][1];
+    }
+    else {
+        *pd++ = c;
+    }
+
+    return pd;
 }
 
 static lxb_status_t
@@ -3655,21 +3901,58 @@ lxb_url_percent_encode_after_utf_8(const lxb_char_t *data,
                                    const lxb_char_t *end, lexbor_str_t *str,
                                    lexbor_mraw_t *mraw, const uint8_t *url_map,
                                    lxb_url_map_type_t enmap,
-                                   bool space_as_plus)
+                                   bool space_as_plus, bool well_formed)
 {
     size_t length;
     lxb_status_t status;
-    const lxb_char_t *p;
-    lxb_char_t c, *pd;
+    lxb_codepoint_t cp;
+    const lxb_char_t *p, *seq, *seq_end;
+    lxb_char_t *pd;
 
     p = data;
     length = end - p;
 
-    /* Only valid for UTF-8. */
+    if (well_formed) {
+        while (p < end) {
+            if (url_map[*p++] & enmap) {
+                length += 2;
+            }
+        }
+    }
+    else {
+        well_formed = true;
 
-    while (p < end) {
-        if (url_map[*p++] & enmap) {
-            length += 2;
+        while (p < end) {
+            if (*p < 0x80) {
+                if (url_map[*p++] & enmap) {
+                    length += 2;
+                }
+
+                continue;
+            }
+
+            seq = p;
+            seq_end = p;
+
+            cp = lxb_url_decode_utf_8_seq(&seq_end, end);
+
+            p = seq_end;
+
+            if (cp == LXB_ENCODING_DECODE_ERROR) {
+                well_formed = false;
+                length -= seq_end - seq;
+
+                seq = lxb_url_replacement;
+                seq_end = seq + sizeof(lxb_url_replacement);
+
+                length += sizeof(lxb_url_replacement);
+            }
+
+            while (seq < seq_end) {
+                if (url_map[*seq++] & enmap) {
+                    length += 2;
+                }
+            }
         }
     }
 
@@ -3678,25 +3961,93 @@ lxb_url_percent_encode_after_utf_8(const lxb_char_t *data,
         return status;
     }
 
-    p = data;
     pd = &str->data[str->length];
 
+    if (well_formed) {
+        p = data;
+
+        while (p < end) {
+            pd = lxb_url_percent_encode_byte(pd, *p++, url_map, enmap,
+                                             space_as_plus);
+        }
+    }
+    else {
+        pd = lxb_url_percent_encode_ill_formed(pd, data, end, url_map, enmap,
+                                               space_as_plus);
+    }
+
+    *pd = '\0';
+    str->length += pd - &str->data[str->length];
+
+    return LXB_STATUS_OK;
+}
+
+static lxb_char_t *
+lxb_url_percent_encode_ill_formed(lxb_char_t *pd, const lxb_char_t *p,
+                                  const lxb_char_t *end, const uint8_t *url_map,
+                                  lxb_url_map_type_t enmap, bool space_as_plus)
+{
+    lxb_codepoint_t cp;
+    const lxb_char_t *seq, *seq_end;
+
     while (p < end) {
-        c = *p;
-
-        if (space_as_plus && c == ' ') {
-            *pd++ = '+';
-        }
-        else if (url_map[c] & enmap) {
-            *pd++ = '%';
-            *pd++ = lexbor_str_res_char_to_two_hex_value[c][0];
-            *pd++ = lexbor_str_res_char_to_two_hex_value[c][1];
-        }
-        else {
-            *pd++ = c;
+        if (*p < 0x80) {
+            pd = lxb_url_percent_encode_byte(pd, *p++, url_map, enmap,
+                                             space_as_plus);
+            continue;
         }
 
-        p += 1;
+        seq = p;
+        seq_end = p;
+
+        cp = lxb_url_decode_utf_8_seq(&seq_end, end);
+
+        p = seq_end;
+
+        if (cp == LXB_ENCODING_DECODE_ERROR) {
+            seq = lxb_url_replacement;
+            seq_end = seq + sizeof(lxb_url_replacement);
+        }
+
+        while (seq < seq_end) {
+            pd = lxb_url_percent_encode_byte(pd, *seq++, url_map, enmap,
+                                             space_as_plus);
+        }
+    }
+
+    return pd;
+}
+
+static lxb_status_t
+lxb_url_percent_encode_sized(const lxb_char_t *data, const lxb_char_t *end,
+                             lexbor_str_t *str, lexbor_mraw_t *mraw,
+                             const uint8_t *url_map, lxb_url_map_type_t enmap,
+                             size_t length, bool space_as_plus,
+                             bool well_formed)
+{
+    lxb_char_t *pd;
+    lxb_status_t status;
+
+    status = lxb_url_str_init(str, mraw, length + 1);
+    if (status != LXB_STATUS_OK) {
+        return status;
+    }
+
+    pd = &str->data[str->length];
+
+    if (!well_formed) {
+        pd = lxb_url_percent_encode_ill_formed(pd, data, end, url_map, enmap,
+                                               space_as_plus);
+    }
+    else if (space_as_plus || length != (size_t) (end - data)) {
+        while (data < end) {
+            pd = lxb_url_percent_encode_byte(pd, *data++, url_map, enmap,
+                                             space_as_plus);
+        }
+    }
+    else if (length != 0) {
+        memmove(pd, data, length);
+        pd += length;
     }
 
     *pd = '\0';
@@ -4507,6 +4858,7 @@ lxb_url_opaque_host_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
                           const lxb_char_t *end, lxb_url_host_t *host,
                           lexbor_mraw_t *mraw)
 {
+    bool ascii;
     lxb_char_t c;
     lxb_status_t status;
     const lxb_char_t *p;
@@ -4517,11 +4869,15 @@ lxb_url_opaque_host_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
     }
 
     p = data;
+    ascii = true;
 
     while (p < end) {
         c = *p++;
 
-        if (c < 128 && lxb_url_map_forbidden_host_cp[c] != 0xff) {
+        if (c >= 0x80) {
+            ascii = false;
+        }
+        else if (lxb_url_map_forbidden_host_cp[c] != 0xff) {
             status = lxb_url_log_append(parser, p - 1,
                                    LXB_URL_ERROR_TYPE_HOST_INVALID_CODE_POINT);
             if (status != LXB_STATUS_OK) {
@@ -4535,7 +4891,8 @@ lxb_url_opaque_host_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
     host->type = LXB_URL_HOST_TYPE_OPAQUE;
 
     return lxb_url_percent_encode_after_utf_8(data, end, &host->u.opaque, mraw,
-                                              lxb_url_map, LXB_URL_MAP_C0, false);
+                                              lxb_url_map, LXB_URL_MAP_C0,
+                                              false, ascii);
 }
 
 static lxb_status_t
@@ -4977,7 +5334,7 @@ lxb_url_api_username_set(lxb_url_t *url,
     return lxb_url_percent_encode_after_utf_8(username, username + length,
                                               &url->username, url->mraw,
                                               lxb_url_map, LXB_URL_MAP_USERINFO,
-                                              false);
+                                              false, false);
 }
 
 lxb_status_t
@@ -4998,7 +5355,7 @@ lxb_url_api_password_set(lxb_url_t *url,
     return lxb_url_percent_encode_after_utf_8(password, password + length,
                                               &url->password, url->mraw,
                                               lxb_url_map, LXB_URL_MAP_USERINFO,
-                                              false);
+                                              false, false);
 }
 
 lxb_status_t
