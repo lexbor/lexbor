@@ -378,7 +378,7 @@
     /* 18 */
     {
         "url": "https://lexbor.com/",
-        "done": "https://lexbor.com/",
+        "done": "https://example.com/",
         "change": {
             "href": null,
             "protocol": null,
@@ -392,9 +392,9 @@
             "hash": null
         },
         "scheme": "https",
-        "host": "lexbor.com",
+        "host": "example.com",
         "path": "/",
-        "failed": true
+        "failed": false
     },
     /* 19 */
     {
@@ -1092,5 +1092,140 @@
         "has_port": true,
         "path": "",
         "failed": false
+    },
+    /* 51 */
+    {
+        "url": "sc://test@test/",
+        "done": "sc://test@test/",
+        "change": {
+            "href": null,
+            "protocol": null,
+            "username": null,
+            "password": null,
+            "host": "",
+            "hostname": null,
+            "port": null,
+            "pathname": null,
+            "search": null,
+            "hash": null
+        },
+        "scheme": "sc",
+        "host": "test",
+        "username": "test",
+        "path": "/",
+        "failed": true
+    },
+    /* 52 */
+    {
+        "url": "sc://test:12/",
+        "done": "sc://test:12/",
+        "change": {
+            "href": null,
+            "protocol": null,
+            "username": null,
+            "password": null,
+            "host": "",
+            "hostname": null,
+            "port": null,
+            "pathname": null,
+            "search": null,
+            "hash": null
+        },
+        "scheme": "sc",
+        "host": "test",
+        "port": 12,
+        "has_port": true,
+        "path": "/",
+        "failed": true
+    },
+    /* 53 */
+    {
+        "url": "http://example.net:8080",
+        "done": "http://example.com:8080/",
+        "change": {
+            "href": null,
+            "protocol": null,
+            "username": null,
+            "password": null,
+            "host": "example.com:",
+            "hostname": null,
+            "port": null,
+            "pathname": null,
+            "search": null,
+            "hash": null
+        },
+        "scheme": "http",
+        "host": "example.com",
+        "port": 8080,
+        "has_port": true,
+        "path": "/",
+        "failed": true
+    },
+    /* 54 */
+    {
+        "url": "http://example.net:8080",
+        "done": "http://example.com:8080/",
+        "change": {
+            "href": null,
+            "protocol": null,
+            "username": null,
+            "password": null,
+            "host": "example.com:invalid",
+            "hostname": null,
+            "port": null,
+            "pathname": null,
+            "search": null,
+            "hash": null
+        },
+        "scheme": "http",
+        "host": "example.com",
+        "port": 8080,
+        "has_port": true,
+        "path": "/",
+        "failed": true
+    },
+    /* 55 */
+    {
+        "url": "http://example.net:8080/test",
+        "done": "http://[::1]:8080/test",
+        "change": {
+            "href": null,
+            "protocol": null,
+            "username": null,
+            "password": null,
+            "host": "[::1]:invalid",
+            "hostname": null,
+            "port": null,
+            "pathname": null,
+            "search": null,
+            "hash": null
+        },
+        "scheme": "http",
+        "host": "[::1]",
+        "port": 8080,
+        "has_port": true,
+        "path": "/test",
+        "failed": true
+    },
+    /* 56 */
+    {
+        "url": "http://example.net/path",
+        "done": "http://example.com/path",
+        "change": {
+            "href": null,
+            "protocol": null,
+            "username": null,
+            "password": null,
+            "host": "example.com:65536",
+            "hostname": null,
+            "port": null,
+            "pathname": null,
+            "search": null,
+            "hash": null
+        },
+        "scheme": "http",
+        "host": "example.com",
+        "path": "/path",
+        "failed": true
     }
 ]
