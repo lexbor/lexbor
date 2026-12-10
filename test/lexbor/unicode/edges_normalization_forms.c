@@ -487,11 +487,179 @@ TEST_BEGIN(quick_check_incomplete_end)
     test_eq(need, false);
 
     need = lxb_unicode_quick_check_end(uc);
-    test_eq(need, false);
+    test_eq(need, true);
 
     need = lxb_unicode_quick_check(uc, (const lxb_char_t *) "\xCC\x96",
                                    2, true);
     test_eq(need, false);
+
+    (void) lxb_unicode_normalizer_destroy(uc, true);
+}
+TEST_END
+
+TEST_BEGIN_ARGS(test_ill_formed, const lxb_char_t *data, size_t length,
+                const lxb_codepoint_t *need, size_t need_length)
+{
+    size_t f;
+    lxb_status_t status;
+    test_unicode_ctx_t test_ctx;
+
+    static const lxb_unicode_form_t forms[] = {
+        LXB_UNICODE_NFC, LXB_UNICODE_NFD, LXB_UNICODE_NFKC, LXB_UNICODE_NFKD
+    };
+
+    for (f = 0; f < sizeof(forms) / sizeof(forms[0]); f++) {
+        TEST_PRINTLN("Form: %d", (int) forms[f]);
+
+        status = normalize_chunks(forms[f], data, length, 0, &test_ctx);
+        test_eq(status, LXB_STATUS_OK);
+
+        test_eq_size((test_ctx.p - test_ctx.cps), need_length);
+        test_eq(memcmp(test_ctx.cps, need,
+                       need_length * sizeof(lxb_codepoint_t)), 0);
+    }
+
+    TEST_CALL_ARGS(test_chunks_equal, data, length);
+}
+TEST_END
+
+TEST_BEGIN(utf_8_ill_formed)
+{
+    static const lxb_char_t non_shortest[] =
+        "\xC0\xAF\xE0\x80\xBF\xF0\x81\x82\x41";
+    static const lxb_codepoint_t non_shortest_need[] = {
+        0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0x0041
+    };
+
+    static const lxb_char_t surrogates[] =
+        "\xED\xA0\x80\xED\xBF\xBF\xED\xAF\x41";
+    static const lxb_codepoint_t surrogates_need[] = {
+        0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0x0041
+    };
+
+    static const lxb_char_t other[] =
+        "\xF4\x91\x92\x93\xFF\x41\x80\xBF\x42";
+    static const lxb_codepoint_t other_need[] = {
+        0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0x0041, 0xFFFD, 0xFFFD, 0x0042
+    };
+
+    static const lxb_char_t truncated[] =
+        "\xE1\x80\xE2\xF0\x91\x92\xF1\xBF\x41";
+    static const lxb_codepoint_t truncated_need[] = {
+        0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0x0041
+    };
+
+    static const lxb_char_t successors[] = "\xC2\x41\x42";
+    static const lxb_codepoint_t successors_need[] = {
+        0xFFFD, 0x0041, 0x0042
+    };
+
+    static const lxb_char_t quotation[] = "\xC3\x22\xE2\x22";
+    static const lxb_codepoint_t quotation_need[] = {
+        0xFFFD, 0x0022, 0xFFFD, 0x0022
+    };
+
+    static const lxb_char_t mark[] = "a\xC3\xCC\x81\xE0\xCC\x81";
+    static const lxb_codepoint_t mark_need[] = {
+        0x0061, 0xFFFD, 0x0301, 0xFFFD, 0x0301
+    };
+
+    static const lxb_char_t beyond[] = "a\xF4\x90\x80\x80\xF7\xBF\xBF\xBF" "b";
+    static const lxb_codepoint_t beyond_need[] = {
+        0x0061, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD,
+        0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0x0062
+    };
+
+    static const lxb_char_t end_ascii[] = "a\xE2\x41";
+    static const lxb_codepoint_t end_ascii_need[] = {
+        0x0061, 0xFFFD, 0x0041
+    };
+
+    static const lxb_char_t hangul[] = "\xE1\x84\x80\xC2\xE1\x85\xA1";
+    static const lxb_codepoint_t hangul_need[] = {
+        0x1100, 0xFFFD, 0x1161
+    };
+
+#define TEST_ILL_FORMED(name)                                                  \
+    TEST_CALL_ARGS(test_ill_formed, name, sizeof(name) - 1, name ## _need,    \
+                   sizeof(name ## _need) / sizeof(lxb_codepoint_t))
+
+    TEST_ILL_FORMED(non_shortest);
+    TEST_ILL_FORMED(surrogates);
+    TEST_ILL_FORMED(other);
+    TEST_ILL_FORMED(truncated);
+    TEST_ILL_FORMED(successors);
+    TEST_ILL_FORMED(quotation);
+    TEST_ILL_FORMED(mark);
+    TEST_ILL_FORMED(beyond);
+    TEST_ILL_FORMED(end_ascii);
+    TEST_ILL_FORMED(hangul);
+
+#undef TEST_ILL_FORMED
+}
+TEST_END
+
+TEST_BEGIN(quick_check_ill_formed)
+{
+    size_t i, f, c;
+    bool need, split;
+    lxb_status_t status;
+    lxb_unicode_normalizer_t *uc;
+
+    static const struct {
+        const char *data;
+        size_t     length;
+        bool       need;
+    }
+    cases[] = {
+        {"\xC0\x80", 2, true},
+        {"a\xED\xA0\x80", 4, true},
+        {"\xF4\x90\x80\x80", 4, true},
+        {"\xF7\xBF\xBF\xBF", 4, true},
+        {"\x80", 1, true},
+        {"a\xE2\x82", 3, true},
+        {"\xE2\x41", 2, true},
+        {"\xE2\x82\xAC", 3, false},
+        {"\xF0\x9F\x98\x80", 4, false}
+    };
+
+    static const lxb_unicode_form_t forms[] = {
+        LXB_UNICODE_NFC, LXB_UNICODE_NFD, LXB_UNICODE_NFKC, LXB_UNICODE_NFKD
+    };
+
+    uc = lxb_unicode_normalizer_create();
+    status = lxb_unicode_normalizer_init(uc, LXB_UNICODE_NFC);
+    test_eq(status, LXB_STATUS_OK);
+
+    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        for (f = 0; f < sizeof(forms) / sizeof(forms[0]); f++) {
+            TEST_PRINTLN("Case: "LEXBOR_FORMAT_Z"; form: %d", i,
+                         (int) forms[f]);
+
+            status = lxb_unicode_normalization_form_set(uc, forms[f]);
+            test_eq(status, LXB_STATUS_OK);
+
+            need = lxb_unicode_quick_check(uc,
+                                    (const lxb_char_t *) cases[i].data,
+                                    cases[i].length, true);
+            test_eq(need, cases[i].need);
+
+            for (c = 1; c < cases[i].length; c++) {
+                split = lxb_unicode_quick_check(uc,
+                                    (const lxb_char_t *) cases[i].data, c,
+                                    false);
+                if (!split) {
+                    split = lxb_unicode_quick_check(uc,
+                                (const lxb_char_t *) cases[i].data + c,
+                                cases[i].length - c, true);
+                }
+
+                lxb_unicode_normalizer_clean(uc);
+
+                test_eq(split, cases[i].need);
+            }
+        }
+    }
 
     (void) lxb_unicode_normalizer_destroy(uc, true);
 }
@@ -833,6 +1001,8 @@ main(int argc, const char * argv[])
     TEST_ADD(utf_8_incomplete_end);
     TEST_ADD(utf_8_invalid_chunk_end);
     TEST_ADD(quick_check_incomplete_end);
+    TEST_ADD(utf_8_ill_formed);
+    TEST_ADD(quick_check_ill_formed);
     TEST_ADD(flush_decomposition);
     TEST_ADD(flush_mid_stream);
 

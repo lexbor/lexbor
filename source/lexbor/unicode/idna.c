@@ -69,6 +69,58 @@ static bool
 lxb_unicode_idna_validity_criteria_h(const void *data, size_t length,
                                      lxb_unicode_idna_flag_t flags, bool is_cp);
 
+
+static lxb_codepoint_t
+lxb_unicode_idna_decode_utf_8(lxb_encoding_decode_t *decode,
+                              const lxb_char_t **data, const lxb_char_t *end)
+{
+    lxb_codepoint_t cp;
+    const lxb_char_t *p;
+
+    p = *data;
+
+    if (*p >= 0xC2 && *p <= 0xDF && end - p >= 2 && (p[1] & 0xC0) == 0x80) {
+        *data = p + 2;
+        return ((lxb_codepoint_t) (*p & 0x1F) << 6) | (p[1] & 0x3F);
+    }
+
+    if ((*p & 0xF0) == 0xE0 && end - p >= 3
+        && (p[1] & 0xC0) == 0x80 && (p[2] & 0xC0) == 0x80)
+    {
+        cp = ((lxb_codepoint_t) (*p & 0x0F) << 12)
+             | ((lxb_codepoint_t) (p[1] & 0x3F) << 6) | (p[2] & 0x3F);
+
+        if (cp >= 0x0800 && (cp < 0xD800 || cp > 0xDFFF)) {
+            *data = p + 3;
+            return cp;
+        }
+    }
+
+    if (decode->encoding_data == NULL) {
+        (void) lxb_encoding_decode_init_single(decode,
+                                    lxb_encoding_data(LXB_ENCODING_UTF_8));
+    }
+
+    cp = lxb_encoding_decode_utf_8_single(decode, data, end);
+
+    if (cp > LXB_ENCODING_MAX_CODEPOINT) {
+        return LXB_ENCODING_REPLACEMENT_CODEPOINT;
+    }
+
+    return cp;
+}
+
+lxb_inline lxb_codepoint_t
+lxb_unicode_idna_decode(lxb_encoding_decode_t *decode, const lxb_char_t **data,
+                        const lxb_char_t *end)
+{
+    if (**data < 0x80) {
+        return *(*data)++;
+    }
+
+    return lxb_unicode_idna_decode_utf_8(decode, data, end);
+}
+
 lxb_unicode_idna_t *
 lxb_unicode_idna_create(void)
 {
@@ -171,6 +223,7 @@ lxb_unicode_idna_processing_body(lxb_unicode_idna_t *idna, const void *data,
     const lxb_unicode_idna_entry_t *udata;
     const lxb_codepoint_t *maps;
     lxb_unicode_idna_ctx_t context;
+    lxb_encoding_decode_t decode;
     lxb_codepoint_t buffer[4096];
 
     buf = buffer;
@@ -181,17 +234,15 @@ lxb_unicode_idna_processing_body(lxb_unicode_idna_t *idna, const void *data,
     len *= (is_cp) ? sizeof(lxb_codepoint_t) : 1;
     end = (const lxb_char_t *) data + len;
 
+    decode.encoding_data = NULL;
+
     while (p < end) {
         if (is_cp) {
             cp = *((const lxb_codepoint_t *) p);
             p = (const lxb_char_t *) ((const lxb_codepoint_t *) p + 1);
         }
         else {
-            cp = lxb_encoding_decode_valid_utf_8_single(&p, end);
-            if (cp > LXB_ENCODING_DECODE_MAX_CODEPOINT) {
-                status = LXB_STATUS_ERROR_UNEXPECTED_DATA;
-                goto done;
-            }
+            cp = lxb_unicode_idna_decode(&decode, &p, end);
         }
 
         type = lxb_unicode_idna_type(cp);
@@ -263,8 +314,6 @@ lxb_unicode_idna_processing_body(lxb_unicode_idna_t *idna, const void *data,
     else {
         status = lxb_unicode_idna_norm_c_cb(buf, buf_p - buf, &context);
     }
-
-done:
 
     if (buf != buffer) {
         (void) lexbor_free(buf);
@@ -526,10 +575,13 @@ lxb_unicode_idna_validity_criteria_h(const void *data, size_t length,
     const lxb_codepoint_t *cps;
     const lxb_char_t *p, *end, *pos;
     lxb_unicode_idna_type_t type;
+    lxb_encoding_decode_t decode;
 
     p = data;
     len = length * ((is_cp) ? sizeof(lxb_codepoint_t) : 1);
     end = (const lxb_char_t *) data + len;
+
+    decode.encoding_data = NULL;
 
     if (flags & LXB_UNICODE_IDNA_FLAG_CHECK_HYPHENS) {
         /* U+002D HYPHEN-MINUS */
@@ -592,10 +644,7 @@ lxb_unicode_idna_validity_criteria_h(const void *data, size_t length,
 
     while (p < end) {
         if (!is_cp) {
-            cp = lxb_encoding_decode_valid_utf_8_single(&p, end);
-            if (cp == LXB_ENCODING_DECODE_ERROR) {
-                return false;
-            }
+            cp = lxb_unicode_idna_decode(&decode, &p, end);
         }
         else {
             cp = *((const lxb_codepoint_t *) p);

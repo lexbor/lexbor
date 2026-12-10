@@ -444,46 +444,89 @@ lxb_unicode_reorder_long(lxb_unicode_buffer_t *first,
     lxb_unicode_reorder_long(split, end);
 }
 
-lxb_inline bool
-lxb_unicode_restore(lxb_unicode_normalizer_t *uc, const lxb_char_t **data,
-                    const lxb_char_t *end, lxb_codepoint_t *cp, bool is_last)
+lxb_inline void
+lxb_unicode_decode_init(lxb_unicode_normalizer_t *uc,
+                        lxb_encoding_decode_t *decode)
 {
-    size_t i, len;
     const lxb_char_t *tmp;
 
-    len = uc->tmp_lenght;
+    (void) lxb_encoding_decode_init_single(decode,
+                                    lxb_encoding_data(LXB_ENCODING_UTF_8));
 
-    i = lxb_encoding_decode_utf_8_length(uc->tmp[0]);
+    if (uc->tmp_lenght != 0) {
+        tmp = uc->tmp;
 
-    while (len < i && *data < end) {
-        uc->tmp[ len++ ] = **data;
-        *data += 1;
+        (void) lxb_encoding_decode_utf_8_single(decode, &tmp,
+                                                uc->tmp + uc->tmp_lenght);
     }
+}
 
-    if (len < i) {
-        if (!is_last) {
-            uc->tmp_lenght = len;
-            return false;
+lxb_inline lxb_codepoint_t
+lxb_unicode_decode_well_formed(const lxb_char_t **data, const lxb_char_t *end)
+{
+    lxb_codepoint_t cp;
+    const lxb_char_t *p = *data;
+
+    if (p[0] < 0xE0) {
+        if (p[0] < 0xC2 || end - p < 2 || (p[1] & 0xC0) != 0x80) {
+            return LXB_ENCODING_DECODE_ERROR;
         }
 
-        *cp = LXB_ENCODING_REPLACEMENT_CODEPOINT;
-    }
-    else {
-        tmp = uc->tmp;
-        *cp = lxb_encoding_decode_valid_utf_8_single(&tmp, tmp + i);
+        *data = p + 2;
+
+        return ((lxb_codepoint_t) (p[0] & 0x1F) << 6) | (p[1] & 0x3F);
     }
 
-    uc->tmp_lenght = 0;
+    if (p[0] < 0xF0) {
+        if (end - p < 3
+            || (p[1] & 0xC0) != 0x80 || (p[2] & 0xC0) != 0x80)
+        {
+            return LXB_ENCODING_DECODE_ERROR;
+        }
 
-    return true;
+        cp = ((lxb_codepoint_t) (p[0] & 0x0F) << 12)
+             | ((lxb_codepoint_t) (p[1] & 0x3F) << 6) | (p[2] & 0x3F);
+
+        if (cp < 0x0800 || (cp >= 0xD800 && cp <= 0xDFFF)) {
+            return LXB_ENCODING_DECODE_ERROR;
+        }
+
+        *data = p + 3;
+
+        return cp;
+    }
+
+    if (p[0] < 0xF5) {
+        if (end - p < 4 || (p[1] & 0xC0) != 0x80
+            || (p[2] & 0xC0) != 0x80 || (p[3] & 0xC0) != 0x80)
+        {
+            return LXB_ENCODING_DECODE_ERROR;
+        }
+
+        cp = ((lxb_codepoint_t) (p[0] & 0x07) << 18)
+             | ((lxb_codepoint_t) (p[1] & 0x3F) << 12)
+             | ((lxb_codepoint_t) (p[2] & 0x3F) << 6) | (p[3] & 0x3F);
+
+        if (cp < 0x10000 || cp > LXB_ENCODING_MAX_CODEPOINT) {
+            return LXB_ENCODING_DECODE_ERROR;
+        }
+
+        *data = p + 4;
+
+        return cp;
+    }
+
+    return LXB_ENCODING_DECODE_ERROR;
 }
 
-lxb_inline bool
-lxb_unicode_incomplete(const lxb_char_t *data, const lxb_char_t *end)
+lxb_inline void
+lxb_unicode_decode_keep(lxb_unicode_normalizer_t *uc, const lxb_char_t *data,
+                        const lxb_char_t *end)
 {
-    return lxb_encoding_decode_utf_8_length(*data) > lxb_size(end - data);
-}
+    memcpy(&uc->tmp[uc->tmp_lenght], data, end - data);
 
+    uc->tmp_lenght += end - data;
+}
 
 
 lxb_status_t
@@ -511,11 +554,13 @@ lxb_unicode_normalize_body(lxb_unicode_normalizer_t *uc, const void *data,
                            size_t length, lxb_unicode_callback_u *cb, void *ctx,
                            bool is_last, bool is_cp)
 {
+    bool decoding;
     lxb_status_t status;
     lxb_codepoint_t cp;
     const lxb_char_t *end, *tp, *np;
     lxb_unicode_buffer_t *p, *dp, *op, *buf;
     const lxb_unicode_buffer_t *buf_end;
+    lxb_encoding_decode_t decode;
 
     buf_end = uc->end;
     p = uc->p;
@@ -524,30 +569,55 @@ lxb_unicode_normalize_body(lxb_unicode_normalizer_t *uc, const void *data,
     length *= (is_cp) ? sizeof(lxb_codepoint_t) : 1;
     end = (const lxb_char_t *) data + length;
 
+    decoding = false;
+
     if (uc->tmp_lenght != 0 && !is_cp) {
-        if (!lxb_unicode_restore(uc, &np, end, &cp, is_last)) {
-            return LXB_STATUS_OK;
+        lxb_unicode_decode_init(uc, &decode);
+        decoding = true;
+
+        cp = lxb_encoding_decode_utf_8_single(&decode, &np, end);
+        if (cp > LXB_ENCODING_MAX_CODEPOINT) {
+            if (cp == LXB_ENCODING_DECODE_CONTINUE && !is_last) {
+                lxb_unicode_decode_keep(uc, data, end);
+                return LXB_STATUS_OK;
+            }
+
+            cp = LXB_ENCODING_REPLACEMENT_CODEPOINT;
         }
+
+        uc->tmp_lenght = 0;
 
         goto restore;
     }
 
     while (np < end) {
         if (!is_cp) {
-            tp = np;
+            if (*np < 0x80) {
+                cp = *np++;
+            }
+            else {
+                cp = lxb_unicode_decode_well_formed(&np, end);
+                if (cp == LXB_ENCODING_DECODE_ERROR) {
+                    if (!decoding) {
+                        lxb_unicode_decode_init(uc, &decode);
+                        decoding = true;
+                    }
 
-            cp = lxb_encoding_decode_valid_utf_8_single(&np, end);
-            if (cp == LXB_ENCODING_DECODE_ERROR) {
-                if (np >= end && !is_last && lxb_unicode_incomplete(tp, end)) {
-                    uc->p = p;
-                    uc->tmp_lenght = end - tp;
+                    tp = np;
 
-                    memcpy(uc->tmp, tp, uc->tmp_lenght);
+                    cp = lxb_encoding_decode_utf_8_single(&decode, &np, end);
+                    if (cp > LXB_ENCODING_MAX_CODEPOINT) {
+                        if (cp == LXB_ENCODING_DECODE_CONTINUE && !is_last) {
+                            uc->p = p;
 
-                    return LXB_STATUS_OK;
+                            lxb_unicode_decode_keep(uc, tp, end);
+
+                            return LXB_STATUS_OK;
+                        }
+
+                        cp = LXB_ENCODING_REPLACEMENT_CODEPOINT;
+                    }
                 }
-
-                cp = LXB_ENCODING_REPLACEMENT_CODEPOINT;
             }
         }
         else {
@@ -651,34 +721,63 @@ bool
 lxb_unicode_quick_check(lxb_unicode_normalizer_t *uc, const lxb_char_t *data,
                         size_t length, bool is_last)
 {
+    bool decoding;
     lxb_codepoint_t cp;
     const lxb_char_t *end, *tp;
+    lxb_encoding_decode_t decode;
     const lxb_unicode_normalization_entry_t *entry;
 
     end = data + length;
 
+    decoding = false;
+
     if (uc->tmp_lenght != 0) {
-        if (!lxb_unicode_restore(uc, &data, end, &cp, is_last)) {
-            return false;
+        lxb_unicode_decode_init(uc, &decode);
+        decoding = true;
+
+        tp = data;
+
+        cp = lxb_encoding_decode_utf_8_single(&decode, &data, end);
+        if (cp > LXB_ENCODING_MAX_CODEPOINT) {
+            if (cp == LXB_ENCODING_DECODE_CONTINUE && !is_last) {
+                lxb_unicode_decode_keep(uc, tp, end);
+                return false;
+            }
+
+            uc->tmp_lenght = 0;
+
+            goto ok_true;
         }
+
+        uc->tmp_lenght = 0;
 
         goto restore;
     }
 
     while (data < end) {
-        tp = data;
+        if (*data < 0x80) {
+            cp = *data++;
+        }
+        else {
+            cp = lxb_unicode_decode_well_formed(&data, end);
+            if (cp == LXB_ENCODING_DECODE_ERROR) {
+                if (!decoding) {
+                    lxb_unicode_decode_init(uc, &decode);
+                    decoding = true;
+                }
 
-        cp = lxb_encoding_decode_valid_utf_8_single(&data, end);
-        if (cp == LXB_ENCODING_DECODE_ERROR) {
-            if (data >= end && !is_last && lxb_unicode_incomplete(tp, end)) {
-                uc->tmp_lenght = end - tp;
+                tp = data;
 
-                memcpy(uc->tmp, tp, uc->tmp_lenght);
+                cp = lxb_encoding_decode_utf_8_single(&decode, &data, end);
+                if (cp > LXB_ENCODING_MAX_CODEPOINT) {
+                    if (cp == LXB_ENCODING_DECODE_CONTINUE && !is_last) {
+                        lxb_unicode_decode_keep(uc, tp, end);
+                        return false;
+                    }
 
-                return LXB_STATUS_OK;
+                    goto ok_true;
+                }
             }
-
-            cp = LXB_ENCODING_REPLACEMENT_CODEPOINT;
         }
 
     restore:

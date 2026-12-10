@@ -448,6 +448,47 @@ TEST_BEGIN(url_search_hash_set_own_value)
 }
 TEST_END
 
+TEST_BEGIN(url_host_ill_formed_utf_8)
+{
+    size_t i;
+    lxb_status_t status;
+    lxb_url_t *url;
+    lxb_url_parser_t parser;
+
+    static const lexbor_str_t inputs[] = {
+        lexbor_str("http://%C1%81.com/"),
+        lexbor_str("http://\xC1\x81.com/"),
+        lexbor_str("http://%C0%AE%C0%AE/"),
+        lexbor_str("http://%E2AB/"),
+        lexbor_str("http://%C2AB.com/"),
+        lexbor_str("http://a%ED%A0%80.com/"),
+        lexbor_str("http://a%C3.com/")
+    };
+
+    static const lexbor_str_t valid = lexbor_str("http://%C3%A9.com/");
+
+    status = lxb_url_parser_init(&parser, NULL);
+    test_eq(status, LXB_STATUS_OK);
+
+    for (i = 0; i < sizeof(inputs) / sizeof(lexbor_str_t); i++) {
+        TEST_PRINTLN("Input: %s", (const char *) inputs[i].data);
+
+        url = lxb_url_parse(&parser, NULL, inputs[i].data, inputs[i].length);
+        test_eq(url, NULL);
+
+        lxb_url_parser_clean(&parser);
+    }
+
+    url = lxb_url_parse(&parser, NULL, valid.data, valid.length);
+    test_ne(url, NULL);
+    test_eq_u_str_n(url->host.u.domain.data, url->host.u.domain.length,
+                    "xn--9ca.com", 11);
+
+    lxb_url_parser_memory_destroy(&parser);
+    lxb_url_parser_destroy(&parser, false);
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -462,6 +503,7 @@ main(int argc, const char * argv[])
     TEST_ADD(url_path_length);
     TEST_ADD(url_pathname_invalid_percent);
     TEST_ADD(url_search_hash_set_own_value);
+    TEST_ADD(url_host_ill_formed_utf_8);
 
     TEST_RUN("lexbor/url/other");
     TEST_RELEASE();
