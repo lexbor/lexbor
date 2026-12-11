@@ -10,6 +10,18 @@
 #include "lexbor/encoding/encoding.h"
 
 
+/*
+ * Limits of VerifyDnsLength: https://www.unicode.org/reports/tr46/#ToASCII
+ *
+ * They are the DNS limits: https://www.rfc-editor.org/rfc/rfc1035#section-2.3.4
+ * The length of a label is stored in 6 bits. A name takes up to 255 octets, two
+ * of which, the length of the first label and the root label, are not in its
+ * text form.
+ */
+#define LXB_UNICODE_IDNA_LABEL_MAX  63
+#define LXB_UNICODE_IDNA_DOMAIN_MAX 253
+
+
 typedef struct {
     lxb_unicode_idna_cb_f   cb;
     void                    *context;
@@ -18,10 +30,11 @@ typedef struct {
 lxb_unicode_idna_ctx_t;
 
 typedef struct {
-    lxb_char_t       buffer[4096];
-    lxb_char_t       *p;
-    lxb_char_t       *buf;
-    const lxb_char_t *end;
+    lxb_char_t              buffer[4096];
+    lxb_char_t              *p;
+    lxb_char_t              *buf;
+    const lxb_char_t        *end;
+    lxb_unicode_idna_flag_t flags;
 }
 lxb_unicode_idna_ascii_ctx_t;
 
@@ -458,6 +471,7 @@ lxb_unicode_idna_to_ascii_body(lxb_unicode_idna_t *idna, const void *data,
     context.p = context.buffer;
     context.buf = context.buffer;
     context.end = context.buf + sizeof(context.buffer);
+    context.flags = flags;
 
     if (!is_cp) {
         status = lxb_unicode_idna_processing(idna, data, length,
@@ -481,6 +495,13 @@ lxb_unicode_idna_to_ascii_body(lxb_unicode_idna_t *idna, const void *data,
     }
 
     len = context.p - context.buf;
+
+    if ((flags & LXB_UNICODE_IDNA_FLAG_VERIFY_DNS_LENGTH)
+        && (len == 0 || len > LXB_UNICODE_IDNA_DOMAIN_MAX))
+    {
+        status = LXB_STATUS_ERROR_UNEXPECTED_RESULT;
+        goto done;
+    }
 
     status = cb(context.buf, len, ctx);
 
@@ -514,6 +535,14 @@ lxb_unicode_idna_ascii_puny_cb(const lxb_char_t *data, size_t length, void *ctx,
     lxb_unicode_idna_ascii_ctx_t *asc = ctx;
 
     static const lexbor_str_t prefix = lexbor_str("xn--");
+
+    if (asc->flags & LXB_UNICODE_IDNA_FLAG_VERIFY_DNS_LENGTH) {
+        nlen = length + (unchanged ? 0 : prefix.length);
+
+        if (nlen == 0 || nlen > LXB_UNICODE_IDNA_LABEL_MAX) {
+            return LXB_STATUS_ERROR_UNEXPECTED_RESULT;
+        }
+    }
 
     if (asc->p + length + 6 > asc->end) {
         nlen = ((asc->end - asc->buf) * 4) + length + 6;
@@ -657,6 +686,18 @@ lxb_unicode_idna_validity_criteria_h(const void *data, size_t length,
             return false;
         }
 
+        if (cp < 0x80) {
+            if ((cp >= 0x61 && cp <= 0x7A) || (cp >= 0x30 && cp <= 0x39)
+                || cp == 0x2D)
+            {
+                continue;
+            }
+
+            if (flags & LXB_UNICODE_IDNA_FLAG_USE_STD3ASCII_RULES) {
+                return false;
+            }
+        }
+
         type = lxb_unicode_idna_type(cp);
 
         switch (type) {
@@ -713,6 +754,7 @@ lxb_unicode_idna_to_unicode_body(lxb_unicode_idna_t *idna, const void *data,
     context.p = context.buffer;
     context.buf = context.buffer;
     context.end = context.buf + sizeof(context.buffer);
+    context.flags = flags;
 
     if (!is_cp) {
         status = lxb_unicode_idna_processing(idna, data, length,

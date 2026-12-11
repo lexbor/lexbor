@@ -289,6 +289,117 @@ TEST_BEGIN(convert_punycode_flags)
 }
 TEST_END
 
+TEST_BEGIN(convert_std3_ascii_rules)
+{
+    lexbor_str_t ldh = lexbor_str("A-z09.example");
+    lexbor_str_t ldh_lower = lexbor_str("a-z09.example");
+    lexbor_str_t low_line = lexbor_str("a_b.example");
+    lexbor_str_t fullwidth = lexbor_str("a\xEF\xBC\xBF" "b.example");
+    lexbor_str_t ace = lexbor_str("xn--a_-yka.example");
+    lexbor_str_t ace_unicode = lexbor_str("a_\xC3\xBC.example");
+
+    static const lxb_unicode_idna_flag_t std3
+                                    = LXB_UNICODE_IDNA_FLAG_USE_STD3ASCII_RULES;
+
+    TEST_CALL_ARGS(test_convert, &ldh, std3, true, LXB_STATUS_OK, &ldh_lower);
+
+    TEST_CALL_ARGS(test_convert, &low_line, LXB_UNICODE_IDNA_FLAG_UNDEF,
+                   true, LXB_STATUS_OK, &low_line);
+    TEST_CALL_ARGS(test_convert, &low_line, std3,
+                   true, LXB_STATUS_ERROR_UNEXPECTED_RESULT, NULL);
+
+    TEST_CALL_ARGS(test_convert, &fullwidth, LXB_UNICODE_IDNA_FLAG_UNDEF,
+                   true, LXB_STATUS_OK, &low_line);
+    TEST_CALL_ARGS(test_convert, &fullwidth, std3,
+                   true, LXB_STATUS_ERROR_UNEXPECTED_RESULT, NULL);
+
+    TEST_CALL_ARGS(test_convert, &ace, LXB_UNICODE_IDNA_FLAG_UNDEF,
+                   false, LXB_STATUS_OK, &ace_unicode);
+    TEST_CALL_ARGS(test_convert, &ace, std3,
+                   false, LXB_STATUS_ERROR_UNEXPECTED_RESULT, NULL);
+}
+TEST_END
+
+TEST_BEGIN_ARGS(test_dns_length, const char *label, size_t count, size_t tail,
+                bool valid)
+{
+    size_t i;
+    lexbor_str_t input;
+    lxb_char_t data[512];
+
+    static const lxb_unicode_idna_flag_t dns
+                                      = LXB_UNICODE_IDNA_FLAG_VERIFY_DNS_LENGTH;
+
+    input.data = data;
+    input.length = 0;
+
+    for (i = 0; i < count; i++) {
+        memcpy(&data[input.length], label, strlen(label));
+
+        input.length += strlen(label);
+        data[input.length++] = '.';
+    }
+
+    memset(&data[input.length], 'a', tail);
+    input.length += tail;
+
+    TEST_CALL_ARGS(test_convert, &input, LXB_UNICODE_IDNA_FLAG_UNDEF, true,
+                   LXB_STATUS_OK, &input);
+
+    if (valid) {
+        TEST_CALL_ARGS(test_convert, &input, dns, true, LXB_STATUS_OK, &input);
+    }
+    else {
+        TEST_CALL_ARGS(test_convert, &input, dns, true,
+                       LXB_STATUS_ERROR_UNEXPECTED_RESULT, NULL);
+    }
+}
+TEST_END
+
+TEST_BEGIN(convert_verify_dns_length)
+{
+    lexbor_str_t unicode_63 = lexbor_str("\xC3\xBC"
+                                         "abcdefghijklmnopqrstuvwxyz0123456789"
+                                         "abcdefghijklmnopqrs");
+    lexbor_str_t ascii_63 = lexbor_str("xn--"
+                                       "abcdefghijklmnopqrstuvwxyz0123456789"
+                                       "abcdefghijklmnopqrs-oxf");
+    lexbor_str_t unicode_64 = lexbor_str("\xC3\xBC"
+                                         "abcdefghijklmnopqrstuvwxyz0123456789"
+                                         "abcdefghijklmnopqrst");
+    lexbor_str_t empty = lexbor_str("");
+    lexbor_str_t ignored = lexbor_str("\xC2\xAD");
+
+    static const char label[]
+        = "abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0";
+
+    TEST_CALL_ARGS(test_dns_length, label, 0, 1, true);
+    TEST_CALL_ARGS(test_dns_length, label, 0, 63, true);
+    TEST_CALL_ARGS(test_dns_length, label, 0, 64, false);
+    TEST_CALL_ARGS(test_dns_length, label, 1, 0, false);
+    TEST_CALL_ARGS(test_dns_length, "", 1, 1, false);
+    TEST_CALL_ARGS(test_dns_length, "", 1, 0, false);
+    TEST_CALL_ARGS(test_dns_length, label, 3, 61, true);
+    TEST_CALL_ARGS(test_dns_length, label, 3, 62, false);
+
+    TEST_CALL_ARGS(test_convert, &unicode_63,
+                   LXB_UNICODE_IDNA_FLAG_VERIFY_DNS_LENGTH, true,
+                   LXB_STATUS_OK, &ascii_63);
+    TEST_CALL_ARGS(test_convert, &unicode_64,
+                   LXB_UNICODE_IDNA_FLAG_VERIFY_DNS_LENGTH, true,
+                   LXB_STATUS_ERROR_UNEXPECTED_RESULT, NULL);
+
+    TEST_CALL_ARGS(test_convert, &empty, LXB_UNICODE_IDNA_FLAG_UNDEF, true,
+                   LXB_STATUS_OK, &empty);
+    TEST_CALL_ARGS(test_convert, &empty,
+                   LXB_UNICODE_IDNA_FLAG_VERIFY_DNS_LENGTH, true,
+                   LXB_STATUS_ERROR_UNEXPECTED_RESULT, NULL);
+    TEST_CALL_ARGS(test_convert, &ignored,
+                   LXB_UNICODE_IDNA_FLAG_VERIFY_DNS_LENGTH, true,
+                   LXB_STATUS_ERROR_UNEXPECTED_RESULT, NULL);
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -298,6 +409,8 @@ main(int argc, const char * argv[])
     TEST_ADD(processing_punycode_null_context);
     TEST_ADD(processing_punycode_flags);
     TEST_ADD(convert_punycode_flags);
+    TEST_ADD(convert_std3_ascii_rules);
+    TEST_ADD(convert_verify_dns_length);
 
     TEST_RUN("lexbor/unicode/idna_processing");
     TEST_RELEASE();
