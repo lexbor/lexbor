@@ -1,401 +1,471 @@
 /*
- * Copyright (C) 2015-2019 NGINX, Inc.
- * Copyright (C) 2019-2025 F5, Inc.
- * Copyright (C) 2015-2021 Igor Sysoev
- * Copyright (C) 2017-2025 Dmitry Volyntsev
- * Copyright (C) 2019-2022 Alexander Borisov
- * Copyright (C) 2022-2025 Vadim Zhestikov
- * All rights reserved.
+ * Copyright (C) 2019-2026 Alexander Borisov
  *
- * Redistribution and use in source and binary forms, with or without
- * modification, are permitted provided that the following conditions
- * are met:
- * 1. Redistributions of source code must retain the above copyright
- *    notice, this list of conditions and the following disclaimer.
- * 2. Redistributions in binary form must reproduce the above copyright
- *    notice, this list of conditions and the following disclaimer in the
- *    documentation and/or other materials provided with the distribution.
- *
- * THIS SOFTWARE IS PROVIDED BY THE AUTHOR AND CONTRIBUTORS ``AS IS'' AND
- * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
- * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
- * ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR OR CONTRIBUTORS BE LIABLE
- * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
- * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
- * HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
- * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
- * OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
- * SUCH DAMAGE.
+ * Author: Alexander Borisov <borisov@lexbor.com>
  */
+
+#include "lexbor/core/dtoa.h"
+#include "lexbor/core/dtoa_res.h"
+
 
 /*
- * Copyright (C) Alexander Borisov
+ * Raffaello Giulietti, "The Schubfach way to render doubles", 2020-2021.
  */
 
-#include "lexbor/core/str.h"
-#include "lexbor/core/diyfp.h"
-#include "lexbor/core/dtoa.h"
 
-#include <math.h>
-#include <string.h>
+#define LEXBOR_DTOA_SIGN_BIT       ((uint64_t) 1 << 63)
+#define LEXBOR_DTOA_EXPONENT_MASK  ((uint64_t) 0x7FF << 52)
+#define LEXBOR_DTOA_FRACTION_MASK  (((uint64_t) 1 << 52) - 1)
+#define LEXBOR_DTOA_HIDDEN_BIT     ((uint64_t) 1 << 52)
+#define LEXBOR_DTOA_ONE            ((uint64_t) 0x3FF << 52)
+#define LEXBOR_DTOA_TWO_53         ((uint64_t) (1023 + 53) << 52)
+
+#if defined(__SIZEOF_INT128__) && !defined(LEXBOR_DTOA_NO_INT128)
+#define LEXBOR_DTOA_INT128
+__extension__ typedef unsigned __int128 lexbor_dtoa_uint128_t;
+#endif
 
 
-lxb_inline void
-lexbor_grisu2_round(lxb_char_t *start, size_t len, uint64_t delta, uint64_t rest,
-                    uint64_t ten_kappa, uint64_t wp_w)
+static const lxb_char_t lexbor_dtoa_pairs[201] =
+    "00010203040506070809"
+    "10111213141516171819"
+    "20212223242526272829"
+    "30313233343536373839"
+    "40414243444546474849"
+    "50515253545556575859"
+    "60616263646566676869"
+    "70717273747576777879"
+    "80818283848586878889"
+    "90919293949596979899";
+
+
+lxb_inline uint64_t
+lexbor_dtoa_mul(uint64_t a, uint64_t b, uint64_t *high)
 {
-    while (rest < wp_w && delta - rest >= ten_kappa
-           && (rest + ten_kappa < wp_w ||  /* closer */
-               wp_w - rest > rest + ten_kappa - wp_w))
-    {
-        start[len - 1]--;
-        rest += ten_kappa;
-    }
+#ifdef LEXBOR_DTOA_INT128
+    lexbor_dtoa_uint128_t p;
+
+    p = (lexbor_dtoa_uint128_t) a * b;
+    *high = (uint64_t) (p >> 64);
+
+    return (uint64_t) p;
+#else
+    uint64_t a0, a1, b0, b1, p00, p01, p10, p11, mid;
+
+    a0 = a & 0xFFFFFFFF;
+    a1 = a >> 32;
+    b0 = b & 0xFFFFFFFF;
+    b1 = b >> 32;
+
+    p00 = a0 * b0;
+    p01 = a0 * b1;
+    p10 = a1 * b0;
+    p11 = a1 * b1;
+
+    mid = (p00 >> 32) + (p01 & 0xFFFFFFFF) + (p10 & 0xFFFFFFFF);
+
+    *high = p11 + (p01 >> 32) + (p10 >> 32) + (mid >> 32);
+
+    return (mid << 32) | (p00 & 0xFFFFFFFF);
+#endif
+}
+
+lxb_inline uint64_t
+lexbor_dtoa_rop(const uint64_t *g, uint64_t y)
+{
+    uint64_t high, mid, low_high, low;
+
+    mid = lexbor_dtoa_mul(g[0], y, &high);
+    low = lexbor_dtoa_mul(g[1], y, &low_high);
+
+    mid += low_high;
+    high += mid < low_high;
+
+    return high | ((mid | (low >> LEXBOR_DTOA_FRACTION_SHIFT)) != 0);
 }
 
 lxb_inline int
-lexbor_dec_count(uint32_t n)
+lexbor_dtoa_log10_pow2(int q)
 {
-    if (n < 10) return 1;
-    if (n < 100) return 2;
-    if (n < 1000) return 3;
-    if (n < 10000) return 4;
-    if (n < 100000) return 5;
-    if (n < 1000000) return 6;
-    if (n < 10000000) return 7;
-    if (n < 100000000) return 8;
-    if (n < 1000000000) return 9;
-
-    return 10;
+    return (int) ((uint32_t) (q * LEXBOR_DTOA_LOG10_POW2_MUL
+                              + LEXBOR_DTOA_LOG10_POW2_ADD)
+                  >> LEXBOR_DTOA_LOG10_POW2_SHIFT)
+           - LEXBOR_DTOA_LOG10_POW2_BIAS;
 }
 
-lxb_inline size_t
-lexbor_grisu2_gen(lexbor_diyfp_t W, lexbor_diyfp_t Mp, uint64_t delta,
-                  lxb_char_t *begin, lxb_char_t *end, int *dec_exp)
+lxb_inline int
+lexbor_dtoa_log10_3_4_pow2(int q)
 {
-    int kappa;
-    lxb_char_t c, *p;
-    uint32_t p1, d;
-    uint64_t p2, tmp;
-    lexbor_diyfp_t one, wp_w;
+    return (int) ((uint32_t) (q * LEXBOR_DTOA_LOG10_3_4_POW2_MUL
+                              + LEXBOR_DTOA_LOG10_3_4_POW2_ADD)
+                  >> LEXBOR_DTOA_LOG10_3_4_POW2_SHIFT)
+           - LEXBOR_DTOA_LOG10_3_4_POW2_BIAS;
+}
 
-    static const uint64_t pow10[] = {
-        1,
-        10,
-        100,
-        1000,
-        10000,
-        100000,
-        1000000,
-        10000000,
-        100000000,
-        1000000000
-    };
+lxb_inline int
+lexbor_dtoa_log2_pow10(int e)
+{
+    return (int) ((uint32_t) (e * LEXBOR_DTOA_LOG2_POW10_MUL
+                              + LEXBOR_DTOA_LOG2_POW10_ADD)
+                  >> LEXBOR_DTOA_LOG2_POW10_SHIFT)
+           - LEXBOR_DTOA_LOG2_POW10_BIAS;
+}
 
-    wp_w = lexbor_diyfp_sub(Mp, W);
+lxb_inline unsigned
+lexbor_dtoa_length(uint64_t d)
+{
+    unsigned len;
 
-    one = lexbor_diyfp((uint64_t) 1 << -Mp.exp, Mp.exp);
-    p1 = (uint32_t) (Mp.significand >> -one.exp);
-    p2 = Mp.significand & (one.significand - 1);
+    len = 1;
 
-    p = begin;
+    if (d >= 100000000) {
+        len += 8;
+        d /= 100000000;
 
-    /* GCC 4.2 complains about uninitialized d. */
-    d = 0;
-
-    kappa = lexbor_dec_count(p1);
-
-    while (kappa > 0) {
-        switch (kappa) {
-            case 10: d = p1 / 1000000000; p1 %= 1000000000; break;
-            case  9: d = p1 /  100000000; p1 %=  100000000; break;
-            case  8: d = p1 /   10000000; p1 %=   10000000; break;
-            case  7: d = p1 /    1000000; p1 %=    1000000; break;
-            case  6: d = p1 /     100000; p1 %=     100000; break;
-            case  5: d = p1 /      10000; p1 %=      10000; break;
-            case  4: d = p1 /       1000; p1 %=       1000; break;
-            case  3: d = p1 /        100; p1 %=        100; break;
-            case  2: d = p1 /         10; p1 %=         10; break;
-            case  1: d = p1;              p1 =           0; break;
-            default:
-                /* Never go here. */
-                return 0;
-        }
-
-        if (d != 0 || p != begin) {
-            *p = '0' + d;
-
-            p += 1;
-            if (p == end) {
-                return p - begin;
-            }
-        }
-
-        kappa--;
-
-        tmp = ((uint64_t) p1 << -one.exp) + p2;
-
-        if (tmp <= delta) {
-            *dec_exp += kappa;
-            lexbor_grisu2_round(begin, p - begin, delta, tmp,
-                                pow10[kappa] << -one.exp, wp_w.significand);
-            return p - begin;
+        if (d >= 100000000) {
+            len += 8;
+            d /= 100000000;
         }
     }
 
-    /* kappa = 0. */
+    if (d >= 10000) {
+        len += 4;
+        d /= 10000;
+    }
 
-    for ( ;; ) {
-        p2 *= 10;
-        delta *= 10;
-        c = (char) (p2 >> -one.exp);
+    if (d >= 100) {
+        len += 2;
+        d /= 100;
+    }
 
-        if (c != 0 || p != begin) {
-            *p = '0' + c;
+    return len + (d >= 10);
+}
 
-            p += 1;
-            if (p == end) {
-                return p - begin;
-            }
+lxb_inline uint64_t
+lexbor_dtoa_trim(uint64_t d, int *e)
+{
+    uint64_t t;
+
+    if (d % 10 != 0) {
+        return d;
+    }
+
+    t = d / 100000000;
+
+    if (t * 100000000 == d) {
+        d = t;
+        *e += 8;
+
+        t = d / 100000000;
+
+        if (t * 100000000 == d) {
+            d = t;
+            *e += 8;
+        }
+    }
+
+    t = d / 10000;
+
+    if (t * 10000 == d) {
+        d = t;
+        *e += 4;
+    }
+
+    t = d / 100;
+
+    if (t * 100 == d) {
+        d = t;
+        *e += 2;
+    }
+
+    t = d / 10;
+
+    if (t * 10 == d) {
+        d = t;
+        *e += 1;
+    }
+
+    return d;
+}
+
+lxb_inline void
+lexbor_dtoa_put(lxb_char_t *end, uint64_t d)
+{
+    unsigned i;
+    uint32_t low;
+    uint64_t t;
+
+    while (d >= 100000000) {
+        t = d / 100000000;
+        low = (uint32_t) (d - t * 100000000);
+        d = t;
+
+        for (i = 0; i < 4; i++) {
+            end -= 2;
+            memcpy(end, &lexbor_dtoa_pairs[(low % 100) * 2], 2);
+            low /= 100;
+        }
+    }
+
+    low = (uint32_t) d;
+
+    while (low >= 100) {
+        end -= 2;
+        memcpy(end, &lexbor_dtoa_pairs[(low % 100) * 2], 2);
+        low /= 100;
+    }
+
+    if (low >= 10) {
+        memcpy(end - 2, &lexbor_dtoa_pairs[low * 2], 2);
+    }
+    else {
+        end[-1] = (lxb_char_t) ('0' + low);
+    }
+}
+
+lxb_inline uint64_t
+lexbor_dtoa_decimal(uint64_t bits, int *e)
+{
+    int q, k, h;
+    unsigned be, odd, low, high;
+    uint64_t f, c, cb, cbl, cbr, vb, vbl, vbr, s, sp;
+    const uint64_t *g;
+
+    f = bits & LEXBOR_DTOA_FRACTION_MASK;
+    be = (unsigned) (bits >> 52);
+
+    if (be != 0) {
+        c = f | LEXBOR_DTOA_HIDDEN_BIT;
+        q = (int) be - 1075;
+    }
+    else {
+        c = f;
+        q = -1074;
+    }
+
+    if (q <= 0 && q >= -52 && (c & (((uint64_t) 1 << -q) - 1)) == 0) {
+        *e = 0;
+        return c >> -q;
+    }
+
+    odd = (unsigned) (c & 1);
+
+    cb = c << 2;
+    cbr = cb + 2;
+
+    if (f == 0 && be > 1) {
+        cbl = cb - 1;
+        k = lexbor_dtoa_log10_3_4_pow2(q);
+    }
+    else {
+        cbl = cb - 2;
+        k = lexbor_dtoa_log10_pow2(q);
+    }
+
+    h = q + lexbor_dtoa_log2_pow10(-k) + 1;
+    g = lexbor_dtoa_pow10[-k - LEXBOR_DTOA_POW10_MIN];
+
+    vbl = lexbor_dtoa_rop(g, cbl << h) + odd;
+    vb = lexbor_dtoa_rop(g, cb << h);
+    vbr = lexbor_dtoa_rop(g, cbr << h) - odd;
+
+    s = vb >> 2;
+    sp = s / 10;
+
+    low = vbl <= sp * 40;
+    high = sp * 40 + 40 <= vbr;
+
+    if (low != high) {
+        *e = k + 1;
+        return sp + high;
+    }
+
+    *e = k;
+
+    low = vbl <= s * 4;
+    high = s * 4 + 4 <= vbr;
+
+    if (low != high) {
+        return s + high;
+    }
+
+    return s + (vb > s * 4 + 2 || (vb == s * 4 + 2 && (s & 1) != 0));
+}
+
+size_t
+lexbor_dtoa_shortest(double value, lxb_char_t *digits, int *exp)
+{
+    int e;
+    unsigned k;
+    uint64_t bits, d;
+
+    memcpy(&bits, &value, sizeof(double));
+
+    if (bits == 0 || bits >= LEXBOR_DTOA_EXPONENT_MASK) {
+        return 0;
+    }
+
+    d = lexbor_dtoa_decimal(bits, &e);
+    d = lexbor_dtoa_trim(d, &e);
+
+    k = lexbor_dtoa_length(d);
+    lexbor_dtoa_put(digits + k, d);
+
+    *exp = e + (int) k;
+
+    return k;
+}
+
+static size_t
+lexbor_dtoa_string(double value, lxb_char_t *begin)
+{
+    int n, e, i;
+    unsigned k;
+    uint64_t bits, d;
+    lxb_char_t *p;
+
+    memcpy(&bits, &value, sizeof(double));
+
+    p = begin;
+
+    if ((bits & LEXBOR_DTOA_EXPONENT_MASK) == LEXBOR_DTOA_EXPONENT_MASK) {
+        if ((bits & LEXBOR_DTOA_FRACTION_MASK) != 0) {
+            memcpy(p, "NaN", 3);
+            return 3;
         }
 
-        p2 &= one.significand - 1;
-        kappa--;
+        if ((bits & LEXBOR_DTOA_SIGN_BIT) != 0) {
+            *p++ = '-';
+        }
 
-        if (p2 < delta) {
-            *dec_exp += kappa;
-            tmp = (-kappa < 10) ? pow10[-kappa] : 0;
-            lexbor_grisu2_round(begin, p - begin, delta, p2, one.significand,
-                                wp_w.significand * tmp);
-            break;
+        memcpy(p, "Infinity", 8);
+
+        return (p - begin) + 8;
+    }
+
+    if ((bits & ~LEXBOR_DTOA_SIGN_BIT) == 0) {
+        *p = '0';
+        return 1;
+    }
+
+    if ((bits & LEXBOR_DTOA_SIGN_BIT) != 0) {
+        *p++ = '-';
+        bits &= ~LEXBOR_DTOA_SIGN_BIT;
+    }
+
+    if (bits >= LEXBOR_DTOA_ONE && bits < LEXBOR_DTOA_TWO_53) {
+        e = (int) (bits >> 52) - 1075;
+        d = (bits & LEXBOR_DTOA_FRACTION_MASK) | LEXBOR_DTOA_HIDDEN_BIT;
+
+        if ((d & (((uint64_t) 1 << -e) - 1)) == 0) {
+            d >>= -e;
+            k = lexbor_dtoa_length(d);
+            lexbor_dtoa_put(p + k, d);
+
+            return (p - begin) + k;
+        }
+    }
+
+    d = lexbor_dtoa_decimal(bits, &e);
+    d = lexbor_dtoa_trim(d, &e);
+
+    k = lexbor_dtoa_length(d);
+    n = e + (int) k;
+
+    if ((int) k <= n && n <= 21) {
+        lexbor_dtoa_put(p + k, d);
+        p += k;
+
+        for (i = (int) k; i < n; i++) {
+            *p++ = '0';
+        }
+    }
+    else if (0 < n && n <= 21) {
+        lexbor_dtoa_put(p + k + 1, d);
+
+        for (i = 0; i < n; i++) {
+            p[i] = p[i + 1];
+        }
+
+        p[n] = '.';
+        p += k + 1;
+    }
+    else if (-6 < n && n <= 0) {
+        *p++ = '0';
+        *p++ = '.';
+
+        for (i = n; i < 0; i++) {
+            *p++ = '0';
+        }
+
+        lexbor_dtoa_put(p + k, d);
+        p += k;
+    }
+    else {
+        lexbor_dtoa_put(p + k + 1, d);
+
+        p[0] = p[1];
+
+        if (k > 1) {
+            p[1] = '.';
+            p += k + 1;
+        }
+        else {
+            p += 1;
+        }
+
+        *p++ = 'e';
+
+        e = n - 1;
+
+        if (e < 0) {
+            *p++ = '-';
+            e = -e;
+        }
+        else {
+            *p++ = '+';
+        }
+
+        if (e >= 100) {
+            *p++ = (lxb_char_t) ('0' + e / 100);
+            e %= 100;
+
+            memcpy(p, &lexbor_dtoa_pairs[e * 2], 2);
+            p += 2;
+        }
+        else if (e >= 10) {
+            memcpy(p, &lexbor_dtoa_pairs[e * 2], 2);
+            p += 2;
+        }
+        else {
+            *p++ = (lxb_char_t) ('0' + e);
         }
     }
 
     return p - begin;
 }
 
-lxb_inline lexbor_diyfp_t
-lexbor_diyfp_normalize_boundary(lexbor_diyfp_t v)
-{
-    while ((v.significand & (LEXBOR_DBL_HIDDEN_BIT << 1)) == 0) {
-            v.significand <<= 1;
-            v.exp--;
-    }
-
-    return lexbor_diyfp_shift_left(v, LEXBOR_SIGNIFICAND_SHIFT - 2);
-}
-
-lxb_inline void
-lexbor_diyfp_normalize_boundaries(lexbor_diyfp_t v, lexbor_diyfp_t* minus,
-                                  lexbor_diyfp_t* plus)
-{
-    lexbor_diyfp_t pl, mi;
-
-    pl = lexbor_diyfp_normalize_boundary(lexbor_diyfp((v.significand << 1) + 1,
-                                                      v.exp - 1));
-
-    if (v.significand == LEXBOR_DBL_HIDDEN_BIT) {
-        mi = lexbor_diyfp((v.significand << 2) - 1, v.exp - 2);
-
-    } else {
-        mi = lexbor_diyfp((v.significand << 1) - 1, v.exp - 1);
-    }
-
-    mi.significand <<= mi.exp - pl.exp;
-    mi.exp = pl.exp;
-
-    *plus = pl;
-    *minus = mi;
-}
-
-lxb_inline size_t
-lexbor_grisu2(double value, lxb_char_t *begin, lxb_char_t *end, int *dec_exp)
-{
-    lexbor_diyfp_t v, w_m, w_p, c_mk, W, Wp, Wm;
-
-    v = lexbor_diyfp_from_d2(value);
-
-    lexbor_diyfp_normalize_boundaries(v, &w_m, &w_p);
-
-    c_mk = lexbor_cached_power_bin(w_p.exp, dec_exp);
-    W = lexbor_diyfp_mul(lexbor_diyfp_normalize(v), c_mk);
-
-    Wp = lexbor_diyfp_mul(w_p, c_mk);
-    Wm = lexbor_diyfp_mul(w_m, c_mk);
-
-    Wm.significand++;
-    Wp.significand--;
-
-   return lexbor_grisu2_gen(W, Wp, Wp.significand - Wm.significand, begin, end,
-                            dec_exp);
-}
-
-lxb_inline size_t
-lexbor_write_exponent(int exp, lxb_char_t *begin, lxb_char_t *end)
-{
-    char *p;
-    size_t len;
-    uint32_t u32;
-    char buf[4];
-
-    /* -324 <= exp <= 308. */
-
-    if ((begin + (sizeof(buf) - 1) + 1) >= end) {
-        return 0;
-    }
-
-    if (exp < 0) {
-        *begin = '-';
-        begin += 1;
-
-        exp = -exp;
-    }
-    else {
-        *begin++ = '+';
-    }
-
-    u32 = exp;
-    p = buf + (sizeof(buf) - 1);
-
-    do {
-        *--p = u32 % 10 + '0';
-        u32 /= 10;
-    }
-    while (u32 != 0);
-
-    len = buf + (sizeof(buf) - 1) - p;
-
-    memcpy(begin, p, len);
-
-    return len + 1;
-}
-
-lxb_inline size_t
-lexbor_prettify(lxb_char_t *begin, lxb_char_t *end, size_t len, int dec_exp)
-{
-    int kk, offset, length;
-    size_t size;
-
-    /* 10^(kk-1) <= v < 10^kk */
-
-    length = (int) len;
-    kk = length + dec_exp;
-
-    if (length <= kk && kk <= 21) {
-        /* 1234e7 -> 12340000000 */
-
-        if (kk - length > 0) {
-            if ((&begin[length] + (kk - length)) < end) {
-                memset(&begin[length], '0', kk - length);
-            }
-            else {
-                memset(&begin[length], '0', (end - &begin[length]));
-            }
-        }
-
-        return kk;
-    }
-    else if (0 < kk && kk <= 21) {
-        /* 1234e-2 -> 12.34 */
-
-        if ((&begin[kk + 1] + (length - kk)) >= end) {
-            return length;
-        }
-
-        memmove(&begin[kk + 1], &begin[kk], length - kk);
-        begin[kk] = '.';
-
-        return (length + 1);
-    }
-    else if (-6 < kk && kk <= 0) {
-        /* 1234e-6 -> 0.001234 */
-
-        offset = 2 - kk;
-        if ((&begin[offset] + length) >= end
-            || (begin + 2) >= end)
-        {
-            return length;
-        }
-
-        memmove(&begin[offset], begin, length);
-        begin[0] = '0';
-        begin[1] = '.';
-
-        if (offset - 2 > 0) {
-            if ((&begin[2] + (offset - 2)) >= end) {
-                return length;
-            }
-
-            memset(&begin[2], '0', offset - 2);
-        }
-
-        return (length + offset);
-    }
-    else if (length == 1) {
-        /* 1e30 */
-
-        if ((begin + 1) >= end) {
-            return length;
-        }
-
-        begin[1] = 'e';
-
-        size =  lexbor_write_exponent(kk - 1, &begin[2], end);
-
-        return (size + 2);
-    }
-
-    /* 1234e30 -> 1.234e33 */
-
-    if ((&begin[2] + (length - 1)) >= end) {
-        return length;
-    }
-
-    memmove(&begin[2], &begin[1], length - 1);
-    begin[1] = '.';
-    begin[length + 1] = 'e';
-
-    size = lexbor_write_exponent(kk - 1, &begin[length + 2], end);
-
-    return (size + length + 2);
-}
-
 size_t
 lexbor_dtoa(double value, lxb_char_t *begin, size_t len)
 {
-    int dec_exp, minus;
     size_t length;
-    lxb_char_t *end = begin + len;
+    lxb_char_t buf[LEXBOR_DTOA_LENGTH_MAX];
+
+    if (len >= LEXBOR_DTOA_LENGTH_MAX) {
+        return lexbor_dtoa_string(value, begin);
+    }
 
     if (len == 0) {
         return 0;
     }
 
-    /* Not handling NaN and inf. */
+    length = lexbor_dtoa_string(value, buf);
 
-    minus = 0;
-
-    if (value == 0) {
-        *begin = '0';
-
-        return 1;
+    if (length > len) {
+        length = len;
     }
 
-    if (signbit(value)) {
-        *begin = '-';
+    memcpy(begin, buf, length);
 
-        begin += 1;
-        if (begin == end) {
-            return 1;
-        }
-
-        value = -value;
-        minus = 1;
-    }
-
-    length = lexbor_grisu2(value, begin, end, &dec_exp);
-    length = lexbor_prettify(begin, end, length, dec_exp);
-
-    return (minus + length);
+    return length;
 }

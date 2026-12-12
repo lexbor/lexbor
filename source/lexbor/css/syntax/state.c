@@ -957,6 +957,10 @@ lxb_css_syntax_consume_numeric_set(lxb_css_syntax_tokenizer_t *tkz,
 
     double num = lexbor_strtod_internal(start, (end - start), exponent);
 
+    if (num > DBL_MAX) {
+        num = DBL_MAX;
+    }
+
     token->type = LXB_CSS_SYNTAX_TOKEN_NUMBER;
 
     lxb_css_syntax_token_number(token)->is_float = is_float;

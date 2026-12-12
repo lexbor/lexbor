@@ -27,36 +27,40 @@ lexbor_conv_long_to_data(long num, lxb_char_t *buf, size_t len)
 size_t
 lexbor_conv_int64_to_data(int64_t num, lxb_char_t *buf, size_t len)
 {
-    int64_t tmp;
+    uint64_t mag, tmp;
     size_t have_minus, i, length;
 
     static const lxb_char_t *digits = (const lxb_char_t *) "0123456789";
 
-    if (num != 0) {
-        tmp = num;
-        length = 0;
-        have_minus = 0;
-
-        if (num < 0) {
-            length = 1;
-            num = -num;
-            have_minus = 1;
-        }
-
-        while (tmp != 0) {
-            length += 1;
-            tmp /= 10;
-        }
-
-        /* length += (size_t) floor(log10(labs((long) num))) + 1; */
-    }
-    else {
+    if (num == 0) {
         if (len > 0) {
             buf[0] = '0';
+
+            if (len > 1) {
+                buf[1] = '\0';
+            }
+
             return 1;
         }
 
         return 0;
+    }
+
+    if (num < 0) {
+        mag = (uint64_t) 0 - (uint64_t) num;
+        have_minus = 1;
+    }
+    else {
+        mag = (uint64_t) num;
+        have_minus = 0;
+    }
+
+    length = have_minus;
+    tmp = mag;
+
+    while (tmp != 0) {
+        length += 1;
+        tmp /= 10;
     }
 
     if (len < length) {
@@ -64,7 +68,7 @@ lexbor_conv_int64_to_data(int64_t num, lxb_char_t *buf, size_t len)
 
         while (i != have_minus) {
             i -= 1;
-            num /= 10;
+            mag /= 10;
         }
 
         length = len;
@@ -81,8 +85,8 @@ lexbor_conv_int64_to_data(int64_t num, lxb_char_t *buf, size_t len)
 
     while (i != have_minus) {
         i -= 1;
-        buf[i] = digits[ num % 10 ];
-        num /= 10;
+        buf[i] = digits[mag % 10];
+        mag /= 10;
     }
 
     return length;
@@ -91,32 +95,35 @@ lexbor_conv_int64_to_data(int64_t num, lxb_char_t *buf, size_t len)
 double
 lexbor_conv_data_to_double(const lxb_char_t **start, size_t len)
 {
-    int exponent, exp, insignf;
+    int exp;
+    long long exponent;
     lxb_char_t c, *pos;
-    bool minus, ex_minus;
+    bool minus, ex_minus, above;
     double num;
     const lxb_char_t  *e, *p, *last, *end;
-    lxb_char_t data[128];
+    lxb_char_t data[LEXBOR_STRTOD_SIGNIFICANT_MAX + 1];
 
     end = *start + len;
 
     exponent = 0;
-    insignf = 0;
 
     pos = data;
-    last = data + sizeof(data);
+    last = data + LEXBOR_STRTOD_SIGNIFICANT_MAX;
 
     minus = false;
+    above = false;
 
-    switch (**start) {
-        case '-':
-            minus = true;
-            /* fall through */
-        case '+':
-            (*start)++;
-            /* fall through */
-        default:
-            break;
+    if (*start < end) {
+        switch (**start) {
+            case '-':
+                minus = true;
+                /* fall through */
+            case '+':
+                (*start)++;
+                /* fall through */
+            default:
+                break;
+        }
     }
 
     for (p = *start; p < end; p++) {
@@ -128,10 +135,16 @@ lexbor_conv_data_to_double(const lxb_char_t **start, size_t len)
         }
 
         if (pos < last) {
-            *pos++ = *p;
+            if (pos != data || c != 0) {
+                *pos++ = *p;
+            }
         }
         else {
-            insignf++;
+            exponent++;
+
+            if (c != 0) {
+                above = true;
+            }
         }
     }
 
@@ -147,11 +160,14 @@ lexbor_conv_data_to_double(const lxb_char_t **start, size_t len)
             }
 
             if (pos < last) {
-                *pos++ = *p;
+                if (pos != data || c != 0) {
+                    *pos++ = *p;
+                }
+
                 exponent--;
             }
-            else {
-                /* Ignore insignificant digits in the fractional part. */
+            else if (c != 0) {
+                above = true;
             }
         }
     }
@@ -185,18 +201,30 @@ lexbor_conv_data_to_double(const lxb_char_t **start, size_t len)
                     break;
                 }
 
-                exp = exp * 10 + c;
+                if (exp < INT_MAX / 10) {
+                    exp = exp * 10 + c;
+                }
             }
 
-            exponent += ex_minus ? -exp : exp;
+            exponent += ex_minus ? -(long long) exp : (long long) exp;
         }
     }
 
     *start = p;
 
-    exponent += insignf;
+    if (above) {
+        *pos++ = '1';
+        exponent--;
+    }
 
-    num = lexbor_strtod_internal(data, pos - data, exponent);
+    if (exponent > INT_MAX) {
+        exponent = INT_MAX;
+    }
+    else if (exponent < INT_MIN) {
+        exponent = INT_MIN;
+    }
+
+    num = lexbor_strtod_internal(data, pos - data, (int) exponent);
 
     if (minus) {
         num = -num;
