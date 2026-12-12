@@ -51,6 +51,7 @@ lxb_html_tree_insertion_mode_after_after_frameset(lxb_html_tree_t *tree,
             return lxb_html_tree_insertion_mode_in_head(tree, token);
 
         case LXB_TAG__TEXT: {
+            lexbor_str_t str;
             lxb_html_token_t ws_token = *token;
 
             tree->status = lxb_html_token_data_skip_ws_begin(&ws_token);
@@ -60,6 +61,22 @@ lxb_html_tree_insertion_mode_after_after_frameset(lxb_html_tree_t *tree,
 
             if (ws_token.text_start == ws_token.text_end) {
                 return lxb_html_tree_insertion_mode_in_body(tree, token);
+            }
+
+            tree->status = lxb_html_token_make_text(token, &str,
+                                                    tree->document->dom_document.text);
+            if (tree->status != LXB_STATUS_OK) {
+                return lxb_html_tree_process_abort(tree);
+            }
+
+            lexbor_str_stay_only_whitespace(&str);
+
+            if (str.length != 0) {
+                tree->status = lxb_html_tree_insertion_mode_in_body_text_append(tree,
+                                                                                &str);
+                if (tree->status != LXB_STATUS_OK) {
+                    return lxb_html_tree_process_abort(tree);
+                }
             }
         }
         /* fall through */
