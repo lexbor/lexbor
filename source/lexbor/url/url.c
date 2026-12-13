@@ -13,6 +13,7 @@
 #include "lexbor/core/serialize.h"
 #include "lexbor/core/swar.h"
 #include "lexbor/unicode/idna.h"
+#include "lexbor/punycode/punycode.h"
 
 #ifndef LEXBOR_DISABLE_INTERNAL_EXTERN
     LXB_EXTERN const lxb_char_t lexbor_str_res_map_lowercase[256];
@@ -31,6 +32,21 @@
  * sort of URLSearchParams merges runs of this length.
  */
 #define LXB_URL_SEARCH_PARAMS_SORT_RUN 8
+
+/*
+ * DNS limits, the same as in lxb_unicode_idna_to_ascii() with VerifyDnsLength:
+ * https://www.unicode.org/reports/tr46/#ToASCII
+ */
+#define LXB_URL_LABEL_MAX 63
+#define LXB_URL_DOMAIN_MAX 253
+
+#define LXB_URL_IDNA_FLAGS (LXB_UNICODE_IDNA_FLAG_CHECK_BIDI                   \
+                            | LXB_UNICODE_IDNA_FLAG_CHECK_JOINERS)
+
+#define LXB_URL_IDNA_STRICT_FLAGS                                              \
+    (LXB_URL_IDNA_FLAGS | LXB_UNICODE_IDNA_FLAG_CHECK_HYPHENS                  \
+     | LXB_UNICODE_IDNA_FLAG_USE_STD3ASCII_RULES                               \
+     | LXB_UNICODE_IDNA_FLAG_VERIFY_DNS_LENGTH)
 
 
 typedef enum {
@@ -57,6 +73,12 @@ typedef struct {
     lexbor_str_t  *str;
 }
 lxb_url_idna_ctx_t;
+
+typedef struct {
+    const lxb_char_t *label;
+    bool             valid;
+}
+lxb_url_domain_t;
 
 typedef struct {
     const lxb_char_t   *data;
@@ -394,6 +416,36 @@ static const lxb_char_t lxb_url_map_domain_lowercase[256] =
     0xfa, 0xfb, 0xfc, 0xfd, 0xfe, 0xff
 };
 
+static const lxb_char_t lxb_url_map_domain_ldh[256] =
+{
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x2d, 0x00, 0x00, 0x30, 0x31,
+    0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x61, 0x62, 0x63, 0x64, 0x65,
+    0x66, 0x67, 0x68, 0x69, 0x6a, 0x6b, 0x6c, 0x6d, 0x6e, 0x6f,
+    0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79,
+    0x7a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x61, 0x62, 0x63,
+    0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6a, 0x6b, 0x6c, 0x6d,
+    0x6e, 0x6f, 0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77,
+    0x78, 0x79, 0x7a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+};
+
 static const lxb_char_t lxb_url_map_host_delimiter[256] =
 {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -429,29 +481,29 @@ static const lxb_char_t lxb_url_map_scan[256] =
     0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
     0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
     0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
-    0x07, 0x07, 0x07, 0x00, 0x07, 0x2f, 0x00, 0x07, 0x00, 0x01,
+    0x07, 0x07, 0x07, 0x00, 0x07, 0x2f, 0x00, 0x27, 0x00, 0x01,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x20, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x20, 0x00,
     0x07, 0x00, 0x07, 0x34, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x07, 0x27, 0x07, 0x07, 0x00, 0x07, 0x00, 0x00, 0x00,
+    0x00, 0x27, 0x27, 0x07, 0x07, 0x00, 0x07, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x07, 0x07, 0x07, 0x00, 0x07, 0x07, 0x07,
-    0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
-    0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
-    0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
-    0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
-    0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
-    0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
-    0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
-    0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
-    0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
-    0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
-    0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
-    0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
-    0x07, 0x07, 0x07, 0x07, 0x07, 0x07
+    0x00, 0x00, 0x00, 0x07, 0x07, 0x07, 0x00, 0x07, 0x27, 0x27,
+    0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27,
+    0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27,
+    0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27,
+    0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27,
+    0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27,
+    0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27,
+    0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27,
+    0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27,
+    0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27,
+    0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27,
+    0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27,
+    0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27,
+    0x27, 0x27, 0x27, 0x27, 0x27, 0x27
 };
 
 /*
@@ -750,7 +802,8 @@ lxb_url_opaque_host_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
 static lxb_status_t
 lxb_url_percent_decode(const lxb_char_t *data, const lxb_char_t *end,
                        lexbor_str_t *str, lexbor_mraw_t *mraw,
-                       lxb_url_host_opt_t *opt, const lxb_char_t **forbidden);
+                       lxb_url_host_opt_t *opt, lxb_url_domain_t *dm,
+                       const lxb_char_t **forbidden);
 
 static lxb_status_t
 lxb_url_percent_decode_plus(const lxb_char_t *data, const lxb_char_t *end,
@@ -1633,13 +1686,13 @@ lxb_url_parse_basic_h(lxb_url_parser_t *parser, lxb_url_t *url,
                       const lxb_char_t *data, size_t length,
                       lxb_url_state_t override_state, lxb_encoding_t encoding)
 {
-    bool at_sign, inside_bracket, well_formed;
+    bool at_sign, bracket, inside_bracket, well_formed;
     size_t len;
     uint32_t port;
     lxb_status_t status;
     lexbor_str_t tmp_str;
     lxb_url_state_t state;
-    const lxb_char_t *p, *begin, *end, *tmp, *pswd, *buf, *orig_data;
+    const lxb_char_t *p, *begin, *end, *tmp, *pswd, *colon, *buf, *orig_data;
     lxb_char_t c;
     lxb_url_map_type_t map_type;
     const lxb_url_scheme_data_t *schm;
@@ -2051,7 +2104,10 @@ again:
     case LXB_URL_STATE_AUTHORITY_STATE:
         begin = p;
         pswd = NULL;
+        colon = NULL;
         at_sign = false;
+        bracket = false;
+        opt = !lxb_url_is_special(url);
 
         while (p < end) {
             c = *p;
@@ -2061,8 +2117,21 @@ again:
                 continue;
             }
 
+            if (c >= 0x80) {
+                if (colon == NULL) {
+                    opt |= LXB_URL_HOST_OPT_IDNA;
+                }
+
+                p += 1;
+                continue;
+            }
+
             switch (c) {
                 case '@':
+                    colon = NULL;
+                    bracket = false;
+                    opt = !lxb_url_is_special(url);
+
                     status = lxb_url_log_append(parser, p,
                                                 LXB_URL_ERROR_TYPE_INVALID_CREDENTIALS);
                     if (status != LXB_STATUS_OK) {
@@ -2102,8 +2171,23 @@ again:
                     break;
 
                 case ':':
+                    if (colon == NULL) {
+                        colon = p;
+                    }
+
                     if (pswd == NULL) {
                         pswd = p + 1;
+                    }
+
+                    break;
+
+                case '[':
+                    bracket = true;
+                    break;
+
+                case '%':
+                    if (colon == NULL) {
+                        opt |= LXB_URL_HOST_OPT_DECODE;
                     }
 
                     break;
@@ -2143,6 +2227,15 @@ again:
 
             /* Skip '@'. */
             begin += 1;
+        }
+
+        if (colon == NULL) {
+            goto host_done;
+        }
+
+        if (!bracket) {
+            p = colon;
+            goto host_port;
         }
 
         p = begin;
@@ -2193,24 +2286,7 @@ again:
                         break;
                     }
 
-                    if (p == begin) {
-                        goto failed_host;
-                    }
-
-                    if (override_state == LXB_URL_STATE_HOSTNAME_STATE) {
-                        lxb_url_parse_return(orig_data, buf, LXB_STATUS_ERROR);
-                    }
-
-                    status = lxb_url_host_parse(parser, begin, p, &url->host,
-                                                url->mraw, opt);
-                    if (status != LXB_STATUS_OK) {
-                        lxb_url_parse_return(orig_data, buf, status);
-                    }
-
-                    p += 1;
-
-                    state = LXB_URL_STATE_PORT_STATE;
-                    goto again;
+                    goto host_port;
 
                 case '[':
                     inside_bracket = true;
@@ -2229,7 +2305,30 @@ again:
             }
         }
 
-        host_done:
+        goto host_done;
+
+    host_port:
+
+        if (p == begin) {
+            goto failed_host;
+        }
+
+        if (override_state == LXB_URL_STATE_HOSTNAME_STATE) {
+            lxb_url_parse_return(orig_data, buf, LXB_STATUS_ERROR);
+        }
+
+        status = lxb_url_host_parse(parser, begin, p, &url->host,
+                                    url->mraw, opt);
+        if (status != LXB_STATUS_OK) {
+            lxb_url_parse_return(orig_data, buf, status);
+        }
+
+        p += 1;
+
+        state = LXB_URL_STATE_PORT_STATE;
+        goto again;
+
+    host_done:
 
         if (begin == p && lxb_url_is_special(url)) {
             goto failed_host;
@@ -4063,20 +4162,97 @@ lxb_url_get_percent_encoding_map(void)
     return lxb_url_map;
 }
 
+static lxb_status_t
+lxb_url_ace_label_cb(const lxb_codepoint_t *cps, size_t len, void *ctx)
+{
+    const lxb_codepoint_t *p, *end;
+
+    p = cps;
+    end = cps + len;
+
+    while (p < end && *p < 0x80) {
+        p += 1;
+    }
+
+    if (p == end || !lxb_unicode_idna_validity_criteria_cp(cps, len,
+                                                   LXB_URL_IDNA_STRICT_FLAGS))
+    {
+        return LXB_STATUS_ERROR_UNEXPECTED_RESULT;
+    }
+
+    return LXB_STATUS_OK;
+}
+
+static bool
+lxb_url_ace_label_valid(const lxb_char_t *label, size_t length)
+{
+    return lxb_punycode_decode_cb_cp(label + 4, length - 4,
+                                     lxb_url_ace_label_cb, NULL)
+           == LXB_STATUS_OK;
+}
+
+lxb_inline void
+lxb_url_domain_label(lxb_url_domain_t *dm, const lxb_char_t *end)
+{
+    size_t length;
+    const lxb_char_t *p;
+
+    p = dm->label;
+    length = end - p;
+    dm->label = end + 1;
+
+    if (length == 0 || length > LXB_URL_LABEL_MAX || p[0] == '-'
+        || end[-1] == '-')
+    {
+        dm->valid = false;
+    }
+    else if (length > 3 && p[2] == '-' && p[3] == '-') {
+        if (p[0] != 'x' || p[1] != 'n' || !dm->valid
+            || !lxb_url_ace_label_valid(p, length))
+        {
+            dm->valid = false;
+        }
+    }
+}
+
 static const lxb_char_t *
 lxb_url_host_lowercase(lexbor_str_t *domain, const lxb_char_t *data,
-                       const lxb_char_t *end)
+                       const lxb_char_t *end, lxb_url_domain_t *dm)
 {
     lxb_char_t c, *dp;
 
     dp = domain->data;
     domain->length = end - data;
 
-    while (data < end) {
-        c = lxb_url_map_domain_lowercase[*data];
+    while (true) {
+        while (data < end) {
+            c = lxb_url_map_domain_ldh[*data];
 
-        if (c == 0x00) {
-            return data;
+            if (c == 0x00) {
+                break;
+            }
+
+            *dp++ = c;
+            data += 1;
+        }
+
+        if (data >= end) {
+            break;
+        }
+
+        c = *data;
+
+        if (c == '.') {
+            lxb_url_domain_label(dm, dp);
+        }
+        else {
+            c = lxb_url_map_domain_lowercase[c];
+
+            if (c == 0x00) {
+                return data;
+            }
+
+            dm->valid = false;
         }
 
         *dp++ = c;
@@ -4144,6 +4320,54 @@ lxb_url_host_log_append(lxb_url_parser_t *parser, lxb_url_host_pos_t *hp,
 }
 
 static lxb_status_t
+lxb_url_host_to_ascii(lxb_url_parser_t *parser, lexbor_str_t *domain,
+                      lexbor_mraw_t *mraw, const lxb_char_t *pos)
+{
+    lxb_status_t status;
+    lxb_url_idna_ctx_t context;
+
+    if (parser->idna == NULL) {
+        parser->idna = lxb_unicode_idna_create();
+        status = lxb_unicode_idna_init(parser->idna);
+        if (status != LXB_STATUS_OK) {
+            parser->idna = lxb_unicode_idna_destroy(parser->idna, true);
+            return status;
+        }
+    }
+
+    context.str = domain;
+    context.mraw = mraw;
+
+    status = lxb_unicode_idna_to_ascii(parser->idna,
+                                       domain->data, domain->length,
+                                       lxb_url_host_idna_cb, &context,
+                                       LXB_URL_IDNA_STRICT_FLAGS);
+
+    lxb_unicode_idna_clean(parser->idna);
+
+    if (status == LXB_STATUS_OK
+        || status == LXB_STATUS_ERROR_MEMORY_ALLOCATION)
+    {
+        return status;
+    }
+
+    status = lxb_url_log_append(parser, pos,
+                                LXB_URL_ERROR_TYPE_DOMAIN_TO_ASCII);
+    if (status != LXB_STATUS_OK) {
+        return status;
+    }
+
+    status = lxb_unicode_idna_to_ascii(parser->idna,
+                                       domain->data, domain->length,
+                                       lxb_url_host_idna_cb, &context,
+                                       LXB_URL_IDNA_FLAGS);
+
+    lxb_unicode_idna_clean(parser->idna);
+
+    return status;
+}
+
+static lxb_status_t
 lxb_url_host_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
                    const lxb_char_t *end, lxb_url_host_t *host,
                    lexbor_mraw_t *mraw, lxb_url_host_opt_t opt)
@@ -4152,8 +4376,8 @@ lxb_url_host_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
     lxb_status_t status;
     lexbor_str_t *domain;
     lxb_url_host_pos_t hp;
+    lxb_url_domain_t dm;
     const lxb_char_t *domain_end, *forbidden;
-    lxb_url_idna_ctx_t context;
 
     if (data < end && *data == '[') {
         if (end[-1] != ']') {
@@ -4185,8 +4409,10 @@ lxb_url_host_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
 
     domain = &host->u.domain;
 
+    dm.valid = true;
+
     if (opt & LXB_URL_HOST_OPT_DECODE) {
-        status = lxb_url_percent_decode(data, end, domain, mraw, &opt,
+        status = lxb_url_percent_decode(data, end, domain, mraw, &opt, &dm,
                                         &forbidden);
         if (status != LXB_STATUS_OK) {
             return status;
@@ -4205,36 +4431,33 @@ lxb_url_host_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
             domain->data[domain->length] = '\0';
         }
         else {
-            forbidden = lxb_url_host_lowercase(domain, data, end);
+            dm.label = domain->data;
+            forbidden = lxb_url_host_lowercase(domain, data, end, &dm);
         }
     }
 
     if (opt & LXB_URL_HOST_OPT_IDNA) {
-        if (parser->idna == NULL) {
-            parser->idna = lxb_unicode_idna_create();
-            status = lxb_unicode_idna_init(parser->idna);
-            if (status != LXB_STATUS_OK) {
-                parser->idna = lxb_unicode_idna_destroy(parser->idna, true);
-                goto failed;
-            }
-        }
-
-        context.str = domain;
-        context.mraw = mraw;
-
-        status = lxb_unicode_idna_to_ascii(parser->idna,
-                                           domain->data, domain->length,
-                                           lxb_url_host_idna_cb, &context,
-                                           LXB_UNICODE_IDNA_FLAG_CHECK_BIDI
-                                           | LXB_UNICODE_IDNA_FLAG_CHECK_JOINERS);
-
-        lxb_unicode_idna_clean(parser->idna);
-
+        status = lxb_url_host_to_ascii(parser, domain, mraw, data);
         if (status != LXB_STATUS_OK) {
             goto failed;
         }
 
         forbidden = lxb_url_host_forbidden(domain) ? data : NULL;
+    }
+    else {
+        if (forbidden == NULL) {
+            lxb_url_domain_label(&dm, domain->data + domain->length);
+        }
+
+        if (!dm.valid || forbidden != NULL
+            || domain->length > LXB_URL_DOMAIN_MAX)
+        {
+            status = lxb_url_log_append(parser, data,
+                                        LXB_URL_ERROR_TYPE_DOMAIN_TO_ASCII);
+            if (status != LXB_STATUS_OK) {
+                goto failed;
+            }
+        }
     }
 
     if (domain->length == 0) {
@@ -4905,7 +5128,8 @@ lxb_url_opaque_host_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
 static lxb_status_t
 lxb_url_percent_decode(const lxb_char_t *data, const lxb_char_t *end,
                        lexbor_str_t *str, lexbor_mraw_t *mraw,
-                       lxb_url_host_opt_t *opt, const lxb_char_t **forbidden)
+                       lxb_url_host_opt_t *opt, lxb_url_domain_t *dm,
+                       const lxb_char_t **forbidden)
 {
     lxb_char_t c, lc, *dp;
     lxb_status_t status;
@@ -4918,6 +5142,7 @@ lxb_url_percent_decode(const lxb_char_t *data, const lxb_char_t *end,
 
     p = data;
     dp = str->data;
+    dm->label = dp;
     *forbidden = NULL;
 
     while (p < end) {
@@ -4925,7 +5150,7 @@ lxb_url_percent_decode(const lxb_char_t *data, const lxb_char_t *end,
         c = *p++;
 
         if (c != '%') {
-            lc = lxb_url_map_domain_lowercase[c];
+            lc = lxb_url_map_domain_ldh[c];
 
             if (lc != 0x00) {
                 *dp++ = lc;
@@ -4952,6 +5177,12 @@ lxb_url_percent_decode(const lxb_char_t *data, const lxb_char_t *end,
             }
 
             lc = c;
+        }
+        else if (c == '.') {
+            lxb_url_domain_label(dm, dp);
+        }
+        else if (lxb_url_map_domain_ldh[c] == 0x00) {
+            dm->valid = false;
         }
 
         *dp++ = lc;

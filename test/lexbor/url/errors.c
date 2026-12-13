@@ -8,6 +8,14 @@
 #include <lexbor/url/url.h>
 
 
+#define LABEL_63                                                               \
+    "abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0"
+
+#define DOMAIN_253                                                             \
+    LABEL_63 "." LABEL_63 "." LABEL_63 "."                                     \
+    "abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxy"
+
+
 typedef struct {
     const lxb_char_t *input;
 }
@@ -25,6 +33,13 @@ typedef struct {
     log_entry_t      entries[3];
 }
 log_position_t;
+
+typedef struct {
+    const char *input;
+    const char *host;
+    bool       invalid;
+}
+domain_to_ascii_t;
 
 
 TEST_BEGIN(use_log_after_free)
@@ -127,10 +142,22 @@ TEST_BEGIN(host_log_positions)
          {{LXB_URL_ERROR_TYPE_IPV4_NON_DECIMAL_PART, 11}}},
         {(const lxb_char_t *) "http://1.\xef\xbc\x90x\xef\xbc\x97" "f.0.1/", 1,
          {{LXB_URL_ERROR_TYPE_IPV4_NON_DECIMAL_PART, 7}}},
-        {(const lxb_char_t *) "http://a<b/", 1,
-         {{LXB_URL_ERROR_TYPE_DOMAIN_INVALID_CODE_POINT, 8}}},
-        {(const lxb_char_t *) "http://EXA%23mple.org/", 1,
-         {{LXB_URL_ERROR_TYPE_DOMAIN_INVALID_CODE_POINT, 10}}}
+        {(const lxb_char_t *) "http://a<b/", 2,
+         {{LXB_URL_ERROR_TYPE_DOMAIN_TO_ASCII, 7},
+          {LXB_URL_ERROR_TYPE_DOMAIN_INVALID_CODE_POINT, 8}}},
+        {(const lxb_char_t *) "http://EXA%23mple.org/", 2,
+         {{LXB_URL_ERROR_TYPE_DOMAIN_TO_ASCII, 7},
+          {LXB_URL_ERROR_TYPE_DOMAIN_INVALID_CODE_POINT, 10}}},
+        {(const lxb_char_t *) "http://a[::1]\xc3\xbc/", 2,
+         {{LXB_URL_ERROR_TYPE_DOMAIN_TO_ASCII, 7},
+          {LXB_URL_ERROR_TYPE_DOMAIN_INVALID_CODE_POINT, 7}}},
+        {(const lxb_char_t *) "http://\xc3\xbc:[%41@a<b/", 3,
+         {{LXB_URL_ERROR_TYPE_INVALID_CREDENTIALS, 14},
+          {LXB_URL_ERROR_TYPE_DOMAIN_TO_ASCII, 15},
+          {LXB_URL_ERROR_TYPE_DOMAIN_INVALID_CODE_POINT, 16}}},
+        {(const lxb_char_t *) "http://a<b:8%30/", 2,
+         {{LXB_URL_ERROR_TYPE_DOMAIN_TO_ASCII, 7},
+          {LXB_URL_ERROR_TYPE_DOMAIN_INVALID_CODE_POINT, 8}}}
     };
 
     status = lxb_url_parser_init(&parser, NULL);
@@ -159,8 +186,9 @@ TEST_BEGIN(hostname_set_log_position)
     lxb_url_parser_t parser;
     static const lexbor_str_t input = lexbor_str("http://example.org/");
     static const log_position_t pos = {
-        (const lxb_char_t *) "a<b", 1,
-        {{LXB_URL_ERROR_TYPE_DOMAIN_INVALID_CODE_POINT, 1}}
+        (const lxb_char_t *) "a<b", 2,
+        {{LXB_URL_ERROR_TYPE_DOMAIN_TO_ASCII, 0},
+         {LXB_URL_ERROR_TYPE_DOMAIN_INVALID_CODE_POINT, 1}}
     };
 
     status = lxb_url_parser_init(&parser, NULL);
@@ -176,6 +204,128 @@ TEST_BEGIN(hostname_set_log_position)
     test_eq(status, LXB_STATUS_ERROR_UNEXPECTED_DATA);
 
     TEST_CALL_ARGS(log_positions, &parser, pos.input, &pos);
+
+    lxb_url_parser_memory_destroy(&parser);
+    lxb_url_parser_destroy(&parser, false);
+}
+TEST_END
+
+TEST_BEGIN(domain_to_ascii)
+{
+    lxb_url_t *url;
+    lxb_status_t status;
+    lxb_url_parser_t parser;
+    lexbor_plog_entry_t *error;
+
+    static const domain_to_ascii_t entries[] = {
+        {"https://example.com/", "example.com", false},
+        {"https://WWW.Example.COM/", "www.example.com", false},
+        {"https://ex%61mple%2Ecom/", "example.com", false},
+        {"https://a-b.c-d.e--f/", "a-b.c-d.e--f", false},
+        {"https://xn--mnchen-3ya.de/", "xn--mnchen-3ya.de", false},
+        {"https://XN--MNCHEN-3YA.de/", "xn--mnchen-3ya.de", false},
+        {"https://m\xc3\xbcnchen.de/", "xn--mnchen-3ya.de", false},
+        {"https://m%C3%BCnchen.de/", "xn--mnchen-3ya.de", false},
+        {"https://" LABEL_63 ".com/", LABEL_63 ".com", false},
+        {"https://" DOMAIN_253 "/", DOMAIN_253, false},
+        {"https://./", ".", true},
+        {"https://a..b/", "a..b", true},
+        {"https://.a/", ".a", true},
+        {"https://example.com./", "example.com.", true},
+        {"https://a%2E%2Eb/", "a..b", true},
+        {"https://-a.b.co/", "-a.b.co", true},
+        {"https://a-.b.co/", "a-.b.co", true},
+        {"https://a.b.co-/", "a.b.co-", true},
+        {"https://a.b.-/", "a.b.-", true},
+        {"https://%2Da.b.co/", "-a.b.co", true},
+        {"https://r3---sn.example.com/", "r3---sn.example.com", true},
+        {"https://ex!ample.com/", "ex!ample.com", true},
+        {"https://ex_ample.com/", "ex_ample.com", true},
+        {"https://ex%5Fample.com/", "ex_ample.com", true},
+        {"https://" LABEL_63 "a.com/", LABEL_63 "a.com", true},
+        {"https://a." LABEL_63 "a/", "a." LABEL_63 "a", true},
+        {"https://a" DOMAIN_253 "/", "a" DOMAIN_253, true},
+        {"https://xn--/", "xn--", true},
+        {"https://xn--a/", "xn--a", true},
+        {"https://xn--abc-/", "xn--abc-", true},
+        {"https://a.xn--8i7caa/", "a.xn--8i7caa", true},
+        {"https://xn----rga.de/", "xn----rga.de", true},
+        {"https://xn--a_-yka.de/", "xn--a_-yka.de", true},
+        {"https://m\xc3\xbcnchen..de/", "xn--mnchen-3ya..de", true},
+        {"https://m\xc3\xbcnchen.de./", "xn--mnchen-3ya.de.", true},
+        {"https://-m\xc3\xbcnchen.de/", "xn---mnchen-o2a.de", true},
+        {"https://m\xc3\xbcnchen.a_b/", "xn--mnchen-3ya.a_b", true},
+        {"https://\xef\xbc\xbf.de/", "_.de", true},
+        {"https://\xc3\xbc." LABEL_63 "a/", "xn--tda." LABEL_63 "a", true},
+        {"https://\xc3\xbc." DOMAIN_253 "/", "xn--tda." DOMAIN_253, true},
+        {"https://\xc2\xad/", NULL, true},
+        {"https://xn--a.\xc3\xbc/", NULL, true},
+        {"file://a_b/", "a_b", true}
+    };
+
+    status = lxb_url_parser_init(&parser, NULL);
+    test_eq(status, LXB_STATUS_OK);
+
+    for (size_t i = 0; i < sizeof(entries) / sizeof(entries[0]); i++) {
+        url = lxb_url_parse(&parser, NULL,
+                            (const lxb_char_t *) entries[i].input,
+                            strlen(entries[i].input));
+
+        if (entries[i].host != NULL) {
+            test_ne(url, NULL);
+            test_eq(url->host.type, LXB_URL_HOST_TYPE_DOMAIN);
+            test_eq_str(url->host.u.domain.data, entries[i].host);
+        }
+        else {
+            test_eq(url, NULL);
+        }
+
+        if (entries[i].invalid) {
+            test_ne(parser.log, NULL);
+            test_eq_size(lexbor_plog_length(parser.log), 1UL);
+
+            error = lexbor_array_obj_get(&parser.log->list, 0);
+            test_eq(error->id, LXB_URL_ERROR_TYPE_DOMAIN_TO_ASCII);
+            test_eq(error->data, (const lxb_char_t *)
+                                 strstr(entries[i].input, "//") + 2);
+        }
+        else if (parser.log != NULL) {
+            test_eq_size(lexbor_plog_length(parser.log), 0UL);
+        }
+
+        lxb_url_destroy(url);
+        lxb_url_parser_clean(&parser);
+    }
+
+    lxb_url_parser_memory_destroy(&parser);
+    lxb_url_parser_destroy(&parser, false);
+}
+TEST_END
+
+TEST_BEGIN(domain_to_ascii_not_domain)
+{
+    lxb_url_t *url;
+    lxb_status_t status;
+    lxb_url_parser_t parser;
+
+    static const char *entries[] = {
+        "https://127.0.0.1/",
+        "https://[::1]/",
+        "foo://-a..b_/",
+        "file:///a_b"
+    };
+
+    status = lxb_url_parser_init(&parser, NULL);
+    test_eq(status, LXB_STATUS_OK);
+
+    for (size_t i = 0; i < sizeof(entries) / sizeof(entries[0]); i++) {
+        url = lxb_url_parse(&parser, NULL, (const lxb_char_t *) entries[i],
+                            strlen(entries[i]));
+        test_ne(url, NULL);
+        test_eq(parser.log, NULL);
+
+        lxb_url_destroy(url);
+    }
 
     lxb_url_parser_memory_destroy(&parser);
     lxb_url_parser_destroy(&parser, false);
@@ -203,8 +353,9 @@ TEST_BEGIN(tab_newline_log_positions)
         {(const lxb_char_t *) "http://1.2.\t3.4.5/", 2,
          {{LXB_URL_ERROR_TYPE_INVALID_URL_UNIT, 11},
           {LXB_URL_ERROR_TYPE_IPV4_TOO_MANY_PARTS, 16}}},
-        {(const lxb_char_t *) "h\tttp://ex%23\nample/", 2,
+        {(const lxb_char_t *) "h\tttp://ex%23\nample/", 3,
          {{LXB_URL_ERROR_TYPE_INVALID_URL_UNIT, 1},
+          {LXB_URL_ERROR_TYPE_DOMAIN_TO_ASCII, 8},
           {LXB_URL_ERROR_TYPE_DOMAIN_INVALID_CODE_POINT, 10}}}
     };
 
@@ -506,6 +657,8 @@ main(int argc, const char * argv[])
     TEST_ADD(empty_host_after_userinfo);
     TEST_ADD(host_log_positions);
     TEST_ADD(hostname_set_log_position);
+    TEST_ADD(domain_to_ascii);
+    TEST_ADD(domain_to_ascii_not_domain);
     TEST_ADD(tab_newline_log_positions);
     TEST_ADD(tab_newline_many_runs);
     TEST_ADD(control_bytes_log_positions);
