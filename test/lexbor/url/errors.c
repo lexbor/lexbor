@@ -437,6 +437,65 @@ TEST_BEGIN(ipv4_large_part)
 }
 TEST_END
 
+TEST_BEGIN(ipv4_out_of_range_logged_once)
+{
+    size_t length;
+    lxb_url_t *url;
+    lxb_status_t status;
+    lxb_url_parser_t parser;
+
+    /*
+     * https://url.spec.whatwg.org/#concept-ipv4-parser step 7: one
+     * IPv4-out-of-range-part validation error if any part is greater
+     * than 255, at the first such part.
+     */
+    static const log_position_t failed[] = {
+        {(const lxb_char_t *) "https://256.256.256.256/", 1,
+         {{LXB_URL_ERROR_TYPE_IPV4_OUT_OF_RANGE_PART, 8}}},
+        {(const lxb_char_t *) "https://1.256.300.4/", 1,
+         {{LXB_URL_ERROR_TYPE_IPV4_OUT_OF_RANGE_PART, 10}}},
+        {(const lxb_char_t *) "https://256.1.65536/", 1,
+         {{LXB_URL_ERROR_TYPE_IPV4_OUT_OF_RANGE_PART, 8}}}
+    };
+
+    /* Only the last part is above 255: the address is valid. */
+    static const log_position_t parsed[] = {
+        {(const lxb_char_t *) "https://1.65536/", 1,
+         {{LXB_URL_ERROR_TYPE_IPV4_OUT_OF_RANGE_PART, 10}}}
+    };
+
+    status = lxb_url_parser_init(&parser, NULL);
+    test_eq(status, LXB_STATUS_OK);
+
+    for (size_t i = 0; i < sizeof(failed) / sizeof(log_position_t); i++) {
+        length = strlen((const char *) failed[i].input);
+
+        url = lxb_url_parse(&parser, NULL, failed[i].input, length);
+        test_eq(url, NULL);
+
+        TEST_CALL_ARGS(log_positions, &parser, failed[i].input, &failed[i]);
+
+        lxb_url_parser_clean(&parser);
+    }
+
+    for (size_t i = 0; i < sizeof(parsed) / sizeof(log_position_t); i++) {
+        length = strlen((const char *) parsed[i].input);
+
+        url = lxb_url_parse(&parser, NULL, parsed[i].input, length);
+        test_ne(url, NULL);
+        test_eq(url->host.type, LXB_URL_HOST_TYPE_IPV4);
+        test_eq(url->host.u.ipv4, 0x01010000);
+
+        TEST_CALL_ARGS(log_positions, &parser, parsed[i].input, &parsed[i]);
+
+        lxb_url_parser_clean(&parser);
+    }
+
+    lxb_url_parser_memory_destroy(&parser);
+    lxb_url_parser_destroy(&parser, false);
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -452,6 +511,7 @@ main(int argc, const char * argv[])
     TEST_ADD(port_set_log_position);
     TEST_ADD(failed_host_memory);
     TEST_ADD(ipv4_large_part);
+    TEST_ADD(ipv4_out_of_range_logged_once);
 
     TEST_RUN("lexbor/url/errors");
     TEST_RELEASE();
