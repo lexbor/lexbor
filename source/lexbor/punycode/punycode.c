@@ -33,6 +33,23 @@ typedef struct {
 }
 lxb_punycode_scan_t;
 
+static const uint8_t lxb_punycode_map_digit[128] =
+{
+    0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24,
+    0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24,
+    0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24,
+    0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24,
+    0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x1a, 0x1b,
+    0x1c, 0x1d, 0x1e, 0x1f, 0x20, 0x21, 0x22, 0x23, 0x24, 0x24,
+    0x24, 0x24, 0x24, 0x24, 0x24, 0x00, 0x01, 0x02, 0x03, 0x04,
+    0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e,
+    0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18,
+    0x19, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x00, 0x01, 0x02,
+    0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c,
+    0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16,
+    0x17, 0x18, 0x19, 0x24, 0x24, 0x24, 0x24, 0x24
+};
+
 
 static lxb_status_t
 lxb_punycode_callback_cp(const lxb_codepoint_t *cps, size_t len, void *ctx);
@@ -67,46 +84,15 @@ lxb_punycode_encode_realloc(lxb_char_t *p, lxb_char_t **buf,
     return tmp + cur_size;
 }
 
-lxb_inline lxb_codepoint_t *
-lxb_punycode_decode_realloc(lxb_codepoint_t *p, lxb_codepoint_t **buf,
-                            const lxb_codepoint_t **end,
-                            const lxb_codepoint_t *buffer)
-{
-    size_t cur_size = *end - *buf;
-    size_t nsize = cur_size * 2;
-    lxb_codepoint_t *tmp;
-
-    if (*buf == buffer) {
-        tmp = lexbor_malloc(nsize * sizeof(lxb_codepoint_t));
-        if (tmp == NULL) {
-            return NULL;
-        }
-
-        memcpy(tmp, *buf, cur_size * sizeof(lxb_codepoint_t));
-    }
-    else {
-        tmp = lexbor_realloc(*buf, nsize * sizeof(lxb_codepoint_t));
-        if (tmp == NULL) {
-            return lexbor_free(*buf);
-        }
-    }
-
-    *buf = tmp;
-    *end = tmp + nsize;
-
-    return tmp + cur_size;
-}
-
 static char
 lxb_punycode_encode_digit(size_t d) {
     return d + 22 + 75 * (d < 26);
 }
 
-static size_t
+lxb_inline size_t
 lxb_punycode_decode_digit(lxb_codepoint_t cp)
 {
-    return  cp - 48 < 10 ? cp - 22 : cp - 65 < 26 ? cp - 65
-          : cp - 97 < 26 ? cp - 97 : LXB_PUNYCODE_BASE;
+    return (cp < 0x80) ? lxb_punycode_map_digit[cp] : LXB_PUNYCODE_BASE;
 }
 
 static size_t
@@ -1104,20 +1090,29 @@ lxb_status_t
 lxb_punycode_decode_cp(const lxb_codepoint_t *data, size_t length,
                        lexbor_serialize_cb_cp_f cb, void *ctx)
 {
-    size_t buf_len, digit, oldi, bias, w, k, t, i, h, in, j;
-    uint64_t credit;
+    size_t digit, bias, k, t, i, h, in, j;
+    uint64_t credit, delta, w;
     bool limited;
     const lxb_codepoint_t *delimiter, *data_p, *data_end;
     lxb_status_t status;
     lxb_codepoint_t cp, n;
     lxb_codepoint_t *p, *buf;
-    const lxb_codepoint_t *end;
     lxb_codepoint_t buffer[4096];
 
-    p = buffer;
     buf = buffer;
-    buf_len = sizeof(buffer) / sizeof(lxb_codepoint_t);
-    end = buffer + buf_len;
+
+    if (length > sizeof(buffer) / sizeof(lxb_codepoint_t)) {
+        if (length > SIZE_MAX / sizeof(lxb_codepoint_t)) {
+            return LXB_STATUS_ERROR_MEMORY_ALLOCATION;
+        }
+
+        buf = lexbor_malloc(length * sizeof(lxb_codepoint_t));
+        if (buf == NULL) {
+            return LXB_STATUS_ERROR_MEMORY_ALLOCATION;
+        }
+    }
+
+    p = buf;
 
     data_p = data;
     data_end = data + length;
@@ -1139,13 +1134,6 @@ lxb_punycode_decode_cp(const lxb_codepoint_t *data, size_t length,
             goto done;
         }
 
-        if (p >= end) {
-            p = lxb_punycode_decode_realloc(p, &buf, &end, buffer);
-            if (p == NULL) {
-                return LXB_STATUS_ERROR_MEMORY_ALLOCATION;
-            }
-        }
-
         *p++ = cp;
     }
 
@@ -1159,7 +1147,7 @@ lxb_punycode_decode_cp(const lxb_codepoint_t *data, size_t length,
     limited = length - in > 512;
 
     for (; in < length; p++) {
-        for (oldi = i, w = 1, k = LXB_PUNYCODE_BASE; ; k += LXB_PUNYCODE_BASE) {
+        for (delta = i, w = 1, k = LXB_PUNYCODE_BASE; ; k += LXB_PUNYCODE_BASE) {
             if (in >= length) {
                 status = LXB_STATUS_ERROR_UNEXPECTED_DATA;
                 goto done;
@@ -1173,12 +1161,13 @@ lxb_punycode_decode_cp(const lxb_codepoint_t *data, size_t length,
                 goto done;
             }
 
-            if (digit > (UINT32_MAX - i) / w) {
+            delta += digit * w;
+
+            if (delta > UINT32_MAX) {
                 status = LXB_STATUS_ERROR_OVERFLOW;
                 goto done;
             }
 
-            i += digit * w;
             t = k <= bias ? LXB_PUNYCODE_TMIN
             : k >= bias + LXB_PUNYCODE_TMAX ? LXB_PUNYCODE_TMAX : k - bias;
 
@@ -1186,17 +1175,18 @@ lxb_punycode_decode_cp(const lxb_codepoint_t *data, size_t length,
                 break;
             }
 
-            if (w > UINT32_MAX / (LXB_PUNYCODE_BASE - t)) {
+            w *= LXB_PUNYCODE_BASE - t;
+
+            if (w > UINT32_MAX) {
                 status = LXB_STATUS_ERROR_OVERFLOW;
                 goto done;
             }
-
-            w *= (LXB_PUNYCODE_BASE - t);
         }
 
         h = (p - buf) + 1;
 
-        bias = lxb_punycode_adapt(i - oldi, h, oldi == 0);
+        bias = lxb_punycode_adapt((size_t) delta - i, h, i == 0);
+        i = (size_t) delta;
 
         if (i / h > UINT32_MAX - n) {
             status = LXB_STATUS_ERROR_OVERFLOW;
@@ -1217,13 +1207,6 @@ lxb_punycode_decode_cp(const lxb_codepoint_t *data, size_t length,
             }
 
             credit -= (h - 1) - i;
-        }
-
-        if (p >= end) {
-            p = lxb_punycode_decode_realloc(p, &buf, &end, buffer);
-            if (p == NULL) {
-                return LXB_STATUS_ERROR_MEMORY_ALLOCATION;
-            }
         }
 
         if ((h - 1) - i < 16) {
@@ -1254,20 +1237,29 @@ lxb_status_t
 lxb_punycode_decode_cb_cp(const lxb_char_t *data, size_t length,
                           lexbor_serialize_cb_cp_f cb, void *ctx)
 {
-    size_t buf_len, digit, oldi, bias, w, k, t, i, h, in, j;
-    uint64_t credit;
+    size_t digit, bias, k, t, i, h, in, j;
+    uint64_t credit, delta, w;
     bool limited;
     const lxb_char_t *delimiter, *data_p, *data_end;
     lxb_status_t status;
     lxb_codepoint_t cp, n;
     lxb_codepoint_t *p, *buf;
-    const lxb_codepoint_t *end;
     lxb_codepoint_t buffer[4096];
 
-    p = buffer;
     buf = buffer;
-    buf_len = sizeof(buffer) / sizeof(lxb_codepoint_t);
-    end = buffer + buf_len;
+
+    if (length > sizeof(buffer) / sizeof(lxb_codepoint_t)) {
+        if (length > SIZE_MAX / sizeof(lxb_codepoint_t)) {
+            return LXB_STATUS_ERROR_MEMORY_ALLOCATION;
+        }
+
+        buf = lexbor_malloc(length * sizeof(lxb_codepoint_t));
+        if (buf == NULL) {
+            return LXB_STATUS_ERROR_MEMORY_ALLOCATION;
+        }
+    }
+
+    p = buf;
 
     data_p = data;
     data_end = data + length;
@@ -1289,13 +1281,6 @@ lxb_punycode_decode_cb_cp(const lxb_char_t *data, size_t length,
             goto done;
         }
 
-        if (p >= end) {
-            p = lxb_punycode_decode_realloc(p, &buf, &end, buffer);
-            if (p == NULL) {
-                return LXB_STATUS_ERROR_MEMORY_ALLOCATION;
-            }
-        }
-
         *p++ = cp;
     }
 
@@ -1309,7 +1294,7 @@ lxb_punycode_decode_cb_cp(const lxb_char_t *data, size_t length,
     limited = length - in > 512;
 
     for (; in < length; p++) {
-        for (oldi = i, w = 1, k = LXB_PUNYCODE_BASE; ; k += LXB_PUNYCODE_BASE) {
+        for (delta = i, w = 1, k = LXB_PUNYCODE_BASE; ; k += LXB_PUNYCODE_BASE) {
             if (in >= length) {
                 status = LXB_STATUS_ERROR_UNEXPECTED_DATA;
                 goto done;
@@ -1323,12 +1308,13 @@ lxb_punycode_decode_cb_cp(const lxb_char_t *data, size_t length,
                 goto done;
             }
 
-            if (digit > (UINT32_MAX - i) / w) {
+            delta += digit * w;
+
+            if (delta > UINT32_MAX) {
                 status = LXB_STATUS_ERROR_OVERFLOW;
                 goto done;
             }
 
-            i += digit * w;
             t = k <= bias ? LXB_PUNYCODE_TMIN
               : k >= bias + LXB_PUNYCODE_TMAX ? LXB_PUNYCODE_TMAX : k - bias;
 
@@ -1336,17 +1322,18 @@ lxb_punycode_decode_cb_cp(const lxb_char_t *data, size_t length,
                 break;
             }
 
-            if (w > UINT32_MAX / (LXB_PUNYCODE_BASE - t)) {
+            w *= LXB_PUNYCODE_BASE - t;
+
+            if (w > UINT32_MAX) {
                 status = LXB_STATUS_ERROR_OVERFLOW;
                 goto done;
             }
-
-            w *= (LXB_PUNYCODE_BASE - t);
         }
 
         h = (p - buf) + 1;
 
-        bias = lxb_punycode_adapt(i - oldi, h, oldi == 0);
+        bias = lxb_punycode_adapt((size_t) delta - i, h, i == 0);
+        i = (size_t) delta;
 
         if (i / h > UINT32_MAX - n) {
             status = LXB_STATUS_ERROR_OVERFLOW;
@@ -1367,13 +1354,6 @@ lxb_punycode_decode_cb_cp(const lxb_char_t *data, size_t length,
             }
 
             credit -= (h - 1) - i;
-        }
-
-        if (p >= end) {
-            p = lxb_punycode_decode_realloc(p, &buf, &end, buffer);
-            if (p == NULL) {
-                return LXB_STATUS_ERROR_MEMORY_ALLOCATION;
-            }
         }
 
         if ((h - 1) - i < 16) {
