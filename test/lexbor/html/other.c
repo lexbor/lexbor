@@ -5,6 +5,7 @@
  */
 
 #include <lexbor/html/html.h>
+#include <lexbor/dom/interfaces/character_data.h>
 
 #include <unit/test.h>
 
@@ -288,6 +289,76 @@ TEST_BEGIN(in_table_anything_else)
 }
 TEST_END
 
+TEST_BEGIN(after_after_frameset_text)
+{
+    size_t i;
+    lxb_status_t status;
+    lexbor_str_t *str;
+    lxb_dom_node_t *node;
+    lxb_dom_element_t *root;
+    lxb_html_parser_t *parser;
+    lexbor_array_obj_t *arr;
+    lxb_html_tree_error_t *error;
+    lxb_html_document_t *document;
+
+    static const struct {
+        const char *html;
+        const char *text;
+        size_t     count;
+    }
+    entries[] = {
+        {"<!DOCTYPE html><frameset></frameset></html> ", " ", 0},
+        {"<!DOCTYPE html><frameset></frameset></html>x ", " ", 1},
+        {"<!DOCTYPE html><frameset></frameset></html> x", " ", 1},
+        {"<!DOCTYPE html><frameset></frameset></html>a b\tc\nd", " \t\n", 1},
+        {"<!DOCTYPE html><frameset></frameset></html> <!--c--> ", "  ", 0},
+        {"<!DOCTYPE html><frameset></frameset></html>x <!--c--> y", "  ", 2},
+        {"<!DOCTYPE html><frameset></frameset></html>abc", NULL, 1}
+    };
+
+    for (i = 0; i < sizeof(entries) / sizeof(entries[0]); i++) {
+        parser = lxb_html_parser_create();
+        status = lxb_html_parser_init(parser);
+        test_eq(status, LXB_STATUS_OK);
+
+        document = lxb_html_parse(parser, (const lxb_char_t *) entries[i].html,
+                                  strlen(entries[i].html));
+        test_ne(document, NULL);
+
+        arr = parser->tree->parse_errors;
+
+        test_eq(lexbor_array_obj_length(arr), entries[i].count);
+
+        for (size_t j = 0; j < lexbor_array_obj_length(arr); j++) {
+            error = lexbor_array_obj_get(arr, j);
+            test_eq(error->id, LXB_HTML_RULES_ERROR_UNTO);
+        }
+
+        root = lxb_dom_document_element(&document->dom_document);
+        test_ne(root, NULL);
+
+        node = lxb_dom_node_last_child(lxb_dom_interface_node(root));
+        test_ne(node, NULL);
+
+        if (entries[i].text == NULL) {
+            test_eq(node->local_name, LXB_TAG_FRAMESET);
+        }
+        else {
+            test_eq(node->local_name, LXB_TAG__TEXT);
+
+            str = &lxb_dom_interface_character_data(node)->data;
+
+            test_eq_str_n(str->data, str->length, entries[i].text,
+                          strlen(entries[i].text));
+            test_eq(str->data[str->length], 0x00);
+        }
+
+        lxb_html_parser_destroy(parser);
+        lxb_html_document_destroy(document);
+    }
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -301,6 +372,7 @@ main(int argc, const char * argv[])
     TEST_ADD(ruby_rp_rt);
     TEST_ADD(rp_rt);
     TEST_ADD(in_table_anything_else);
+    TEST_ADD(after_after_frameset_text);
 
     TEST_RUN("lexbor/html/other");
     TEST_RELEASE();
