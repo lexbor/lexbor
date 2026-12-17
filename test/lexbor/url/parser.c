@@ -284,6 +284,14 @@ file_callback(const lxb_char_t *fullpath, size_t fullpath_len,
                 return EXIT_FAILURE;
             }
         }
+        else if (entry.failed) {
+            context->err_count += 1;
+
+            printf("Changing URL object must fail: %.*s\n",
+                   (int) entry.url.length, (const char *) entry.url.data);
+
+            return EXIT_FAILURE;
+        }
 
         p = lexbor_str_init(&context->str, context->mraw, 1024);
         if (p == NULL) {
