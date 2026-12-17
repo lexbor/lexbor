@@ -36,6 +36,25 @@ test_inserted_cb(lxb_dom_node_t *node)
     return LXB_STATUS_OK;
 }
 
+static void
+test_collection_ids(lxb_dom_collection_t *col, lxb_char_t *buf)
+{
+    size_t i, length;
+    const lxb_char_t *id;
+
+    for (i = 0; i < lxb_dom_collection_length(col); i++) {
+        id = lxb_dom_element_get_attribute(lxb_dom_collection_element(col, i),
+                                           (const lxb_char_t *) "id", 2,
+                                           &length);
+        memcpy(buf, id, length);
+        buf += length;
+
+        *buf++ = ' ';
+    }
+
+    *buf = '\0';
+}
+
 static const lxb_dom_document_mutation_cb_t test_mutation = {
     .inserted = test_inserted_cb
 };
@@ -986,6 +1005,122 @@ TEST_BEGIN(get_by_id)
 }
 TEST_END
 
+TEST_BEGIN(by_qualified_name)
+{
+    size_t i;
+    lxb_status_t status;
+    lxb_dom_node_t *body;
+    lxb_dom_element_t *element;
+    lxb_dom_collection_t *col;
+    lxb_dom_exception_code_t code;
+    lxb_html_document_t *document;
+
+    static const lexbor_str_t html_str = lexbor_str(
+        "<div id='tag'></div>"
+        "<svg:rect id='parsed'></svg:rect>"
+        "<p id='vue' v-on:click='1' :class='1'></p>"
+        "<svg><rect id='rect'/><use id='use' xlink:href='1'/>"
+        "<a id='a' href='1'></a></svg>");
+
+    static const lexbor_str_t link = lexbor_str("http://www.w3.org/2000/svg");
+    static const lexbor_str_t html_link = lexbor_str(
+                                              "http://www.w3.org/1999/xhtml");
+
+    static const struct {
+        lexbor_str_t name;
+        const char   *ids;
+    }
+    tags[] = {
+        {lexbor_str("svg:rect"), "parsed created "},
+        {lexbor_str("SVG:Rect"), "parsed "},
+        {lexbor_str("rect"), "rect "},
+        {lexbor_str("x:div"), "html "},
+        {lexbor_str("X:DIV"), "html "},
+        {lexbor_str("div"), "tag "},
+        {lexbor_str("y:div"), ""},
+        {lexbor_str("svg:"), ""},
+        {lexbor_str(":rect"), ""}
+    },
+    attrs[] = {
+        {lexbor_str("xlink:href"), "use "},
+        {lexbor_str("v-on:click"), "vue "},
+        {lexbor_str("V-On:Click"), "vue "},
+        {lexbor_str(":class"), "vue "},
+        {lexbor_str("y:href"), ""},
+        {lexbor_str("xlink:"), ""}
+    };
+
+    lxb_char_t buf[128];
+
+    document = lxb_html_document_create();
+    test_ne(document, NULL);
+
+    status = lxb_html_document_parse(document, html_str.data, html_str.length);
+    test_eq(status, LXB_STATUS_OK);
+
+    body = lxb_dom_interface_node(lxb_html_document_body_element(document));
+
+    element = lxb_dom_element_create(&document->dom_document,
+                                     (const lxb_char_t *) "rect", 4,
+                                     link.data, link.length,
+                                     (const lxb_char_t *) "svg", 3,
+                                     NULL, 0, true);
+    test_ne(element, NULL);
+    test_ne(lxb_dom_element_set_attribute(element, (const lxb_char_t *) "id", 2,
+                                          (const lxb_char_t *) "created", 7),
+            NULL);
+
+    code = lxb_dom_node_append_child(body, lxb_dom_interface_node(element));
+    test_eq(code, LXB_DOM_EXCEPTION_OK);
+
+    element = lxb_dom_element_create(&document->dom_document,
+                                     (const lxb_char_t *) "div", 3,
+                                     html_link.data, html_link.length,
+                                     (const lxb_char_t *) "x", 1,
+                                     NULL, 0, true);
+    test_ne(element, NULL);
+    test_ne(lxb_dom_element_set_attribute(element, (const lxb_char_t *) "id", 2,
+                                          (const lxb_char_t *) "html", 4),
+            NULL);
+
+    code = lxb_dom_node_append_child(body, lxb_dom_interface_node(element));
+    test_eq(code, LXB_DOM_EXCEPTION_OK);
+
+    col = lxb_dom_collection_make(&document->dom_document, 8);
+    test_ne(col, NULL);
+
+    for (i = 0; i < sizeof(tags) / sizeof(*tags); i++) {
+        TEST_PRINTLN("Tag: %s", tags[i].name.data);
+
+        lxb_dom_collection_clean(col);
+
+        status = lxb_dom_node_by_tag_name(body, col, tags[i].name.data,
+                                          tags[i].name.length);
+        test_eq(status, LXB_STATUS_OK);
+
+        test_collection_ids(col, buf);
+        test_eq_str(buf, tags[i].ids);
+    }
+
+    for (i = 0; i < sizeof(attrs) / sizeof(*attrs); i++) {
+        TEST_PRINTLN("Attribute: %s", attrs[i].name.data);
+
+        lxb_dom_collection_clean(col);
+
+        status = lxb_dom_node_by_attr(body, col, attrs[i].name.data,
+                                      attrs[i].name.length,
+                                      (const lxb_char_t *) "1", 1, false);
+        test_eq(status, LXB_STATUS_OK);
+
+        test_collection_ids(col, buf);
+        test_eq_str(buf, attrs[i].ids);
+    }
+
+    lxb_dom_collection_destroy(col, true);
+    lxb_html_document_destroy(document);
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -1013,6 +1148,7 @@ main(int argc, const char * argv[])
     TEST_ADD(text_content_set_empty);
     TEST_ADD(insertion_steps);
     TEST_ADD(get_by_id);
+    TEST_ADD(by_qualified_name);
 
     TEST_RUN("lexbor/dom/node");
     TEST_RELEASE();
