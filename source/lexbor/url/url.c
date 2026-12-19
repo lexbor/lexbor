@@ -77,6 +77,7 @@ lxb_url_idna_ctx_t;
 typedef struct {
     const lxb_char_t *label;
     bool             valid;
+    bool             forbidden;
 }
 lxb_url_domain_t;
 
@@ -802,8 +803,7 @@ lxb_url_opaque_host_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
 static lxb_status_t
 lxb_url_percent_decode(const lxb_char_t *data, const lxb_char_t *end,
                        lexbor_str_t *str, lexbor_mraw_t *mraw,
-                       lxb_url_host_opt_t *opt, lxb_url_domain_t *dm,
-                       const lxb_char_t **forbidden);
+                       lxb_url_host_opt_t *opt, lxb_url_domain_t *dm);
 
 static lxb_status_t
 lxb_url_percent_decode_plus(const lxb_char_t *data, const lxb_char_t *end,
@@ -4215,7 +4215,7 @@ lxb_url_domain_label(lxb_url_domain_t *dm, const lxb_char_t *end)
     }
 }
 
-static const lxb_char_t *
+static void
 lxb_url_host_lowercase(lexbor_str_t *domain, const lxb_char_t *data,
                        const lxb_char_t *end, lxb_url_domain_t *dm)
 {
@@ -4249,7 +4249,8 @@ lxb_url_host_lowercase(lexbor_str_t *domain, const lxb_char_t *data,
             c = lxb_url_map_domain_lowercase[c];
 
             if (c == 0x00) {
-                return data;
+                dm->forbidden = true;
+                return;
             }
 
             dm->valid = false;
@@ -4260,8 +4261,6 @@ lxb_url_host_lowercase(lexbor_str_t *domain, const lxb_char_t *data,
     }
 
     *dp = '\0';
-
-    return NULL;
 }
 
 static bool
@@ -4377,7 +4376,7 @@ lxb_url_host_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
     lexbor_str_t *domain;
     lxb_url_host_pos_t hp;
     lxb_url_domain_t dm;
-    const lxb_char_t *domain_end, *forbidden;
+    const lxb_char_t *domain_end;
 
     if (data < end && *data == '[') {
         if (end[-1] != ']') {
@@ -4410,10 +4409,10 @@ lxb_url_host_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
     domain = &host->u.domain;
 
     dm.valid = true;
+    dm.forbidden = false;
 
     if (opt & LXB_URL_HOST_OPT_DECODE) {
-        status = lxb_url_percent_decode(data, end, domain, mraw, &opt, &dm,
-                                        &forbidden);
+        status = lxb_url_percent_decode(data, end, domain, mraw, &opt, &dm);
         if (status != LXB_STATUS_OK) {
             return status;
         }
@@ -4432,7 +4431,7 @@ lxb_url_host_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
         }
         else {
             dm.label = domain->data;
-            forbidden = lxb_url_host_lowercase(domain, data, end, &dm);
+            lxb_url_host_lowercase(domain, data, end, &dm);
         }
     }
 
@@ -4442,16 +4441,14 @@ lxb_url_host_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
             goto failed;
         }
 
-        forbidden = lxb_url_host_forbidden(domain) ? data : NULL;
+        dm.forbidden = lxb_url_host_forbidden(domain);
     }
     else {
-        if (forbidden == NULL) {
+        if (!dm.forbidden) {
             lxb_url_domain_label(&dm, domain->data + domain->length);
         }
 
-        if (!dm.valid || forbidden != NULL
-            || domain->length > LXB_URL_DOMAIN_MAX)
-        {
+        if (!dm.valid || dm.forbidden || domain->length > LXB_URL_DOMAIN_MAX) {
             status = lxb_url_log_append(parser, data,
                                         LXB_URL_ERROR_TYPE_DOMAIN_TO_ASCII);
             if (status != LXB_STATUS_OK) {
@@ -4460,18 +4457,7 @@ lxb_url_host_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
         }
     }
 
-    if (domain->length == 0) {
-        status = LXB_STATUS_ERROR_UNEXPECTED_DATA;
-        goto failed;
-    }
-
-    if (forbidden != NULL) {
-        status = lxb_url_log_append(parser, forbidden,
-                                 LXB_URL_ERROR_TYPE_DOMAIN_INVALID_CODE_POINT);
-        if (status != LXB_STATUS_OK) {
-            goto failed;
-        }
-
+    if (domain->length == 0 || dm.forbidden) {
         status = LXB_STATUS_ERROR_UNEXPECTED_DATA;
         goto failed;
     }
@@ -5128,12 +5114,11 @@ lxb_url_opaque_host_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
 static lxb_status_t
 lxb_url_percent_decode(const lxb_char_t *data, const lxb_char_t *end,
                        lexbor_str_t *str, lexbor_mraw_t *mraw,
-                       lxb_url_host_opt_t *opt, lxb_url_domain_t *dm,
-                       const lxb_char_t **forbidden)
+                       lxb_url_host_opt_t *opt, lxb_url_domain_t *dm)
 {
     lxb_char_t c, lc, *dp;
     lxb_status_t status;
-    const lxb_char_t *p, *begin;
+    const lxb_char_t *p;
 
     status = lxb_url_str_init(str, mraw, (end - data) + 1);
     if (status != LXB_STATUS_OK) {
@@ -5143,10 +5128,8 @@ lxb_url_percent_decode(const lxb_char_t *data, const lxb_char_t *end,
     p = data;
     dp = str->data;
     dm->label = dp;
-    *forbidden = NULL;
 
     while (p < end) {
-        begin = p;
         c = *p++;
 
         if (c != '%') {
@@ -5172,10 +5155,7 @@ lxb_url_percent_decode(const lxb_char_t *data, const lxb_char_t *end,
         lc = lxb_url_map_domain_lowercase[c];
 
         if (lc == 0x00) {
-            if (*forbidden == NULL) {
-                *forbidden = begin;
-            }
-
+            dm->forbidden = true;
             lc = c;
         }
         else if (c == '.') {
