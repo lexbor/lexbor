@@ -913,6 +913,7 @@ lxb_url_str_copy(const lexbor_str_t *src, lexbor_str_t *dst,
 
             /* +1 == '\0' */
             memcpy(dst->data, src->data, src->length + 1);
+            dst->length = src->length;
 
             return LXB_STATUS_OK;
         }

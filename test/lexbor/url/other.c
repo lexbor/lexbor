@@ -563,6 +563,61 @@ TEST_BEGIN(url_ill_formed_utf_8)
 }
 TEST_END
 
+TEST_BEGIN(url_parse_basic_used_url)
+{
+    size_t i;
+    lxb_url_t *url, *base;
+    lxb_status_t status;
+    lexbor_str_t str;
+    lxb_url_parser_t parser;
+
+    static const lexbor_str_t base_str = lexbor_str("http://u:p@h.com/a?b");
+    static const lexbor_str_t url_str = lexbor_str("https://user:pass@host.com"
+                                                   "/path?query");
+
+    static const test_href_t entries[] = {
+        {"", "http://u:p@h.com/a?b"},
+        {"?q", "http://u:p@h.com/a?q"},
+        {"x", "http://u:p@h.com/x"}
+    };
+
+    status = lxb_url_parser_init(&parser, NULL);
+    test_eq(status, LXB_STATUS_OK);
+
+    str.data = lexbor_malloc(1024);
+    test_ne(str.data, NULL);
+
+    for (i = 0; i < sizeof(entries) / sizeof(test_href_t); i++) {
+        base = lxb_url_parse(&parser, NULL, base_str.data, base_str.length);
+        test_ne(base, NULL);
+
+        url = lxb_url_parse(&parser, NULL, url_str.data, url_str.length);
+        test_ne(url, NULL);
+
+        status = lxb_url_parse_basic(&parser, url, base,
+                                     (const lxb_char_t *) entries[i].input,
+                                     strlen(entries[i].input),
+                                     LXB_URL_STATE__UNDEF, LXB_ENCODING_AUTO);
+        test_eq(status, LXB_STATUS_OK);
+
+        str.length = 0;
+
+        status = lxb_url_serialize(url, callback, &str, false);
+        test_eq(status, LXB_STATUS_OK);
+
+        test_eq_size(str.length, strlen(entries[i].href));
+        test_eq_str(str.data, entries[i].href);
+
+        lxb_url_parser_clean(&parser);
+    }
+
+    lexbor_free(str.data);
+
+    lxb_url_parser_memory_destroy(&parser);
+    lxb_url_parser_destroy(&parser, false);
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -579,6 +634,7 @@ main(int argc, const char * argv[])
     TEST_ADD(url_search_hash_set_own_value);
     TEST_ADD(url_host_ill_formed_utf_8);
     TEST_ADD(url_ill_formed_utf_8);
+    TEST_ADD(url_parse_basic_used_url);
 
     TEST_RUN("lexbor/url/other");
     TEST_RELEASE();
