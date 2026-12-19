@@ -4326,16 +4326,16 @@ lxb_url_ipv4_append(lxb_url_parser_t *parser, const lxb_char_t *data,
         }
     }
 
-    if (ipv[i] > 255) {
+    /* One IPv4-out-of-range-part error for the address, at the first part. */
+
+    if (ipv[i] > 255 && *out_of == -1) {
         status = lxb_url_host_log_append(parser, hp, data,
                                     LXB_URL_ERROR_TYPE_IPV4_OUT_OF_RANGE_PART);
         if (status != LXB_STATUS_OK) {
             return status;
         }
 
-        if (*out_of != -1) {
-            *out_of = (int) i;
-        }
+        *out_of = (int) i;
     }
 
     return LXB_STATUS_OK;
