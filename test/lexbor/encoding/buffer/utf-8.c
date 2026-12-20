@@ -263,6 +263,51 @@ TEST_BEGIN(encode_buffer_check)
 }
 TEST_END
 
+TEST_BEGIN(encode_not_scalar_value)
+{
+    size_t i;
+    lxb_status_t status;
+    lxb_encoding_encode_t enctx;
+    const lxb_codepoint_t *ref;
+    const lxb_encoding_data_t *enc_data;
+    lxb_char_t buf[16];
+    lxb_codepoint_t cps[3];
+
+    static const lxb_codepoint_t entries[] = {
+        0xD800, 0xDBFF, 0xDC00, 0xDFFF, 0x110000, 0xFFFFFFFF
+    };
+
+    enc_data = lxb_encoding_data(LXB_ENCODING_UTF_8);
+
+    cps[0] = 'a';
+    cps[2] = 'b';
+
+    for (i = 0; i < sizeof(entries) / sizeof(lxb_codepoint_t); i++) {
+        cps[1] = entries[i];
+
+        ref = cps;
+        lxb_encoding_encode_init(&enctx, enc_data, buf, sizeof(buf));
+
+        status = enc_data->encode(&enctx, &ref, cps + 3);
+        test_eq(status, LXB_STATUS_ERROR);
+        test_eq(ref, &cps[1]);
+        test_eq_size(lxb_encoding_encode_buf_used(&enctx), 1);
+
+        ref = cps;
+        lxb_encoding_encode_init(&enctx, enc_data, buf, sizeof(buf));
+
+        status = lxb_encoding_encode_replace_set(&enctx,
+                                                 (const lxb_char_t *) "?", 1);
+        test_eq(status, LXB_STATUS_OK);
+
+        status = enc_data->encode(&enctx, &ref, cps + 3);
+        test_eq(status, LXB_STATUS_OK);
+        test_eq(ref, &cps[3]);
+        test_eq_u_str_n(buf, lxb_encoding_encode_buf_used(&enctx), "a?b", 3);
+    }
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -276,6 +321,7 @@ main(int argc, const char * argv[])
     TEST_ADD(decode);
     TEST_ADD(encode);
     TEST_ADD(encode_buffer_check);
+    TEST_ADD(encode_not_scalar_value);
 
     TEST_RUN("lexbor/encoding/utf_8");
     TEST_RELEASE();

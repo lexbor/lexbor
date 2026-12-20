@@ -254,6 +254,38 @@ TEST_BEGIN(encode_buffer_check)
 }
 TEST_END
 
+TEST_BEGIN(encode_not_scalar_value)
+{
+    size_t i;
+    int8_t size;
+    lxb_encoding_encode_t ctx = {0};
+    const lxb_encoding_data_t *enc_data;
+    lxb_char_t *ref;
+    lxb_char_t buf[4];
+
+    static const lxb_codepoint_t cps[] = {
+        0xD800, 0xDBFF, 0xDC00, 0xDFFF, 0x110000, 0xFFFFFFFF
+    };
+
+    enc_data = lxb_encoding_data(LXB_ENCODING_GB18030);
+
+    for (i = 0; i < sizeof(cps) / sizeof(lxb_codepoint_t); i++) {
+        ref = buf;
+        size = enc_data->encode_single(&ctx, &ref, buf + sizeof(buf), cps[i]);
+        test_eq(size, LXB_ENCODING_ENCODE_ERROR);
+        test_eq(ref, buf);
+    }
+
+    ref = buf;
+    size = enc_data->encode_single(&ctx, &ref, buf + sizeof(buf), 0xD7FF);
+    test_eq(size, 4);
+
+    ref = buf;
+    size = enc_data->encode_single(&ctx, &ref, buf + sizeof(buf), 0xE000);
+    test_eq(size, 2);
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -271,6 +303,7 @@ main(int argc, const char * argv[])
     TEST_ADD(decode_map);
     TEST_ADD(encode_map);
     TEST_ADD(encode_buffer_check);
+    TEST_ADD(encode_not_scalar_value);
 
     TEST_RUN("lexbor/encoding/gb18030");
     TEST_RELEASE();
