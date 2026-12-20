@@ -127,6 +127,43 @@ TEST_BEGIN(tags_create_em)
 }
 TEST_END
 
+TEST_BEGIN(tags_unknown_ns)
+{
+    lxb_ns_id_t ns;
+    lxb_tag_id_t tag_id;
+    lxb_dom_node_t *node;
+    lxb_dom_element_t *element;
+    lxb_html_document_t *document;
+
+    static const lxb_char_t ns_link[] = "urn:x";
+
+    document = lxb_html_document_create();
+    test_ne(document, NULL);
+
+    element = lxb_dom_element_create(lxb_dom_interface_document(document),
+                                     (const lxb_char_t *) "div", 3,
+                                     ns_link, sizeof(ns_link) - 1,
+                                     NULL, 0, NULL, 0, false);
+    test_ne(element, NULL);
+
+    ns = element->node.ns;
+    test_eq(lxb_dom_element_destroy(element), NULL);
+
+    for (tag_id = 0; tag_id < LXB_TAG__LAST_ENTRY; tag_id++) {
+        node = lxb_html_interface_create(document, tag_id, ns);
+        test_ne(node, NULL);
+
+        test_eq(node->type, LXB_DOM_NODE_TYPE_ELEMENT);
+        test_eq(node->local_name, tag_id);
+        test_eq(node->ns, ns);
+
+        test_eq(lxb_html_interface_destroy(node), NULL);
+    }
+
+    lxb_html_document_destroy(document);
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -134,6 +171,7 @@ main(int argc, const char * argv[])
 
     TEST_ADD(tags);
     TEST_ADD(tags_create_em);
+    TEST_ADD(tags_unknown_ns);
 
     TEST_RUN("lexbor/html/tags");
     TEST_RELEASE();
