@@ -178,7 +178,7 @@ lxb_dom_element_create(lxb_dom_document_t *document,
     ns_prefix = NULL;
 
     tag_data = lxb_tag_append_lower(document->tags, local_name, lname_len);
-    if (tag_data == NULL) {
+    if (tag_data == NULL || tag_data->tag_id < LXB_TAG__BEGIN) {
         return NULL;
     }
 

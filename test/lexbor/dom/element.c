@@ -228,6 +228,63 @@ TEST_BEGIN(create_mixed_case)
 }
 TEST_END
 
+TEST_BEGIN(create_reserved_name)
+{
+    size_t len;
+    lxb_tag_id_t tag_id;
+    const lxb_char_t *name;
+    lxb_dom_element_t *element;
+    lxb_dom_document_t *dom_document;
+    lxb_html_document_t *document;
+
+    static const lxb_char_t html_ns[] = "http://www.w3.org/1999/xhtml";
+
+    document = lxb_html_document_create();
+    test_ne(document, NULL);
+
+    dom_document = lxb_dom_interface_document(document);
+
+    for (tag_id = 0; tag_id < LXB_TAG__BEGIN; tag_id++) {
+        name = lxb_tag_name_by_id(tag_id, &len);
+        test_ne(name, NULL);
+
+        TEST_PRINTLN("%s", (const char *) name);
+
+        element = lxb_dom_document_create_element(dom_document, name, len,
+                                                  NULL);
+        test_eq(element, NULL);
+
+        element = lxb_dom_element_create(dom_document, name, len,
+                                         html_ns, sizeof(html_ns) - 1,
+                                         NULL, 0, NULL, 0, false);
+        test_eq(element, NULL);
+
+        element = lxb_dom_element_create(dom_document, name, len,
+                                         svg_ns, sizeof(svg_ns) - 1,
+                                         NULL, 0, NULL, 0, false);
+        test_eq(element, NULL);
+
+        element = lxb_dom_element_create(dom_document, name, len, NULL, 0,
+                                         NULL, 0, NULL, 0, false);
+        test_eq(element, NULL);
+    }
+
+    element = lxb_dom_document_create_element(dom_document,
+                                              (const lxb_char_t *) "#TEXT", 5,
+                                              NULL);
+    test_eq(element, NULL);
+
+    element = lxb_dom_document_create_element(dom_document,
+                                              (const lxb_char_t *) "a", 1,
+                                              NULL);
+    test_ne(element, NULL);
+    test_eq(element->node.type, LXB_DOM_NODE_TYPE_ELEMENT);
+
+    lxb_dom_element_destroy(element);
+    lxb_html_document_destroy(document);
+}
+TEST_END
+
 int
 main(int argc, const char *argv[])
 {
@@ -238,6 +295,7 @@ main(int argc, const char *argv[])
     TEST_ADD(local_name_parse);
     TEST_ADD(local_name_prefix);
     TEST_ADD(create_mixed_case);
+    TEST_ADD(create_reserved_name);
 
     TEST_RUN("lexbor/dom/element");
     TEST_RELEASE();
