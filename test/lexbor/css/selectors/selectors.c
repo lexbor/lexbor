@@ -1316,6 +1316,248 @@ TEST_BEGIN(lexbor_selectors_own_memory)
 }
 TEST_END
 
+static lxb_char_t *
+lexbor_selectors_nested_make(const char *prefix, const char **opens,
+                             size_t count, size_t depth, const char *tail,
+                             size_t *out_length)
+{
+    size_t i, len, plen, tlen;
+    lxb_char_t *data, *p;
+
+    plen = strlen(prefix);
+    tlen = strlen(tail);
+    len = plen + depth + 1 + tlen;
+
+    for (i = 0; i < depth; i++) {
+        len += strlen(opens[i % count]);
+    }
+
+    data = lexbor_malloc(len + 1);
+    if (data == NULL) {
+        return NULL;
+    }
+
+    memcpy(data, prefix, plen);
+    p = data + plen;
+
+    for (i = 0; i < depth; i++) {
+        memcpy(p, opens[i % count], strlen(opens[i % count]));
+        p += strlen(opens[i % count]);
+    }
+
+    *p++ = 'a';
+
+    memset(p, ')', depth);
+    p += depth;
+
+    memcpy(p, tail, tlen);
+    p[tlen] = '\0';
+
+    if (out_length != NULL) {
+        *out_length = len;
+    }
+
+    return data;
+}
+
+TEST_BEGIN(lexbor_selectors_nested)
+{
+    size_t i, count, length;
+    lxb_char_t *data, *need, *have;
+    lxb_status_t status;
+    lxb_css_parser_t *parser;
+    lxb_css_memory_t *memory;
+    lxb_css_selector_list_t *list;
+
+    static const char *opens[] = {
+        ":is(", ":not(", ":where(", ":current(", ":nth-child(1 of "
+    };
+
+    static const char *results[] = {
+        ":is(", ":not(", ":where(", ":current(", ":nth-child(0n+1 of "
+    };
+
+    static const size_t depth = 200000;
+    static const size_t opens_length = sizeof(opens) / sizeof(const char *);
+
+    memory = lxb_css_memory_create();
+    status = lxb_css_memory_init(memory, 128);
+    test_eq(status, LXB_STATUS_OK);
+
+    parser = lxb_css_parser_create();
+    status = lxb_css_parser_init(parser, NULL);
+    test_eq(status, LXB_STATUS_OK);
+
+    lxb_css_parser_memory_set(parser, memory);
+
+    for (i = 0; i <= opens_length; i++) {
+        count = (i < opens_length) ? 1 : opens_length;
+
+        data = lexbor_selectors_nested_make("", &opens[i % opens_length],
+                                            count, depth, "", &length);
+        test_ne(data, NULL);
+
+        need = lexbor_selectors_nested_make("", &results[i % opens_length],
+                                            count, depth, "", NULL);
+        test_ne(need, NULL);
+
+        list = lxb_css_selectors_parse(parser, data, length);
+        test_ne(list, NULL);
+        test_eq(parser->status, LXB_STATUS_OK);
+
+        have = lxb_css_selector_serialize_list_chain_char(list, NULL);
+        test_eq_str(have, need);
+        lexbor_free(have);
+
+        lxb_css_selector_list_destroy(list);
+        test_eq_size(lexbor_dobject_allocated(memory->objs), 0);
+        test_eq_size(lexbor_mraw_reference_count(memory->mraw), 0);
+
+        lxb_css_parser_erase(parser);
+        lexbor_free(data);
+
+        data = lexbor_selectors_nested_make("", &opens[i % opens_length],
+                                            count, depth, " !", &length);
+        test_ne(data, NULL);
+
+        list = lxb_css_selectors_parse(parser, data, length);
+        test_eq(list, NULL);
+        test_eq(parser->status, LXB_STATUS_ERROR_UNEXPECTED_DATA);
+        test_eq_size(lexbor_dobject_allocated(memory->objs), 0);
+        test_eq_size(lexbor_mraw_reference_count(memory->mraw), 0);
+
+        lxb_css_parser_erase(parser);
+        lexbor_free(data);
+        lexbor_free(need);
+    }
+
+    (void) lxb_css_parser_destroy(parser, true);
+    (void) lxb_css_memory_destroy(memory, true);
+}
+TEST_END
+
+TEST_BEGIN(lexbor_selectors_nested_entries)
+{
+    size_t i, length, have_length;
+    lxb_char_t *data, *need, *full, *have;
+    lxb_status_t status;
+    lxb_css_parser_t *parser;
+    lxb_css_memory_t *memory;
+    lxb_css_selector_t *selector;
+    lxb_css_selector_list_t *list;
+
+    static const char *opens[] = {
+        ":nth-child(1 of ", ":is(", ":not(:where(a), "
+    };
+
+    static const char *results[] = {
+        ":nth-child(0n+1 of ", ":is(", ":not(:where(a), "
+    };
+
+    static const size_t depth = 200000;
+    static const size_t opens_length = sizeof(opens) / sizeof(const char *);
+
+    memory = lxb_css_memory_create();
+    status = lxb_css_memory_init(memory, 128);
+    test_eq(status, LXB_STATUS_OK);
+
+    parser = lxb_css_parser_create();
+    status = lxb_css_parser_init(parser, NULL);
+    test_eq(status, LXB_STATUS_OK);
+
+    lxb_css_parser_memory_set(parser, memory);
+
+    data = lexbor_selectors_nested_make("b > c, ", opens, opens_length,
+                                        depth, "", &length);
+    test_ne(data, NULL);
+
+    need = lexbor_selectors_nested_make("", results, opens_length,
+                                        depth, "", NULL);
+    test_ne(need, NULL);
+
+    full = lexbor_selectors_nested_make("b > c, ", results, opens_length,
+                                        depth, "", NULL);
+    test_ne(full, NULL);
+
+    for (i = 0; i < 4; i++) {
+        list = lxb_css_selectors_parse(parser, data, length);
+        test_ne(list, NULL);
+        test_ne(list->next, NULL);
+        test_eq(parser->status, LXB_STATUS_OK);
+
+        selector = list->next->first;
+        test_ne(selector, NULL);
+        test_eq(selector->next, NULL);
+
+        switch (i) {
+            case 0:
+                have = lxb_css_selector_serialize_chain_char(selector, NULL);
+                test_eq_str(have, need);
+                lexbor_free(have);
+
+                lxb_css_selector_list_destroy_chain(list);
+                break;
+
+            case 1:
+                have_length = 0;
+
+                status = lxb_css_selector_serialize(selector,
+                                                    lexbor_serialize_length_cb,
+                                                    &have_length);
+                test_eq(status, LXB_STATUS_OK);
+                test_eq_size(have_length, strlen((const char *) need));
+
+                lxb_css_selector_destroy(selector);
+
+                list->next->first = NULL;
+                list->next->last = NULL;
+
+                lxb_css_selector_list_destroy_chain(list);
+                break;
+
+            case 2:
+                have_length = 0;
+
+                status = lxb_css_selector_serialize_anb_of(selector->u.pseudo.data,
+                                                           lexbor_serialize_length_cb,
+                                                           &have_length);
+                test_eq(status, LXB_STATUS_OK);
+                test_eq_size(have_length, strlen((const char *) need)
+                                          - strlen(":nth-child(") - 1);
+
+                lxb_css_selector_destroy_chain(list->first);
+
+                list->first = NULL;
+                list->last = NULL;
+
+                lxb_css_selector_list_destroy(list->next);
+                lxb_css_selector_list_destroy(list);
+                break;
+
+            default:
+                have = lxb_css_selector_serialize_list_chain_char(list, NULL);
+                test_eq_str(have, full);
+                lexbor_free(have);
+
+                lxb_css_selector_list_destroy_chain(list);
+                break;
+        }
+
+        test_eq_size(lexbor_dobject_allocated(memory->objs), 0);
+        test_eq_size(lexbor_mraw_reference_count(memory->mraw), 0);
+
+        lxb_css_parser_erase(parser);
+    }
+
+    lexbor_free(data);
+    lexbor_free(need);
+    lexbor_free(full);
+
+    (void) lxb_css_parser_destroy(parser, true);
+    (void) lxb_css_memory_destroy(memory, true);
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -1325,6 +1567,8 @@ main(int argc, const char * argv[])
     TEST_ADD(lexbor_selectors_destroy_memory);
     TEST_ADD(lexbor_selectors_failed_memory);
     TEST_ADD(lexbor_selectors_own_memory);
+    TEST_ADD(lexbor_selectors_nested);
+    TEST_ADD(lexbor_selectors_nested_entries);
 
     TEST_RUN("lexbor/css/selectors/selectors");
     TEST_RELEASE();
