@@ -1,5 +1,5 @@
 [
-    /* Test count: 31 */
+    /* Test count: 35 */
     /* 1 */
     {
         "data": "name: value",
@@ -219,5 +219,38 @@
     {
         "data": " ; ; ",
         "results": []
+    },
+    /* 32 */
+    {
+        "data": "width:;|",
+        "results": [
+            {"type": "undef", "name": "width", "value": "", "important": false},
+            {"type": "undef", "name": "", "value": "|", "important": false}
+        ]
+    },
+    /* 33 */
+    {
+        "data": "width: ; }",
+        "results": [
+            {"type": "undef", "name": "width", "value": "", "important": false},
+            {"type": "undef", "name": "", "value": "}", "important": false}
+        ]
+    },
+    /* 34 */
+    {
+        "data": "width:; 1px; height: 2px",
+        "results": [
+            {"type": "undef", "name": "width", "value": "", "important": false},
+            {"type": "undef", "name": "", "value": "1px", "important": false},
+            {"type": "property", "name": "height", "value": "2px", "important": false}
+        ]
+    },
+    /* 35 */
+    {
+        "data": "width: 1px !important; 2px",
+        "results": [
+            {"type": "property", "name": "width", "value": "1px", "important": true},
+            {"type": "undef", "name": "", "value": "2px", "important": false}
+        ]
     }
 ]
