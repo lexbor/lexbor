@@ -9,11 +9,166 @@
 #include <lexbor/css/css.h>
 
 
+typedef struct {
+    const lxb_char_t *data;
+    size_t           length;
+    size_t           offset;
+}
+expect_t;
+
+typedef struct {
+    size_t       calls;
+    size_t       fail_at;
+    lxb_status_t status;
+}
+fail_t;
+
+
 static lxb_status_t
 callback(const lxb_char_t *data, size_t len, void *ctx)
 {
     return LXB_STATUS_OK;
 }
+
+static lxb_status_t
+expect_cb(const lxb_char_t *data, size_t len, void *ctx)
+{
+    expect_t *expect = ctx;
+
+    if (len > expect->length - expect->offset
+        || memcmp(&expect->data[expect->offset], data, len) != 0)
+    {
+        return LXB_STATUS_ERROR_UNEXPECTED_RESULT;
+    }
+
+    expect->offset += len;
+
+    return LXB_STATUS_OK;
+}
+
+static lxb_status_t
+fail_cb(const lxb_char_t *data, size_t len, void *ctx)
+{
+    fail_t *fail = ctx;
+
+    if (fail->calls++ == fail->fail_at) {
+        return fail->status;
+    }
+
+    return LXB_STATUS_OK;
+}
+
+static lxb_char_t *
+repeat(lxb_char_t *pos, const char *str, size_t count)
+{
+    size_t length = strlen(str);
+
+    while (count-- > 0) {
+        memcpy(pos, str, length);
+        pos += length;
+    }
+
+    return pos;
+}
+
+TEST_BEGIN_ARGS(nested_serialize, const char *open, const char *close,
+                const char *need_open, const char *need_last,
+                const char *need_close, size_t depth)
+{
+    size_t name_length;
+    lxb_char_t *input, *need, *end;
+    lxb_status_t status;
+    lxb_css_rule_t *first;
+    lxb_css_rule_at_t *at;
+    lxb_css_parser_t *parser;
+    lxb_css_stylesheet_t *sst;
+    expect_t expect;
+
+    input = lexbor_malloc((strlen(open) + strlen(close)) * depth);
+    test_ne(input, NULL);
+
+    end = repeat(input, open, depth);
+    end = repeat(end, close, depth);
+
+    parser = lxb_css_parser_create();
+    status = lxb_css_parser_init(parser, NULL);
+    test_eq(status, LXB_STATUS_OK);
+
+    sst = lxb_css_stylesheet_create(NULL);
+    status = lxb_css_stylesheet_parse(sst, parser, input,
+                                      (size_t) (end - input));
+    test_eq(status, LXB_STATUS_OK);
+    test_ne(sst->root, NULL);
+
+    need = lexbor_malloc(strlen(need_open) * (depth - 1) + strlen(need_last)
+                         + strlen(need_close) * depth);
+    test_ne(need, NULL);
+
+    end = repeat(need, need_open, depth - 1);
+    end = repeat(end, need_last, 1);
+    end = repeat(end, need_close, depth);
+
+    expect.data = need;
+    expect.length = (size_t) (end - need);
+    expect.offset = 0;
+
+    status = lxb_css_rule_serialize(sst->root, expect_cb, &expect);
+    test_eq(status, LXB_STATUS_OK);
+    test_eq_size(expect.offset, expect.length);
+
+    expect.offset = 0;
+
+    status = lxb_css_rule_list_serialize(lxb_css_rule_list(sst->root),
+                                         expect_cb, &expect);
+    test_eq(status, LXB_STATUS_OK);
+    test_eq_size(expect.offset, expect.length);
+
+    first = lxb_css_rule_list(sst->root)->first;
+    test_ne(first, NULL);
+
+    expect.offset = 0;
+
+    status = lxb_css_rule_serialize_chain(first, expect_cb, &expect);
+    test_eq(status, LXB_STATUS_OK);
+    test_eq_size(expect.offset, expect.length);
+
+    if (first->type == LXB_CSS_RULE_STYLE) {
+        expect.offset = 0;
+
+        status = lxb_css_rule_style_serialize(lxb_css_rule_style(first),
+                                              expect_cb, &expect);
+        test_eq(status, LXB_STATUS_OK);
+        test_eq_size(expect.offset, expect.length);
+    }
+    else {
+        at = lxb_css_rule_at(first);
+        expect.offset = 0;
+
+        status = lxb_css_rule_at_serialize(at, expect_cb, &expect);
+        test_eq(status, LXB_STATUS_OK);
+        test_eq_size(expect.offset, expect.length);
+
+        name_length = 0;
+
+        status = lxb_css_rule_at_serialize_name(at, lexbor_serialize_length_cb,
+                                                &name_length);
+        test_eq(status, LXB_STATUS_OK);
+
+        expect.offset = name_length + 1;
+
+        status = lxb_css_at_rule_serialize(at->u.user, at->type,
+                                           expect_cb, &expect);
+        test_eq(status, LXB_STATUS_OK);
+        test_eq_size(expect.offset, expect.length);
+    }
+
+    (void) lxb_css_stylesheet_destroy(sst, true);
+    (void) lxb_css_parser_destroy(parser, true);
+
+    lexbor_free(need);
+    lexbor_free(input);
+}
+TEST_END
 
 TEST_BEGIN(deep_selectors)
 {
@@ -257,6 +412,87 @@ TEST_BEGIN(destroy_frees_all_rules)
 }
 TEST_END
 
+TEST_BEGIN(serialize_nested_style)
+{
+    TEST_CALL_ARGS(nested_serialize, "a{", "}", "a; ", "a", "", 200000);
+}
+TEST_END
+
+TEST_BEGIN(serialize_nested_at_rule)
+{
+    TEST_CALL_ARGS(nested_serialize, "@x{", "}", "@x {", "@x {", "}",
+                   200000);
+}
+TEST_END
+
+TEST_BEGIN(serialize_nested_font_face)
+{
+    TEST_CALL_ARGS(nested_serialize, "@font-face{", "}", "@font-face {",
+                   "@font-face {", "}", 200000);
+}
+TEST_END
+
+TEST_BEGIN(serialize_nested_namespace)
+{
+    TEST_CALL_ARGS(nested_serialize, "@namespace{", "}", "@namespace {",
+                   "@namespace {", "}", 200000);
+}
+TEST_END
+
+TEST_BEGIN(serialize_nested_mixed)
+{
+    TEST_CALL_ARGS(nested_serialize, "a{@x{", "}}", "a; @x {", "a; @x {", "}",
+                   100000);
+}
+TEST_END
+
+TEST_BEGIN(serialize_error_stops)
+{
+    size_t i, total;
+    lxb_status_t status;
+    lxb_css_parser_t *parser;
+    lxb_css_stylesheet_t *sst;
+    fail_t fail;
+
+    const lexbor_str_t input = lexbor_str("a {color: red; b {color: blue} "
+                                          "@x y {c {} d {width: 1px}}} "
+                                          "@font-face {font-family: x} "
+                                          "@namespace {e {}} f {} "
+                                          "!g {color: red} "
+                                          "@media screen {h {}} @y;");
+
+    parser = lxb_css_parser_create();
+    status = lxb_css_parser_init(parser, NULL);
+    test_eq(status, LXB_STATUS_OK);
+
+    sst = lxb_css_stylesheet_create(NULL);
+    status = lxb_css_stylesheet_parse(sst, parser, input.data, input.length);
+    test_eq(status, LXB_STATUS_OK);
+
+    fail.calls = 0;
+    fail.fail_at = SIZE_MAX;
+    fail.status = LXB_STATUS_ERROR_TOO_SMALL_SIZE;
+
+    status = lxb_css_rule_serialize(sst->root, fail_cb, &fail);
+    test_eq(status, LXB_STATUS_OK);
+    test_ne_size(fail.calls, 0);
+
+    total = fail.calls;
+
+    for (i = 0; i < total; i++) {
+        fail.calls = 0;
+        fail.fail_at = i;
+
+        status = lxb_css_rule_serialize(sst->root, fail_cb, &fail);
+        test_eq(status, LXB_STATUS_ERROR_TOO_SMALL_SIZE);
+        test_eq_size(fail.calls, i + 1);
+    }
+
+    (void) lxb_css_stylesheet_destroy(sst, true);
+    (void) lxb_css_parser_destroy(parser, true);
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -269,6 +505,12 @@ main(int argc, const char * argv[])
     TEST_ADD(deep_nested);
     TEST_ADD(parser_after_destroy);
     TEST_ADD(destroy_frees_all_rules);
+    TEST_ADD(serialize_nested_style);
+    TEST_ADD(serialize_nested_at_rule);
+    TEST_ADD(serialize_nested_font_face);
+    TEST_ADD(serialize_nested_namespace);
+    TEST_ADD(serialize_nested_mixed);
+    TEST_ADD(serialize_error_stops);
 
     TEST_RUN("lexbor/css/stylesheet");
     TEST_RELEASE();
