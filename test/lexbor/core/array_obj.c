@@ -132,6 +132,84 @@ TEST_BEGIN(push)
 }
 TEST_END
 
+TEST_BEGIN(push_grow)
+{
+    size_t i;
+    test_struct_t *entry;
+    lexbor_array_obj_t array;
+
+    lexbor_array_obj_init(&array, 128, sizeof(test_struct_t));
+
+    for (i = 0; i < 257; i++) {
+        entry = lexbor_array_obj_push(&array);
+        test_ne(entry, NULL);
+
+        entry->len = i;
+    }
+
+    for (; i < 513; i++) {
+        entry = lexbor_array_obj_push_wo_cls(&array);
+        test_ne(entry, NULL);
+
+        entry->len = i;
+    }
+
+    test_eq_size(lexbor_array_obj_length(&array), 513UL);
+    test_eq_size(lexbor_array_obj_size(&array), 1024UL);
+
+    for (i = 0; i < 513; i++) {
+        entry = lexbor_array_obj_get(&array, i);
+        test_eq_size(entry->len, i);
+    }
+
+    lexbor_array_obj_destroy(&array, false);
+}
+TEST_END
+
+TEST_BEGIN(push_n)
+{
+    test_struct_t *entry;
+    lexbor_array_obj_t array;
+
+    lexbor_array_obj_init(&array, 32, sizeof(test_struct_t));
+
+    entry = lexbor_array_obj_push_n(&array, 200);
+    test_ne(entry, NULL);
+    test_eq(lexbor_array_obj_get(&array, 0), entry);
+    test_eq_size(lexbor_array_obj_length(&array), 200UL);
+
+    memset(entry, 0, 200 * sizeof(test_struct_t));
+
+    entry = lexbor_array_obj_push_n(&array, 100);
+    test_ne(entry, NULL);
+    test_eq(lexbor_array_obj_get(&array, 200), entry);
+    test_eq_size(lexbor_array_obj_length(&array), 300UL);
+
+    memset(entry, 0, 100 * sizeof(test_struct_t));
+
+    lexbor_array_obj_destroy(&array, false);
+}
+TEST_END
+
+TEST_BEGIN(push_n_overflow)
+{
+    lexbor_array_obj_t array;
+
+    lexbor_array_obj_init(&array, 32, sizeof(test_struct_t));
+
+    test_ne(lexbor_array_obj_push_n(&array, 10), NULL);
+
+    test_eq(lexbor_array_obj_push_n(&array, SIZE_MAX), NULL);
+    test_eq(lexbor_array_obj_push_n(&array, SIZE_MAX - 5), NULL);
+    test_eq(lexbor_array_obj_push_n(&array, SIZE_MAX - 10), NULL);
+
+    test_eq_size(lexbor_array_obj_length(&array), 10UL);
+    test_eq_size(lexbor_array_obj_size(&array), 32UL);
+
+    lexbor_array_obj_destroy(&array, false);
+}
+TEST_END
+
 TEST_BEGIN(pop)
 {
     lexbor_array_obj_t array;
@@ -421,6 +499,9 @@ main(int argc, const char * argv[])
     TEST_ADD(init_stack);
     TEST_ADD(clean);
     TEST_ADD(push);
+    TEST_ADD(push_grow);
+    TEST_ADD(push_n);
+    TEST_ADD(push_n_overflow);
     TEST_ADD(pop);
     TEST_ADD(pop_if_empty);
     TEST_ADD(delete);
