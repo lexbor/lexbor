@@ -412,6 +412,104 @@ TEST_BEGIN(destroy_frees_all_rules)
 }
 TEST_END
 
+TEST_BEGIN(destroy_frees_at_rules)
+{
+    lxb_status_t status;
+    lxb_css_parser_t *parser;
+    lxb_css_stylesheet_t *sst;
+    lxb_css_memory_t *memory;
+
+    const lexbor_str_t input = lexbor_str("@x; @x y; @x y {a {color: red}} "
+                                          "@font-face {font-family: x} "
+                                          "@font-face x {} @font-face; "
+                                          "@namespace {b {}} @namespace x; "
+                                          "@media screen {c {}} @media {} "
+                                          "@media screen;");
+
+    parser = lxb_css_parser_create();
+    status = lxb_css_parser_init(parser, NULL);
+    test_eq(status, LXB_STATUS_OK);
+
+    sst = lxb_css_stylesheet_create(NULL);
+    status = lxb_css_stylesheet_parse(sst, parser, input.data, input.length);
+    test_eq(status, LXB_STATUS_OK);
+
+    memory = sst->memory;
+
+    test_ne_size(lexbor_mraw_reference_count(memory->mraw), 0);
+    test_ne_size(lexbor_mraw_reference_count(memory->tree), 0);
+
+    (void) lxb_css_stylesheet_destroy(sst, false);
+
+    test_eq_size(lexbor_mraw_reference_count(memory->mraw), 0);
+    test_eq_size(lexbor_mraw_reference_count(memory->tree), 0);
+
+    (void) lxb_css_memory_destroy(memory, true);
+    (void) lxb_css_parser_destroy(parser, true);
+}
+TEST_END
+
+TEST_BEGIN_ARGS(destroy_first_at_rule, const char *css)
+{
+    lxb_status_t status;
+    lxb_css_rule_t *rule;
+    lxb_css_rule_list_t *root;
+    lxb_css_parser_t *parser;
+    lxb_css_stylesheet_t *sst;
+    lxb_css_memory_t *memory;
+
+    parser = lxb_css_parser_create();
+    status = lxb_css_parser_init(parser, NULL);
+    test_eq(status, LXB_STATUS_OK);
+
+    sst = lxb_css_stylesheet_create(NULL);
+    status = lxb_css_stylesheet_parse(sst, parser, (const lxb_char_t *) css,
+                                      strlen(css));
+    test_eq(status, LXB_STATUS_OK);
+
+    memory = sst->memory;
+    root = lxb_css_rule_list(sst->root);
+    rule = root->first;
+
+    test_ne(rule, NULL);
+    test_eq(rule->type, LXB_CSS_RULE_AT_RULE);
+
+    root->first = rule->next;
+
+    if (root->last == rule) {
+        root->last = NULL;
+    }
+
+    if (rule->next != NULL) {
+        rule->next->prev = NULL;
+    }
+
+    rule->next = NULL;
+    rule->parent = NULL;
+
+    (void) lxb_css_rule_destroy(rule, true);
+    (void) lxb_css_stylesheet_destroy(sst, false);
+
+    test_eq_size(lexbor_mraw_reference_count(memory->mraw), 0);
+    test_eq_size(lexbor_mraw_reference_count(memory->tree), 0);
+
+    (void) lxb_css_memory_destroy(memory, true);
+    (void) lxb_css_parser_destroy(parser, true);
+}
+TEST_END
+
+TEST_BEGIN(destroy_at_rule_frees_block)
+{
+    TEST_CALL_ARGS(destroy_first_at_rule,
+                   "@x y {a {color: red} b {width: 1px}} c {}");
+    TEST_CALL_ARGS(destroy_first_at_rule, "@x {@y {a {}} @z;} c {}");
+    TEST_CALL_ARGS(destroy_first_at_rule, "@font-face {font-family: x} c {}");
+    TEST_CALL_ARGS(destroy_first_at_rule,
+                   "@media screen {a {color: red}} c {}");
+    TEST_CALL_ARGS(destroy_first_at_rule, "@namespace {a {color: red}} c {}");
+}
+TEST_END
+
 TEST_BEGIN(serialize_nested_style)
 {
     TEST_CALL_ARGS(nested_serialize, "a{", "}", "a; ", "a", "", 200000);
@@ -505,6 +603,8 @@ main(int argc, const char * argv[])
     TEST_ADD(deep_nested);
     TEST_ADD(parser_after_destroy);
     TEST_ADD(destroy_frees_all_rules);
+    TEST_ADD(destroy_frees_at_rules);
+    TEST_ADD(destroy_at_rule_frees_block);
     TEST_ADD(serialize_nested_style);
     TEST_ADD(serialize_nested_at_rule);
     TEST_ADD(serialize_nested_font_face);

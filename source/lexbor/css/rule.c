@@ -393,22 +393,7 @@ lxb_css_rule_at_destroy(lxb_css_rule_at_t *at, bool self_destroy)
 {
     lxb_css_memory_t *memory = lxb_css_rule(at)->memory;
 
-    switch (at->type) {
-        case LXB_CSS_AT_RULE__UNDEF:
-            (void) lxb_css_at_rule__undef_destroy(memory, at->u.undef, true);
-            break;
-
-        case LXB_CSS_AT_RULE_MEDIA:
-            (void) lxb_css_at_rule_media_destroy(memory, at->u.media, true);
-            break;
-
-        case LXB_CSS_AT_RULE_NAMESPACE:
-            (void) lxb_css_at_rule_namespace_destroy(memory, at->u.ns, true);
-            break;
-
-        case LXB_CSS_AT_RULE__LAST_ENTRY:
-            break;
-    }
+    at->u.user = lxb_css_at_rule_destroy(memory, at->u.user, at->type, true);
 
     if (self_destroy) {
         return lexbor_mraw_free(memory->tree, at);
