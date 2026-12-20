@@ -82,6 +82,31 @@ TEST_BEGIN(push)
 }
 TEST_END
 
+TEST_BEGIN(push_grow)
+{
+    size_t i;
+    lxb_status_t status;
+    lexbor_array_t array;
+
+    status = lexbor_array_init(&array, 128);
+    test_eq(status, LXB_STATUS_OK);
+
+    for (i = 0; i < 513; i++) {
+        status = lexbor_array_push(&array, (void *) i);
+        test_eq(status, LXB_STATUS_OK);
+    }
+
+    test_eq_size(lexbor_array_length(&array), 513UL);
+    test_eq_size(lexbor_array_size(&array), 1024UL);
+
+    for (i = 0; i < 513; i++) {
+        test_eq(lexbor_array_get(&array, i), (void *) i);
+    }
+
+    lexbor_array_destroy(&array, false);
+}
+TEST_END
+
 TEST_BEGIN(push_null)
 {
     lexbor_array_t array;
@@ -451,6 +476,7 @@ main(int argc, const char * argv[])
     TEST_ADD(init_stack);
     TEST_ADD(clean);
     TEST_ADD(push);
+    TEST_ADD(push_grow);
     TEST_ADD(push_null);
     TEST_ADD(pop);
     TEST_ADD(pop_if_empty);
