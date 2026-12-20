@@ -4306,7 +4306,8 @@ lxb_url_host_idna_cb(const lxb_char_t *data, size_t len, void *ctx)
 lxb_inline lxb_status_t
 lxb_url_ipv4_append(lxb_url_parser_t *parser, const lxb_char_t *data,
                     const lxb_char_t *end, uint64_t *ipv,
-                    int *out_of, unsigned i, lxb_url_host_pos_t *hp)
+                    const lxb_char_t **out_of, unsigned i,
+                    lxb_url_host_pos_t *hp)
 {
     lxb_status_t status;
     lxb_url_error_type_t type;
@@ -4326,16 +4327,8 @@ lxb_url_ipv4_append(lxb_url_parser_t *parser, const lxb_char_t *data,
         }
     }
 
-    /* One IPv4-out-of-range-part error for the address, at the first part. */
-
-    if (ipv[i] > 255 && *out_of == -1) {
-        status = lxb_url_host_log_append(parser, hp, data,
-                                    LXB_URL_ERROR_TYPE_IPV4_OUT_OF_RANGE_PART);
-        if (status != LXB_STATUS_OK) {
-            return status;
-        }
-
-        *out_of = (int) i;
+    if (ipv[i] > 255 && *out_of == NULL) {
+        *out_of = data;
     }
 
     return LXB_STATUS_OK;
@@ -4355,12 +4348,11 @@ lxb_url_ipv4_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
                    const lxb_char_t *end, uint32_t *ipv4,
                    lxb_url_host_pos_t *hp)
 {
-    int out_of;
     uint32_t ip;
     uint64_t parts[5];
     unsigned i;
     lxb_status_t status;
-    const lxb_char_t *p, *begin;
+    const lxb_char_t *p, *begin, *out_of;
     lxb_url_error_type_t type;
 
     static const uint64_t st[] = {0, 256, 65536, 16777216, 4294967296, 0};
@@ -4372,7 +4364,7 @@ lxb_url_ipv4_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
     i = 0;
     p = data;
     begin = data;
-    out_of = -1;
+    out_of = NULL;
 
     /* Let's make the compiler happy. */
 
@@ -4417,8 +4409,12 @@ lxb_url_ipv4_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
         }
     }
 
-    if (out_of != -1 && out_of != (int) i) {
-        return LXB_STATUS_ERROR_OVERFLOW;
+    if (out_of != NULL) {
+        status = lxb_url_host_log_append(parser, hp, out_of,
+                                    LXB_URL_ERROR_TYPE_IPV4_OUT_OF_RANGE_PART);
+        if (status != LXB_STATUS_OK) {
+            return status;
+        }
     }
 
     if (parts[i] >= st[5 - i]) {

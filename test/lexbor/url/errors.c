@@ -444,21 +444,22 @@ TEST_BEGIN(ipv4_out_of_range_logged_once)
     lxb_status_t status;
     lxb_url_parser_t parser;
 
-    /*
-     * https://url.spec.whatwg.org/#concept-ipv4-parser step 7: one
-     * IPv4-out-of-range-part validation error if any part is greater
-     * than 255, at the first such part.
-     */
     static const log_position_t failed[] = {
         {(const lxb_char_t *) "https://256.256.256.256/", 1,
          {{LXB_URL_ERROR_TYPE_IPV4_OUT_OF_RANGE_PART, 8}}},
         {(const lxb_char_t *) "https://1.256.300.4/", 1,
          {{LXB_URL_ERROR_TYPE_IPV4_OUT_OF_RANGE_PART, 10}}},
         {(const lxb_char_t *) "https://256.1.65536/", 1,
-         {{LXB_URL_ERROR_TYPE_IPV4_OUT_OF_RANGE_PART, 8}}}
+         {{LXB_URL_ERROR_TYPE_IPV4_OUT_OF_RANGE_PART, 8}}},
+        {(const lxb_char_t *) "https://256.x.1/", 1,
+         {{LXB_URL_ERROR_TYPE_IPV4_NON_NUMERIC_PART, 12}}},
+        {(const lxb_char_t *) "https://256.1.1.1.1/", 1,
+         {{LXB_URL_ERROR_TYPE_IPV4_TOO_MANY_PARTS, 18}}},
+        {(const lxb_char_t *) "https://256.0x1.1.1/", 2,
+         {{LXB_URL_ERROR_TYPE_IPV4_NON_DECIMAL_PART, 12},
+          {LXB_URL_ERROR_TYPE_IPV4_OUT_OF_RANGE_PART, 8}}}
     };
 
-    /* Only the last part is above 255: the address is valid. */
     static const log_position_t parsed[] = {
         {(const lxb_char_t *) "https://1.65536/", 1,
          {{LXB_URL_ERROR_TYPE_IPV4_OUT_OF_RANGE_PART, 10}}}
