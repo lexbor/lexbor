@@ -273,14 +273,16 @@ lxb_style_html_element_attr_remove(lxb_dom_element_t *element,
         return LXB_STATUS_OK;
     }
 
-    doc = lxb_dom_element_document(element);
-    context.element = element;
+    if (element->style != NULL) {
+        doc = lxb_dom_element_document(element);
+        context.element = element;
 
-    status = lexbor_avl_foreach(doc->css->styles, &element->style,
-                                lxb_style_html_element_steps_remove_my_cb,
-                                &context);
-    if (status != LXB_STATUS_OK) {
-        return status;
+        status = lexbor_avl_foreach(doc->css->styles, &element->style,
+                                    lxb_style_html_element_steps_remove_my_cb,
+                                    &context);
+        if (status != LXB_STATUS_OK) {
+            return status;
+        }
     }
 
     ((lxb_css_rule_declaration_list_t *) (element->list))->first = NULL;
