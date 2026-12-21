@@ -39,6 +39,19 @@ typedef lxb_html_token_t *
                               lxb_html_token_t *token, void *ctx);
 
 
+typedef struct {
+    lxb_char_t key;
+
+    lxb_char_t value[6];
+    uint8_t    value_len;
+
+    uint32_t   left;
+    uint32_t   right;
+    uint32_t   next;
+}
+lxb_html_entity_t;
+
+
 struct lxb_html_tokenizer {
     lxb_html_tokenizer_state_f       state;
     lxb_html_tokenizer_state_f       state_return;
@@ -83,8 +96,8 @@ struct lxb_html_tokenizer {
     const lxb_char_t                 *last;
 
     /* Entities */
-    const lexbor_sbst_entry_static_t *entity;
-    const lexbor_sbst_entry_static_t *entity_match;
+    const lxb_html_entity_t          *entity;
+    const lxb_html_entity_t          *entity_match;
     uintptr_t                        entity_start;
     uintptr_t                        entity_end;
     uint32_t                         entity_length;

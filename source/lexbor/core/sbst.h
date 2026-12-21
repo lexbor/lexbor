@@ -17,14 +17,14 @@ extern "C" {
 
 
 typedef struct {
-    lxb_char_t    key;
+    lxb_char_t key;
 
-    lxb_char_t    value[6];
-    unsigned char value_len;
+    void       *value;
+    size_t     value_len;
 
-    unsigned int  left;
-    unsigned int  right;
-    unsigned int  next;
+    size_t     left;
+    size_t     right;
+    size_t     next;
 }
 lexbor_sbst_entry_static_t;
 

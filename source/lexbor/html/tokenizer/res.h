@@ -15,7 +15,7 @@
 #ifndef LXB_HTML_TOKENIZER_RES_H
 #define LXB_HTML_TOKENIZER_RES_H
 
-static const lexbor_sbst_entry_static_t lxb_html_tokenizer_res_entities_sbst[] =
+static const lxb_html_entity_t lxb_html_tokenizer_res_entities_sbst[] =
 {
 	{0x00, "", 0, 0, 0, 0}, {0x61, "", 0, 3, 2, 53},
 	{0x6e, "", 0, 30, 29, 257}, {0x4e, "", 0, 5, 4, 856},

@@ -164,7 +164,7 @@ def entities_bst_result(name, bst):
     result = []
     last_idx = entries.pop()
 
-    result.append("static const lexbor_sbst_entry_static_t {}[] =\n".format(name))
+    result.append("static const lxb_html_entity_t {}[] =\n".format(name))
     result.append("{\n\t")
 
     for idx in entries:
