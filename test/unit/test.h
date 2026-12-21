@@ -237,7 +237,8 @@ name(TEST_OBJ_ARG)                                                             \
                                               ((size_t) need),                \
                                               LEXBOR_FORMAT_Z, ==)
 
-#define test_eq_double(have, need) test_eq_type(have, need, "%f", !=)
+#define test_eq_double(have, need)                                             \
+    test_eq_type((double) (have), (double) (need), "%f", !=)
 #define test_eq_float(have, need) test_eq_double((double) have, (double) need)
 
 #define test_eq_short(have, need) test_eq_type((int) have, (int) need, "%d", !=)

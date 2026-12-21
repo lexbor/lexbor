@@ -86,12 +86,37 @@ format_pick(size_t i)
 }
 
 static void
+format_trim_zeros(char *out, char exp)
+{
+    char *p, *end;
+
+    end = strchr(out, exp);
+
+    if (end == NULL) {
+        end = out + strlen(out);
+    }
+
+    if (memchr(out, '.', end - out) == NULL) {
+        return;
+    }
+
+    p = end;
+
+    while (p[-1] == '0') {
+        p--;
+    }
+
+    if (p[-1] == '.') {
+        p--;
+    }
+
+    memmove(p, end, strlen(end) + 1);
+}
+
+static void
 format_general_libc(char *out, size_t size, size_t precision, double num)
 {
     int x, p;
-    size_t length;
-    char *e;
-    char tail[16];
     char buf[FORMAT_SIZE];
 
     if (num == 0 || !isfinite(num)) {
@@ -111,28 +136,7 @@ format_general_libc(char *out, size_t size, size_t precision, double num)
         (void) snprintf(out, size, "%.*e", p - 1, num);
     }
 
-    tail[0] = '\0';
-    e = strchr(out, 'e');
-
-    if (e != NULL) {
-        (void) snprintf(tail, sizeof(tail), "%s", e);
-        *e = '\0';
-    }
-
-    if (strchr(out, '.') != NULL) {
-        length = strlen(out);
-
-        while (out[length - 1] == '0') {
-            out[--length] = '\0';
-        }
-
-        if (out[length - 1] == '.') {
-            out[--length] = '\0';
-        }
-    }
-
-    length = strlen(out);
-    (void) snprintf(&out[length], size - length, "%s", tail);
+    format_trim_zeros(out, 'e');
 }
 
 static bool
@@ -157,6 +161,7 @@ format_ok(format_t format, double num, size_t digits)
 
         default:
             (void) snprintf(need, sizeof(need), "%a", num);
+            format_trim_zeros(need, 'p');
             length = lexbor_dtoa_hex(num, have, FORMAT_SIZE);
             break;
     }

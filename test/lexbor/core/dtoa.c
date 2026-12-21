@@ -233,7 +233,8 @@ TEST_BEGIN(shortest_values)
 
     test_eq(dtoa_shortest_is(1.0, "1", 1), true);
     test_eq(dtoa_shortest_is(0.5, "5", 0), true);
-    test_eq(dtoa_shortest_is(0.1 + 0.2, "30000000000000004", 0), true);
+    test_eq(dtoa_shortest_is(0.30000000000000004, "30000000000000004", 0),
+            true);
     test_eq(dtoa_shortest_is(2.0 / 3.0, "6666666666666666", 0), true);
     test_eq(dtoa_shortest_is(1.7976931348623157e15, "17976931348623158",
                              16), true);
@@ -450,7 +451,7 @@ TEST_BEGIN(dtoa_strings)
     test_eq(dtoa_is(1.7976931348623157e15, "1797693134862315.8"), true);
 
     test_eq(dtoa_is(0.1, "0.1"), true);
-    test_eq(dtoa_is(0.1 + 0.2, "0.30000000000000004"), true);
+    test_eq(dtoa_is(0.30000000000000004, "0.30000000000000004"), true);
     test_eq(dtoa_is(0.01207, "0.01207"), true);
     test_eq(dtoa_is(1e-6, "0.000001"), true);
     test_eq(dtoa_is(-0.0000015, "-0.0000015"), true);
