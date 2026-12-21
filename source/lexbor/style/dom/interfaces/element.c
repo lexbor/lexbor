@@ -188,8 +188,10 @@ lxb_dom_element_style_attach(lxb_dom_element_t *element,
 {
     lxb_dom_document_css_t *css = lxb_dom_element_document(element)->css;
 
-    return lxb_selectors_find(css->selectors, lxb_dom_interface_node(element),
-                              style->selector, lxb_style_document_cb, style);
+    return lxb_selectors_find_scoped(css->selectors,
+                                     lxb_dom_interface_node(element), NULL,
+                                     style->selector, lxb_style_document_cb,
+                                     style);
 }
 
 static lxb_status_t

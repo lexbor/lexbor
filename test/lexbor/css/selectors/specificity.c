@@ -246,6 +246,10 @@ static const test_data_t lxb_data[] = {
         .selector = lexbor_str(":nth-child(1 of :hover)"),
         .a = 0, .b = 2, .c = 0
     },
+    {
+        .selector = lexbor_str(":scope > li"),
+        .a = 0, .b = 1, .c = 1
+    },
 };
 
 static const int lxb_data_length = sizeof(lxb_data) / sizeof(test_data_t);

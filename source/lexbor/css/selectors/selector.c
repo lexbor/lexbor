@@ -1134,3 +1134,62 @@ lxb_css_selector_list_append_next(lxb_css_selector_list_t *dist,
 
     dist->next = src;
 }
+
+bool
+lxb_css_selector_compound_featureless(const lxb_css_selector_t *selector)
+{
+    bool allowed;
+    const lxb_css_selector_pseudo_t *pseudo;
+
+    while (selector->prev != NULL
+           && selector->combinator == LXB_CSS_SELECTOR_COMBINATOR_CLOSE)
+    {
+        selector = selector->prev;
+    }
+
+    allowed = false;
+
+    do {
+        pseudo = &selector->u.pseudo;
+
+        switch (selector->type) {
+            case LXB_CSS_SELECTOR_TYPE_PSEUDO_CLASS:
+                if (pseudo->type != LXB_CSS_SELECTOR_PSEUDO_CLASS_SCOPE) {
+                    return false;
+                }
+
+                allowed = true;
+                break;
+
+            case LXB_CSS_SELECTOR_TYPE_PSEUDO_CLASS_FUNCTION:
+                switch (pseudo->type) {
+                    case LXB_CSS_SELECTOR_PSEUDO_CLASS_FUNCTION_HAS:
+                        break;
+
+                    case LXB_CSS_SELECTOR_PSEUDO_CLASS_FUNCTION_IS:
+                    case LXB_CSS_SELECTOR_PSEUDO_CLASS_FUNCTION_NOT:
+                    case LXB_CSS_SELECTOR_PSEUDO_CLASS_FUNCTION_WHERE:
+                        if (!pseudo->featureless) {
+                            return false;
+                        }
+
+                        allowed = true;
+                        break;
+
+                    default:
+                        return false;
+                }
+
+                break;
+
+            default:
+                return false;
+        }
+
+        selector = selector->next;
+    }
+    while (selector != NULL
+           && selector->combinator == LXB_CSS_SELECTOR_COMBINATOR_CLOSE);
+
+    return allowed;
+}

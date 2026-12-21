@@ -1464,7 +1464,6 @@ lxb_css_selectors_state_pseudo_class(lxb_css_parser_t *parser,
         case LXB_CSS_SELECTOR_PSEUDO_CLASS_LOCAL_LINK:
         case LXB_CSS_SELECTOR_PSEUDO_CLASS_OUT_OF_RANGE:
         case LXB_CSS_SELECTOR_PSEUDO_CLASS_PAST:
-        case LXB_CSS_SELECTOR_PSEUDO_CLASS_SCOPE:
         case LXB_CSS_SELECTOR_PSEUDO_CLASS_TARGET:
         case LXB_CSS_SELECTOR_PSEUDO_CLASS_TARGET_WITHIN:
         case LXB_CSS_SELECTOR_PSEUDO_CLASS_USER_INVALID:
@@ -1821,19 +1820,26 @@ lxb_css_selectors_state_function_args(lxb_css_selector_list_t *last,
                                       const lxb_css_selector_list_t *list)
 {
     uint32_t a, b, c;
+    lxb_css_selector_pseudo_t *pseudo;
     lxb_css_selector_specificity_t spec;
 
     spec = 0;
+    pseudo = &last->last->u.pseudo;
 
     while (list != NULL) {
         if (list->specificity > spec) {
             spec = list->specificity;
         }
 
+        if (!pseudo->featureless && list->last != NULL) {
+            pseudo->featureless =
+                          lxb_css_selector_compound_featureless(list->last);
+        }
+
         list = list->prev;
     }
 
-    switch (last->last->u.pseudo.type) {
+    switch (pseudo->type) {
         case LXB_CSS_SELECTOR_PSEUDO_CLASS_FUNCTION_HAS:
         case LXB_CSS_SELECTOR_PSEUDO_CLASS_FUNCTION_IS:
         case LXB_CSS_SELECTOR_PSEUDO_CLASS_FUNCTION_NOT:

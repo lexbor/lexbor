@@ -20,6 +20,10 @@ lxb_selectors_state_find(lxb_selectors_t *selectors,
                          lxb_selectors_entry_t *entry);
 
 static lxb_selectors_entry_t *
+lxb_selectors_state_find_scope(lxb_selectors_t *selectors,
+                               lxb_selectors_entry_t *entry);
+
+static lxb_selectors_entry_t *
 lxb_selectors_state_find_forward(lxb_selectors_t *selectors,
                                  lxb_selectors_entry_t *entry);
 
@@ -108,7 +112,8 @@ lxb_selectors_match_attribute_html_case_insensitive(lxb_dom_node_t *node,
                                                    lxb_dom_attr_id_t attr_id);
 
 static bool
-lxb_selectors_pseudo_class(const lxb_css_selector_t *selector,
+lxb_selectors_pseudo_class(const lxb_selectors_t *selectors,
+                           const lxb_css_selector_t *selector,
                            const lxb_dom_node_t *node);
 
 static bool
@@ -314,6 +319,16 @@ lxb_selectors_entry_make_first(lxb_selectors_t *selectors,
     return entry;
 }
 
+lxb_inline bool
+lxb_selectors_match_scope(lxb_selectors_t *selectors,
+                          lxb_selectors_entry_t *entry, lxb_dom_node_t *node)
+{
+    return entry->selector->type >= LXB_CSS_SELECTOR_TYPE_PSEUDO_CLASS
+           && node == selectors->current->scope
+           && lxb_css_selector_compound_featureless(entry->selector)
+           && lxb_selectors_match(selectors, entry, node);
+}
+
 lxb_inline lxb_dom_node_t *
 lxb_selectors_descendant(lxb_selectors_t *selectors,
                          lxb_selectors_entry_t *entry,
@@ -322,9 +337,12 @@ lxb_selectors_descendant(lxb_selectors_t *selectors,
     node = node->parent;
 
     while (node != NULL) {
-        if (node->type == LXB_DOM_NODE_TYPE_ELEMENT
-            && lxb_selectors_match(selectors, entry, node))
-        {
+        if (node->type == LXB_DOM_NODE_TYPE_ELEMENT) {
+            if (lxb_selectors_match(selectors, entry, node)) {
+                return node;
+            }
+        }
+        else if (lxb_selectors_match_scope(selectors, entry, node)) {
             return node;
         }
 
@@ -409,9 +427,16 @@ lxb_selectors_child(lxb_selectors_t *selectors, lxb_selectors_entry_t *entry,
 {
     root = root->parent;
 
-    if (root != NULL && root->type == LXB_DOM_NODE_TYPE_ELEMENT
-        && lxb_selectors_match(selectors, entry, root))
-    {
+    if (root == NULL) {
+        return NULL;
+    }
+
+    if (root->type == LXB_DOM_NODE_TYPE_ELEMENT) {
+        if (lxb_selectors_match(selectors, entry, root)) {
+            return root;
+        }
+    }
+    else if (lxb_selectors_match_scope(selectors, entry, root)) {
         return root;
     }
 
@@ -531,6 +556,16 @@ lxb_selectors_following_forward(lxb_selectors_t *selectors,
     return NULL;
 }
 
+lxb_inline lxb_selectors_state_cb_f
+lxb_selectors_state_begin(const lxb_dom_node_t *node)
+{
+    if (node->type == LXB_DOM_NODE_TYPE_ELEMENT) {
+        return lxb_selectors_state_find;
+    }
+
+    return lxb_selectors_state_find_scope;
+}
+
 lxb_inline void
 lxb_selectors_switch_to_found_check(lxb_selectors_t *selectors,
                                     lxb_selectors_nested_t *current)
@@ -585,10 +620,29 @@ lxb_selectors_state_failed(lxb_selectors_t *selectors,
     return NULL;
 }
 
+lxb_inline const lxb_dom_node_t *
+lxb_selectors_scope_root(const lxb_dom_node_t *scope)
+{
+    if (scope != NULL && scope->type == LXB_DOM_NODE_TYPE_DOCUMENT) {
+        return NULL;
+    }
+
+    return scope;
+}
+
 lxb_status_t
 lxb_selectors_find(lxb_selectors_t *selectors, lxb_dom_node_t *root,
                    const lxb_css_selector_list_t *list,
                    lxb_selectors_cb_f cb, void *ctx)
+{
+    return lxb_selectors_find_scoped(selectors, root, root, list, cb, ctx);
+}
+
+lxb_status_t
+lxb_selectors_find_scoped(lxb_selectors_t *selectors, lxb_dom_node_t *root,
+                          const lxb_dom_node_t *scope,
+                          const lxb_css_selector_list_t *list,
+                          lxb_selectors_cb_f cb, void *ctx)
 {
     lxb_selectors_entry_t *entry;
     lxb_selectors_nested_t nested;
@@ -605,6 +659,8 @@ lxb_selectors_find(lxb_selectors_t *selectors, lxb_dom_node_t *root,
     nested.cb = cb;
     nested.ctx = ctx;
     nested.forward = false;
+    nested.begin_state = lxb_selectors_state_find;
+    nested.scope = lxb_selectors_scope_root(scope);
 
     selectors->current = &nested;
     selectors->status = LXB_STATUS_OK;
@@ -612,10 +668,11 @@ lxb_selectors_find(lxb_selectors_t *selectors, lxb_dom_node_t *root,
     return lxb_selectors_tree(selectors, root);
 }
 
-lxb_status_t
-lxb_selectors_match_node(lxb_selectors_t *selectors, lxb_dom_node_t *node,
-                         const lxb_css_selector_list_t *list,
-                         lxb_selectors_cb_f cb, void *ctx)
+static lxb_status_t
+lxb_selectors_match_in(lxb_selectors_t *selectors, lxb_dom_node_t *node,
+                       const lxb_css_selector_list_t *list,
+                       lxb_selectors_cb_f cb, void *ctx,
+                       const lxb_dom_node_t *scope)
 {
     lxb_status_t status;
     lxb_selectors_entry_t *entry;
@@ -637,6 +694,8 @@ lxb_selectors_match_node(lxb_selectors_t *selectors, lxb_dom_node_t *node,
     nested.cb = cb;
     nested.ctx = ctx;
     nested.forward = false;
+    nested.begin_state = lxb_selectors_state_find;
+    nested.scope = scope;
 
     selectors->current = &nested;
     selectors->status = LXB_STATUS_OK;
@@ -646,6 +705,25 @@ lxb_selectors_match_node(lxb_selectors_t *selectors, lxb_dom_node_t *node,
     lxb_selectors_clean(selectors);
 
     return status;
+}
+
+lxb_status_t
+lxb_selectors_match_node(lxb_selectors_t *selectors, lxb_dom_node_t *node,
+                         const lxb_css_selector_list_t *list,
+                         lxb_selectors_cb_f cb, void *ctx)
+{
+    return lxb_selectors_match_in(selectors, node, list, cb, ctx, NULL);
+}
+
+lxb_status_t
+lxb_selectors_match_node_scoped(lxb_selectors_t *selectors,
+                                lxb_dom_node_t *node,
+                                const lxb_dom_node_t *scope,
+                                const lxb_css_selector_list_t *list,
+                                lxb_selectors_cb_f cb, void *ctx)
+{
+    return lxb_selectors_match_in(selectors, node, list, cb, ctx,
+                                  lxb_selectors_scope_root(scope));
 }
 
 lxb_status_t
@@ -799,6 +877,25 @@ lxb_selectors_state_find(lxb_selectors_t *selectors,
     }
     else {
         selectors->current->entry->node = node;
+    }
+
+    return selectors->current->entry;
+}
+
+static lxb_selectors_entry_t *
+lxb_selectors_state_find_scope(lxb_selectors_t *selectors,
+                               lxb_selectors_entry_t *entry)
+{
+    lxb_dom_node_t *node;
+
+    node = entry->node;
+    selectors->state = lxb_selectors_state_found_check;
+
+    if (lxb_selectors_match_scope(selectors, entry, node)) {
+        selectors->current->entry->node = node;
+    }
+    else {
+        selectors->state = lxb_selectors_state_not_found;
     }
 
     return selectors->current->entry;
@@ -1112,7 +1209,7 @@ lxb_selectors_next_list(lxb_selectors_t *selectors,
         return lxb_selectors_exit(selectors);
     }
 
-    selectors->state = lxb_selectors_state_find;
+    selectors->state = selectors->current->begin_state;
 
     /*
      * Try the following selectors from the selector list.
@@ -1376,7 +1473,7 @@ lxb_selectors_match(lxb_selectors_t *selectors, lxb_selectors_entry_t *entry,
             return lxb_selectors_match_attribute(entry->selector, node, entry);
 
         case LXB_CSS_SELECTOR_TYPE_PSEUDO_CLASS:
-            return lxb_selectors_pseudo_class(entry->selector, node);
+            return lxb_selectors_pseudo_class(selectors, entry->selector, node);
 
         case LXB_CSS_SELECTOR_TYPE_PSEUDO_CLASS_FUNCTION:
             return lxb_selectors_pseudo_class_function(selectors,
@@ -1785,7 +1882,8 @@ lxb_selectors_match_attribute_html_case_insensitive(lxb_dom_node_t *node,
 }
 
 static bool
-lxb_selectors_pseudo_class(const lxb_css_selector_t *selector,
+lxb_selectors_pseudo_class(const lxb_selectors_t *selectors,
+                           const lxb_css_selector_t *selector,
                            const lxb_dom_node_t *node)
 {
     lexbor_str_t *str;
@@ -2022,7 +2120,11 @@ lxb_selectors_pseudo_class(const lxb_css_selector_t *selector,
             return lxb_dom_document_root(node->owner_document) == node;
 
         case LXB_CSS_SELECTOR_PSEUDO_CLASS_SCOPE:
-            break;
+            if (selectors->current->scope != NULL) {
+                return node == selectors->current->scope;
+            }
+
+            return lxb_dom_document_root(node->owner_document) == node;
 
         case LXB_CSS_SELECTOR_PSEUDO_CLASS_TARGET:
             break;
@@ -2083,6 +2185,7 @@ lxb_selectors_nested_make(lxb_selectors_t *selectors, lxb_dom_node_t *node,
 
         entry->nested->top = next;
         entry->nested->parent = selectors->current;
+        entry->nested->scope = selectors->current->scope;
         entry->nested->forward = forward;
     }
 
@@ -2092,6 +2195,7 @@ lxb_selectors_nested_make(lxb_selectors_t *selectors, lxb_dom_node_t *node,
 
     selectors->current->root = node;
     selectors->current->ctx = selectors;
+    selectors->current->begin_state = lxb_selectors_state_begin(node);
 
     return selectors->current;
 }
@@ -2143,7 +2247,7 @@ lxb_selectors_pseudo_class_function(lxb_selectors_t *selectors,
 
             current->cb = lxb_selectors_cb_ok;
             current->return_state = lxb_selectors_state_after_find;
-            selectors->state = lxb_selectors_state_find;
+            selectors->state = current->begin_state;
 
             break;
 
@@ -2158,7 +2262,7 @@ lxb_selectors_pseudo_class_function(lxb_selectors_t *selectors,
 
             current->cb = lxb_selectors_cb_not;
             current->return_state = lxb_selectors_state_after_not;
-            selectors->state = lxb_selectors_state_find;
+            selectors->state = current->begin_state;
 
             break;
 

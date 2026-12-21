@@ -555,6 +555,52 @@ TEST_BEGIN(removed_element_set_style_after_destroy)
 }
 TEST_END
 
+TEST_BEGIN(scope)
+{
+    lxb_status_t status;
+    lxb_dom_node_t *div;
+    lxb_html_document_t *document;
+
+    static const lexbor_str_t html = lexbor_str(
+        "<style>:scope {width: 1px}"
+        ":scope > p {width: 10px}"
+        ":scope > body > div > p {width: 20px}</style>"
+        "<div><p>x</p></div>");
+
+    static const lexbor_str_t need_root = lexbor_str("width: 1px");
+    static const lexbor_str_t need = lexbor_str("width: 20px");
+    static const lexbor_str_t empty = lexbor_str("");
+
+    document = lxb_html_document_create();
+
+    status = lxb_style_init(document);
+    test_eq(status, LXB_STATUS_OK);
+
+    status = lxb_html_document_parse(document, html.data, html.length);
+    test_eq(status, LXB_STATUS_OK);
+
+    div = lxb_dom_interface_node(document->body)->first_child;
+
+    TEST_CALL_ARGS(style_is,
+                   lxb_dom_interface_node(document->body)->parent, &need_root);
+    TEST_CALL_ARGS(style_is, div, &empty);
+    TEST_CALL_ARGS(style_is, div->first_child, &need);
+
+    status = lxb_dom_element_style_remove_non_inline(
+                               lxb_dom_interface_element(div->first_child));
+    test_eq(status, LXB_STATUS_OK);
+
+    status = lxb_dom_element_style_attach_exists(
+                               lxb_dom_interface_element(div));
+    test_eq(status, LXB_STATUS_OK);
+
+    TEST_CALL_ARGS(style_is, div->first_child, &need);
+
+    (void) lxb_style_destroy(document);
+    (void) lxb_html_document_destroy(document);
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -571,6 +617,7 @@ main(int argc, const char * argv[])
     TEST_ADD(removed_element_keeps_inline);
     TEST_ADD(removed_element_destroy_all);
     TEST_ADD(removed_element_set_style_after_destroy);
+    TEST_ADD(scope);
 
     TEST_RUN("lexbor/style/stylesheet");
     TEST_RELEASE();
