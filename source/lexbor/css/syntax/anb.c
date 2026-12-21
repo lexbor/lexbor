@@ -385,54 +385,39 @@ lxb_css_syntax_anb_serialize(lxb_css_syntax_anb_t *anb,
         return LXB_STATUS_OK;
     }
 
-    static const lxb_char_t odd[] = "odd";
-    static const lxb_char_t even[] = "even";
-
-    if (anb->a == 2) {
-        if (anb->b == 1) {
-            return cb(odd, sizeof(odd) - 1, ctx);
-        }
-
-        if (anb->b == 0) {
-            return cb(even, sizeof(even) - 1, ctx);
-        }
-    }
-
     p = buf;
     end = p + sizeof(buf);
 
-    if (anb->a == 1) {
-        *p = '+';
+    if (anb->a != 0) {
+        if (anb->a == -1) {
+            *p = '-';
+            p++;
+        }
+        else if (anb->a != 1) {
+            p += lexbor_conv_float_to_data((double) anb->a, p, end - p);
+            if (p >= end) {
+                return LXB_STATUS_ERROR_SMALL_BUFFER;
+            }
+        }
+
+        *p = 'n';
         p++;
-    }
-    else if (anb->a == -1) {
-        *p = '-';
-        p++;
-    }
-    else {
-        p += lexbor_conv_float_to_data((double) anb->a, p, end - p);
+
+        if (anb->b == 0) {
+            return cb(buf, p - buf, ctx);
+        }
+
         if (p >= end) {
             return LXB_STATUS_ERROR_SMALL_BUFFER;
         }
-    }
 
-    *p = 'n';
-    p++;
+        if (anb->b > 0) {
+            *p = '+';
+            p++;
 
-    if (p >= end) {
-        return cb(buf, p - buf, ctx);
-    }
-
-    if (anb->b == 0) {
-        return cb(buf, p - buf, ctx);
-    }
-
-    if (anb->b > 0) {
-        *p = '+';
-        p++;
-
-        if (p >= end) {
-            return LXB_STATUS_ERROR_SMALL_BUFFER;
+            if (p >= end) {
+                return LXB_STATUS_ERROR_SMALL_BUFFER;
+            }
         }
     }
 

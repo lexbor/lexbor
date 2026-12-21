@@ -143,6 +143,66 @@ static const lxb_test_entry_t selectors_list[] =
      "",
      lxb_css_selectors_parse},
 
+    {"[|refs]",
+     "[refs]",
+     "",
+     lxb_css_selectors_parse},
+
+    {"[|refs='link']",
+     "[refs=\"link\"]",
+     "",
+     lxb_css_selectors_parse},
+
+    {"[ns|refs]",
+     "[ns|refs]",
+     "",
+     lxb_css_selectors_parse},
+
+    {"[ns|refs='link' i]",
+     "[ns|refs=\"link\"i]",
+     "",
+     lxb_css_selectors_parse},
+
+    {"|div[|refs]",
+     "|div[refs]",
+     "",
+     lxb_css_selectors_parse},
+
+    {":nth-child(n)",
+     ":nth-child(n)",
+     "",
+     lxb_css_selectors_parse},
+
+    {":nth-child(+n+3)",
+     ":nth-child(n+3)",
+     "",
+     lxb_css_selectors_parse},
+
+    {":nth-last-child( 1n- 3 of .a)",
+     ":nth-last-child(n-3 of .a)",
+     "",
+     lxb_css_selectors_parse},
+
+    {":nth-child(5)",
+     ":nth-child(5)",
+     "",
+     lxb_css_selectors_parse},
+
+    {":nth-child(odd)",
+     ":nth-child(2n+1)",
+     "",
+     lxb_css_selectors_parse},
+
+    {":nth-last-child(even of .a, p)",
+     ":nth-last-child(2n of .a, p)",
+     "",
+     lxb_css_selectors_parse},
+
+    {":nth-of-type(-n+3)",
+     ":nth-of-type(-n+3)",
+     "",
+     lxb_css_selectors_parse},
+
     {"[refs]",
      "[refs]",
      "",
@@ -661,12 +721,12 @@ static const lxb_test_entry_t selectors_list[] =
      lxb_css_selectors_parse},
 
     {":nth-child(2n+2 of :nth-child(2n+1))",
-     ":nth-child(2n+2 of :nth-child(odd))",
+     ":nth-child(2n+2 of :nth-child(2n+1))",
      "",
      lxb_css_selectors_parse},
 
     {":nth-child(2n+2 of :nth-child(2n+1",
-     ":nth-child(2n+2 of :nth-child(odd))",
+     ":nth-child(2n+2 of :nth-child(2n+1))",
      "Syntax error. Selectors. End Of File in pseudo function\n"
      "Syntax error. Selectors. End Of File in pseudo function",
      lxb_css_selectors_parse},
@@ -741,7 +801,7 @@ static const lxb_test_entry_t selectors_list[] =
      lxb_css_selectors_parse},
 
     {":nth-child( 2n+1 ):nth-of-type( even )",
-     ":nth-child(odd):nth-of-type(even)",
+     ":nth-child(2n+1):nth-of-type(2n)",
      "",
      lxb_css_selectors_parse},
 
@@ -775,17 +835,17 @@ static const lxb_test_entry_t selectors_list[] =
      lxb_css_selectors_parse},
 
     {"div > :nth-child(2n+1):not(:has(a)),p:has(a):not([href]) span, div",
-     "div > :nth-child(odd):not(:has(a)), p:has(a):not([href]) span, div",
+     "div > :nth-child(2n+1):not(:has(a)), p:has(a):not([href]) span, div",
      "",
      lxb_css_selectors_parse},
 
     {"div > :nth-child(2n+1) :not(:has(a)),p:has(a) :not([href]) span, div",
-     "div > :nth-child(odd) :not(:has(a)), p:has(a) :not([href]) span, div",
+     "div > :nth-child(2n+1) :not(:has(a)), p:has(a) :not([href]) span, div",
      "",
      lxb_css_selectors_parse},
 
     {"div > :nth-child(2n+1) span, div",
-     "div > :nth-child(odd) span, div",
+     "div > :nth-child(2n+1) span, div",
      "",
      lxb_css_selectors_parse_complex_list},
 
@@ -795,12 +855,12 @@ static const lxb_test_entry_t selectors_list[] =
      lxb_css_selectors_parse_compound_list},
 
     {":nth-child(2n+1), div",
-     ":nth-child(odd), div",
+     ":nth-child(2n+1), div",
      "",
      lxb_css_selectors_parse_compound_list},
 
     {":nth-child(2n+1), div",
-     ":nth-child(odd), div",
+     ":nth-child(2n+1), div",
      "",
      lxb_css_selectors_parse_simple_list},
 
@@ -810,12 +870,12 @@ static const lxb_test_entry_t selectors_list[] =
      lxb_css_selectors_parse_simple_list},
 
     {"+ :nth-child(2n+1) div, > span",
-     "+ :nth-child(odd) div, > span",
+     "+ :nth-child(2n+1) div, > span",
      "",
      lxb_css_selectors_parse_relative_list},
 
     {"div > :nth-child(2n+1) span",
-     "div > :nth-child(odd) span",
+     "div > :nth-child(2n+1) span",
      "",
      lxb_css_selectors_parse_complex},
 
@@ -825,7 +885,7 @@ static const lxb_test_entry_t selectors_list[] =
      lxb_css_selectors_parse_complex},
 
     {"div:nth-child(2n+1)",
-     "div:nth-child(odd)",
+     "div:nth-child(2n+1)",
      "",
      lxb_css_selectors_parse_compound},
 
@@ -845,7 +905,7 @@ static const lxb_test_entry_t selectors_list[] =
      lxb_css_selectors_parse_compound},
 
     {":nth-child(2n+1)",
-     ":nth-child(odd)",
+     ":nth-child(2n+1)",
      "",
      lxb_css_selectors_parse_simple},
 
@@ -865,7 +925,7 @@ static const lxb_test_entry_t selectors_list[] =
      lxb_css_selectors_parse_simple},
 
     {"+ :nth-child(2n+1)",
-     "+ :nth-child(odd)",
+     "+ :nth-child(2n+1)",
      "",
      lxb_css_selectors_parse_relative},
 
@@ -1373,10 +1433,6 @@ TEST_BEGIN(lexbor_selectors_nested)
         ":is(", ":not(", ":where(", ":current(", ":nth-child(1 of "
     };
 
-    static const char *results[] = {
-        ":is(", ":not(", ":where(", ":current(", ":nth-child(0n+1 of "
-    };
-
     static const size_t depth = 200000;
     static const size_t opens_length = sizeof(opens) / sizeof(const char *);
 
@@ -1397,7 +1453,7 @@ TEST_BEGIN(lexbor_selectors_nested)
                                             count, depth, "", &length);
         test_ne(data, NULL);
 
-        need = lexbor_selectors_nested_make("", &results[i % opens_length],
+        need = lexbor_selectors_nested_make("", &opens[i % opens_length],
                                             count, depth, "", NULL);
         test_ne(need, NULL);
 
@@ -1450,10 +1506,6 @@ TEST_BEGIN(lexbor_selectors_nested_entries)
         ":nth-child(1 of ", ":is(", ":not(:where(a), "
     };
 
-    static const char *results[] = {
-        ":nth-child(0n+1 of ", ":is(", ":not(:where(a), "
-    };
-
     static const size_t depth = 200000;
     static const size_t opens_length = sizeof(opens) / sizeof(const char *);
 
@@ -1471,11 +1523,11 @@ TEST_BEGIN(lexbor_selectors_nested_entries)
                                         depth, "", &length);
     test_ne(data, NULL);
 
-    need = lexbor_selectors_nested_make("", results, opens_length,
+    need = lexbor_selectors_nested_make("", opens, opens_length,
                                         depth, "", NULL);
     test_ne(need, NULL);
 
-    full = lexbor_selectors_nested_make("b > c, ", results, opens_length,
+    full = lexbor_selectors_nested_make("b > c, ", opens, opens_length,
                                         depth, "", NULL);
     test_ne(full, NULL);
 

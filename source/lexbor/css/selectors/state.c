@@ -1154,14 +1154,13 @@ lxb_css_selectors_state_attribute(lxb_css_parser_t *parser)
 
             selector->type = LXB_CSS_SELECTOR_TYPE_ATTRIBUTE;
 
-            selector->ns.data = lexbor_mraw_alloc(parser->memory->mraw, 2);
+            selector->ns.data = lexbor_mraw_alloc(parser->memory->mraw, 1);
             if (selector->ns.data == NULL) {
                 return LXB_STATUS_ERROR_MEMORY_ALLOCATION;
             }
 
-            selector->ns.data[0] = '*';
-            selector->ns.data[1] = '\0';
-            selector->ns.length = 1;
+            selector->ns.data[0] = '\0';
+            selector->ns.length = 0;
 
             lxb_css_selectors_state_string_dup_m(parser->selectors,
                                                  &selector->name);

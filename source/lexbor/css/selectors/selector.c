@@ -829,9 +829,15 @@ lxb_css_selector_serialize_attribute(lxb_css_selector_t *selector,
 
     lxb_css_selector_serialize_write("[", 1);
 
-    status = lxb_css_selector_serialize_any(selector, cb, ctx);
-    if (status != LXB_STATUS_OK) {
-        return status;
+    if (selector->ns.length != 0) {
+        lxb_css_selector_serialize_write(selector->ns.data,
+                                         selector->ns.length);
+        lxb_css_selector_serialize_write("|", 1);
+    }
+
+    if (selector->name.data != NULL) {
+        lxb_css_selector_serialize_write(selector->name.data,
+                                         selector->name.length);
     }
 
     attr = &selector->u.attribute;
