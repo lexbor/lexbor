@@ -285,6 +285,128 @@ TEST_BEGIN(create_reserved_name)
 }
 TEST_END
 
+static lxb_status_t
+attr_step_failed(lxb_dom_element_t *element, lxb_dom_attr_id_t name,
+                 const lxb_char_t *old_value, size_t old_len,
+                 const lxb_char_t *value, size_t value_len, lxb_ns_id_t ns)
+{
+    return LXB_STATUS_ERROR;
+}
+
+static lxb_status_t
+attr_step_ok(lxb_dom_element_t *element, lxb_dom_attr_id_t name,
+             const lxb_char_t *old_value, size_t old_len,
+             const lxb_char_t *value, size_t value_len, lxb_ns_id_t ns)
+{
+    return LXB_STATUS_OK;
+}
+
+TEST_BEGIN(set_attribute_step_failed)
+{
+    size_t len;
+    lxb_dom_attr_t *attr, *title, *lang;
+    const lxb_char_t *value;
+    lxb_dom_element_t *element;
+    lxb_dom_document_t *dom_document;
+    lxb_html_document_t *document;
+
+    static const lxb_dom_document_attr_mutation_cb_t steps = {
+        .change = attr_step_failed,
+        .append = attr_step_failed
+    };
+
+    document = lxb_html_document_create();
+    test_ne(document, NULL);
+
+    dom_document = lxb_dom_interface_document(document);
+    dom_document->attr_mutation = &steps;
+
+    element = lxb_dom_document_create_element(dom_document,
+                                              (const lxb_char_t *) "div", 3,
+                                              NULL);
+    test_ne(element, NULL);
+
+    attr = lxb_dom_element_set_attribute(element,
+                                         (const lxb_char_t *) "title", 5,
+                                         (const lxb_char_t *) "one", 3);
+    test_eq(attr, NULL);
+
+    title = lxb_dom_element_attr_by_name(element,
+                                         (const lxb_char_t *) "title", 5);
+    test_ne(title, NULL);
+
+    attr = lxb_dom_element_set_attribute(element,
+                                         (const lxb_char_t *) "title", 5,
+                                         (const lxb_char_t *) "two", 3);
+    test_eq(attr, NULL);
+
+    attr = lxb_dom_element_set_attribute(element,
+                                         (const lxb_char_t *) "lang", 4,
+                                         (const lxb_char_t *) "en", 2);
+    test_eq(attr, NULL);
+
+    lang = lxb_dom_element_attr_by_name(element,
+                                        (const lxb_char_t *) "lang", 4);
+    test_ne(lang, NULL);
+    test_ne(lang, title);
+
+    test_eq(element->first_attr, title);
+    test_eq(title->next, lang);
+    test_eq(lang->next, NULL);
+    test_eq(element->last_attr, lang);
+
+    value = lxb_dom_element_get_attribute(element,
+                                          (const lxb_char_t *) "title", 5,
+                                          &len);
+    test_eq_str_n(value, len, (const lxb_char_t *) "two", 3);
+
+    lxb_html_document_destroy(document);
+}
+TEST_END
+
+TEST_BEGIN(set_attribute_old_value)
+{
+    size_t count;
+    lxb_dom_attr_t *attr;
+    lxb_dom_element_t *element;
+    lxb_dom_document_t *dom_document;
+    lxb_html_document_t *document;
+
+    static const lxb_dom_document_attr_mutation_cb_t steps = {
+        .change = attr_step_ok
+    };
+
+    document = lxb_html_document_create();
+    test_ne(document, NULL);
+
+    dom_document = lxb_dom_interface_document(document);
+    dom_document->attr_mutation = &steps;
+
+    element = lxb_dom_document_create_element(dom_document,
+                                              (const lxb_char_t *) "div", 3,
+                                              NULL);
+    test_ne(element, NULL);
+
+    attr = lxb_dom_element_set_attribute(element,
+                                         (const lxb_char_t *) "title", 5,
+                                         (const lxb_char_t *) "one", 3);
+    test_ne(attr, NULL);
+
+    count = lexbor_mraw_reference_count(dom_document->text);
+
+    for (size_t i = 0; i < 10; i++) {
+        attr = lxb_dom_element_set_attribute(element,
+                                             (const lxb_char_t *) "title", 5,
+                                             (const lxb_char_t *) "two", 3);
+        test_ne(attr, NULL);
+    }
+
+    test_eq_size(lexbor_mraw_reference_count(dom_document->text), count);
+
+    lxb_html_document_destroy(document);
+}
+TEST_END
+
 int
 main(int argc, const char *argv[])
 {
@@ -296,6 +418,8 @@ main(int argc, const char *argv[])
     TEST_ADD(local_name_prefix);
     TEST_ADD(create_mixed_case);
     TEST_ADD(create_reserved_name);
+    TEST_ADD(set_attribute_step_failed);
+    TEST_ADD(set_attribute_old_value);
 
     TEST_RUN("lexbor/dom/element");
     TEST_RELEASE();

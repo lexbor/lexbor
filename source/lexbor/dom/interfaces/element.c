@@ -268,7 +268,7 @@ lxb_dom_element_set_attribute(lxb_dom_element_t *element,
     if (attr != NULL) {
         status = lxb_dom_attr_set_value(attr, value, value_len);
         if (status != LXB_STATUS_OK) {
-            return lxb_dom_attr_interface_destroy(attr);
+            return NULL;
         }
 
         return attr;
@@ -301,7 +301,7 @@ lxb_dom_element_set_attribute(lxb_dom_element_t *element,
 
     status = lxb_dom_element_attr_append(element, attr);
     if (status != LXB_STATUS_OK) {
-        return lxb_dom_attr_interface_destroy(attr);
+        return NULL;
     }
 
     return attr;
