@@ -2237,7 +2237,7 @@ again:
         if (override_state != LXB_URL_STATE__UNDEF && begin == p
             && (lxb_url_includes_credentials(url) || url->has_port))
         {
-            lxb_url_parse_return(orig_data, buf, LXB_STATUS_OK);
+            lxb_url_parse_return(orig_data, buf, LXB_STATUS_ERROR);
         }
 
         status = lxb_url_host_parse(parser, begin, p, &url->host,
@@ -4168,9 +4168,14 @@ lxb_url_host_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
         data += 1;
         end -= 1;
 
+        status = lxb_url_ipv6_parse(parser, data, end, host->u.ipv6);
+        if (status != LXB_STATUS_OK) {
+            return status;
+        }
+
         host->type = LXB_URL_HOST_TYPE_IPV6;
 
-        return lxb_url_ipv6_parse(parser, data, end, host->u.ipv6);
+        return LXB_STATUS_OK;
     }
 
     if (opt & LXB_URL_HOST_OPT_NOT_SPECIAL) {
@@ -4884,11 +4889,16 @@ lxb_url_opaque_host_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
         }
     }
 
+    status = lxb_url_percent_encode_after_utf_8(data, end, &host->u.opaque,
+                                                mraw, lxb_url_map,
+                                                LXB_URL_MAP_C0, false, ascii);
+    if (status != LXB_STATUS_OK) {
+        return status;
+    }
+
     host->type = LXB_URL_HOST_TYPE_OPAQUE;
 
-    return lxb_url_percent_encode_after_utf_8(data, end, &host->u.opaque, mraw,
-                                              lxb_url_map, LXB_URL_MAP_C0,
-                                              false, ascii);
+    return LXB_STATUS_OK;
 }
 
 static lxb_status_t
@@ -5408,19 +5418,11 @@ lxb_url_host_set_h(lxb_url_t *url, lxb_url_parser_t *parser,
         lxb_url_parser_destroy(parser, false);
     }
 
-    if (status != LXB_STATUS_OK) {
-        lxb_url_host_destroy(&url->host, url->mraw);
+    if (url->host.type == LXB_URL_HOST_TYPE__UNDEF) {
         url->host = old;
     }
     else {
-        if (override_state == LXB_URL_STATE_HOSTNAME_STATE
-            && url->host.type == LXB_URL_HOST_TYPE__UNDEF)
-        {
-            url->host = old;
-        }
-        else {
-            lxb_url_host_destroy(&old, url->mraw);
-        }
+        lxb_url_host_destroy(&old, url->mraw);
     }
 
     return status;
