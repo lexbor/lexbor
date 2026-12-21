@@ -1173,26 +1173,14 @@ static lxb_selectors_entry_t *
 lxb_selectors_state_not_found_forward(lxb_selectors_t *selectors,
                                       lxb_selectors_entry_t *entry)
 {
-try_next:
-
-    if (entry->prev == NULL) {
-        return lxb_selectors_next_list_forward(selectors, entry);
-    }
-
-    while (entry->combinator == LXB_CSS_SELECTOR_COMBINATOR_CLOSE) {
+    while (entry->combinator == LXB_CSS_SELECTOR_COMBINATOR_CLOSE
+           || entry->combinator == LXB_CSS_SELECTOR_COMBINATOR_SIBLING)
+    {
         if (entry->prev == NULL) {
-            goto try_next;
+            return lxb_selectors_next_list_forward(selectors, entry);
         }
 
         entry = entry->prev;
-    }
-
-    if (entry->combinator == LXB_CSS_SELECTOR_COMBINATOR_SIBLING) {
-        if (entry->prev != NULL) {
-            entry = entry->prev;
-        }
-
-        goto try_next;
     }
 
     selectors->current->entry = entry;

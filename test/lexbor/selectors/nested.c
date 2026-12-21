@@ -463,6 +463,61 @@ static const test_selector_case_t cases[] = {
         "</span></body></html>",
         "body > :is(.x) ~ #t",
         {{"t", 0}}
+    },
+    {
+        "<!doctype html><html id=html><head id=head></head><body id=body>"
+        "<div id=r><i id=a></i><b id=b class=x></b><b id=c></b></div>"
+        "</body></html>",
+        "#r:has(* + b:not(.x))",
+        {{"r", 0}}
+    },
+    {
+        "<!doctype html><html id=html><head id=head></head><body id=body>"
+        "<div id=r><i id=a></i><b id=b class=x></b><i id=c></i>"
+        "<b id=d></b></div></body></html>",
+        "#r:has(> i + b:not(.x))",
+        {{"r", 0}}
+    },
+    {
+        "<!doctype html><html id=html><head id=head></head><body id=body>"
+        "<div id=r><i id=a class=y></i><b id=b></b><i id=c class=y></i>"
+        "<b id=d class=x></b></div></body></html>",
+        "#r:has(i.y + b:is(.x))",
+        {{"r", 0}}
+    },
+    {
+        "<!doctype html><html id=html><head id=head></head><body id=body>"
+        "<div id=r><i id=a></i><b id=b></b><u id=c></u><i id=d></i>"
+        "<b id=e></b><u id=f class=x></u></div></body></html>",
+        "#r:has(i + b + :is(.x))",
+        {{"r", 0}}
+    },
+    {
+        "<!doctype html><html id=html><head id=head></head><body id=body>"
+        "<div id=r><p id=a><i id=b></i><b id=c class=x></b></p><p id=d>"
+        "<i id=e></i><b id=f></b></p></div></body></html>",
+        "#r:has(p > i + :not(.x))",
+        {{"r", 0}}
+    },
+    {
+        "<!doctype html><html id=html><head id=head></head><body id=body>"
+        "<div id=r><i id=a></i><b id=b class=x></b><b id=c class=x></b>"
+        "</div></body></html>",
+        "#r:has(* + b:not(.x)), #r:has(> b:is(.x))",
+        {{"r", 1}}
+    },
+    {
+        "<!doctype html><html id=html><head id=head></head><body id=body>"
+        "<div id=r></div><i id=a></i><b id=b class=x></b><i id=c></i>"
+        "<b id=d></b></body></html>",
+        "#r:has(~ i + b:not(.x))",
+        {{"r", 0}}
+    },
+    {
+        "<!doctype html><html id=html><head id=head></head><body id=body>"
+        "<div id=r></div><b id=a class=x></b><b id=b></b></body></html>",
+        "#r:has(+ b:not(.x))",
+        {{0}}
     }
 };
 
