@@ -665,7 +665,7 @@ lxb_selectors_tree(lxb_selectors_t *selectors, lxb_dom_node_t *root)
     if (selectors->options & LXB_SELECTORS_OPT_MATCH_ROOT) {
         node = root;
 
-        if (node->type == LXB_DOM_NODE_TYPE_DOCUMENT) {
+        if (node->type != LXB_DOM_NODE_TYPE_ELEMENT) {
             node = root->first_child;
         }
     }

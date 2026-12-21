@@ -893,6 +893,56 @@ TEST_BEGIN(match_root_document)
 }
 TEST_END
 
+TEST_BEGIN(match_root_fragment)
+{
+    bool itis;
+    lxb_status_t status;
+    lxb_dom_node_t *node;
+    lxb_selectors_t *selectors;
+    lxb_css_parser_t *parser;
+    lxb_css_selector_list_t *list;
+    lxb_html_document_t *document;
+
+    static const lexbor_str_t slctrs = lexbor_str("div");
+    static const lexbor_str_t tmpl = lexbor_str("<template><div></div>"
+                                                "</template>");
+
+    document = lxb_html_document_create();
+    status = lxb_html_document_parse(document, tmpl.data, tmpl.length);
+    test_eq(status, LXB_STATUS_OK);
+
+    parser = lxb_css_parser_create();
+    status = lxb_css_parser_init(parser, NULL);
+    test_eq(status, LXB_STATUS_OK);
+
+    selectors = lxb_selectors_create();
+    status = lxb_selectors_init(selectors);
+    test_eq(status, LXB_STATUS_OK);
+
+    lxb_selectors_opt_set(selectors, LXB_SELECTORS_OPT_MATCH_ROOT);
+
+    list = lxb_css_selectors_parse(parser, slctrs.data, slctrs.length);
+    test_ne(list, NULL);
+
+    node = lxb_dom_interface_node(lxb_html_document_head_element(document));
+    node = node->first_child;
+    test_eq(node->local_name, LXB_TAG_TEMPLATE);
+
+    node = lxb_dom_interface_node(lxb_html_interface_template(node)->content);
+    itis = false;
+
+    status = lxb_selectors_find(selectors, node, list,
+                                find_callback_root, &itis);
+    test_eq(status, LXB_STATUS_OK);
+    test_eq(itis, true);
+
+    (void) lxb_css_selector_list_destroy_memory(list);
+    (void) lxb_css_parser_destroy(parser, true);
+    (void) lxb_selectors_destroy(selectors, true);
+    (void) lxb_html_document_destroy(document);
+}
+TEST_END
+
 TEST_BEGIN(match_first)
 {
     size_t count;
@@ -1608,6 +1658,7 @@ main(int argc, const char * argv[])
     TEST_ADD(depth);
     TEST_ADD(match_root);
     TEST_ADD(match_root_document);
+    TEST_ADD(match_root_fragment);
     TEST_ADD(match_first);
     TEST_ADD(match_id_class_case);
     TEST_ADD(match_non_ascii_ident_class);
