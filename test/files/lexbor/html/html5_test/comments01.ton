@@ -1,10 +1,13 @@
 [
-    /* Test count: 14 */
+    /* Test count: 16 */
     /* Test number: 1 */
     {
         "data": $DATA{ ,12}
             FOO<!-- BAR -->BAZ
         $DATA,
+        "errors": [
+            {"line": 1, "col": 3, "id": "expected-doctype-but-got-chars"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -19,6 +22,11 @@
         "data": $DATA{ ,12}
             FOO<!-- BAR --!>BAZ
         $DATA,
+        "errors": [
+            {"line": 1, "col": 3, "id": "expected-doctype-but-got-chars"},
+            {"line": 1, "col": 15, "id": "unexpected-bang-after-double-dash-in-comment"},
+            {"line": 1, "col": 16, "id": "incorrectly-closed-comment"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -31,8 +39,51 @@
     /* Test number: 3 */
     {
         "data": $DATA{ ,12}
+            FOO<!-- BAR --! >BAZ
+        $DATA,
+        "errors": [
+            {"line": 1, "col": 3, "id": "expected-doctype-but-got-chars"},
+            {"line": 1, "col": 21, "id": "eof-in-comment"},
+            {"line": 1, "col": 21, "id": "eof-in-comment"}
+        ],
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                "FOO"
+                <!--  BAR --! >BAZ -->
+        $DATA
+    },
+    /* Test number: 4 */
+    {
+        "data": $DATA{ ,12}
+            FOO<!-- BAR --!
+            >BAZ
+        $DATA,
+        "errors": [
+            {"line": 1, "col": 3, "id": "expected-doctype-but-got-chars"},
+            {"line": 2, "col": 5, "id": "eof-in-comment"},
+            {"line": 2, "col": 5, "id": "eof-in-comment"}
+        ],
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                "FOO"
+                <!--  BAR --!
+            >BAZ -->
+        $DATA
+    },
+    /* Test number: 5 */
+    {
+        "data": $DATA{ ,12}
             FOO<!-- BAR --   >BAZ
         $DATA,
+        "errors": [
+            {"line": 1, "col": 3, "id": "expected-doctype-but-got-chars"},
+            {"line": 1, "col": 21, "id": "eof-in-comment"},
+            {"line": 1, "col": 22, "id": "eof-in-comment"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -41,11 +92,14 @@
                 <!--  BAR --   >BAZ -->
         $DATA
     },
-    /* Test number: 4 */
+    /* Test number: 6 */
     {
         "data": $DATA{ ,12}
             FOO<!-- BAR -- <QUX> -- MUX -->BAZ
         $DATA,
+        "errors": [
+            {"line": 1, "col": 3, "id": "expected-doctype-but-got-chars"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -55,11 +109,16 @@
                 "BAZ"
         $DATA
     },
-    /* Test number: 5 */
+    /* Test number: 7 */
     {
         "data": $DATA{ ,12}
             FOO<!-- BAR -- <QUX> -- MUX --!>BAZ
         $DATA,
+        "errors": [
+            {"line": 1, "col": 3, "id": "expected-doctype-but-got-chars"},
+            {"line": 1, "col": 31, "id": "unexpected-bang-after-double-dash-in-comment"},
+            {"line": 1, "col": 32, "id": "incorrectly-closed-comment"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -69,11 +128,16 @@
                 "BAZ"
         $DATA
     },
-    /* Test number: 6 */
+    /* Test number: 8 */
     {
         "data": $DATA{ ,12}
             FOO<!-- BAR -- <QUX> -- MUX -- >BAZ
         $DATA,
+        "errors": [
+            {"line": 1, "col": 3, "id": "expected-doctype-but-got-chars"},
+            {"line": 1, "col": 35, "id": "eof-in-comment"},
+            {"line": 1, "col": 36, "id": "eof-in-comment"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -82,39 +146,14 @@
                 <!--  BAR -- <QUX> -- MUX -- >BAZ -->
         $DATA
     },
-    /* Test number: 7 */
+    /* Test number: 9 */
     {
         "data": $DATA{ ,12}
             FOO<!---->BAZ
         $DATA,
-        "result": $DATA{ ,12}
-            <html>
-              <head>
-              <body>
-                "FOO"
-                <!--  -->
-                "BAZ"
-        $DATA
-    },
-    /* Test number: 8 */
-    {
-        "data": $DATA{ ,12}
-            FOO<!--->BAZ
-        $DATA,
-        "result": $DATA{ ,12}
-            <html>
-              <head>
-              <body>
-                "FOO"
-                <!--  -->
-                "BAZ"
-        $DATA
-    },
-    /* Test number: 9 */
-    {
-        "data": $DATA{ ,12}
-            FOO<!-->BAZ
-        $DATA,
+        "errors": [
+            {"line": 1, "col": 3, "id": "expected-doctype-but-got-chars"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -127,8 +166,51 @@
     /* Test number: 10 */
     {
         "data": $DATA{ ,12}
+            FOO<!--->BAZ
+        $DATA,
+        "errors": [
+            {"line": 1, "col": 3, "id": "expected-doctype-but-got-chars"},
+            {"line": 1, "col": 9, "id": "incorrect-comment"},
+            {"line": 1, "col": 9, "id": "abrupt-closing-of-empty-comment"}
+        ],
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                "FOO"
+                <!--  -->
+                "BAZ"
+        $DATA
+    },
+    /* Test number: 11 */
+    {
+        "data": $DATA{ ,12}
+            FOO<!-->BAZ
+        $DATA,
+        "errors": [
+            {"line": 1, "col": 3, "id": "expected-doctype-but-got-chars"},
+            {"line": 1, "col": 8, "id": "incorrect-comment"},
+            {"line": 1, "col": 8, "id": "abrupt-closing-of-empty-comment"}
+        ],
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                "FOO"
+                <!--  -->
+                "BAZ"
+        $DATA
+    },
+    /* Test number: 12 */
+    {
+        "data": $DATA{ ,12}
             <?xml version="1.0">Hi
         $DATA,
+        "errors": [
+            {"line": 1, "col": 1, "id": "expected-tag-name-but-got-question-mark"},
+            {"line": 1, "col": 22, "id": "expected-doctype-but-got-chars"},
+            {"line": 1, "col": 2, "id": "unexpected-question-mark-instead-of-tag-name"}
+        ],
         "result": $DATA{ ,12}
             <!-- ?xml version="1.0" -->
             <html>
@@ -137,11 +219,16 @@
                 "Hi"
         $DATA
     },
-    /* Test number: 11 */
+    /* Test number: 13 */
     {
         "data": $DATA{ ,12}
             <?xml version="1.0">
         $DATA,
+        "errors": [
+            {"line": 1, "col": 1, "id": "expected-tag-name-but-got-question-mark"},
+            {"line": 1, "col": 20, "id": "expected-doctype-but-got-eof"},
+            {"line": 1, "col": 2, "id": "unexpected-question-mark-instead-of-tag-name"}
+        ],
         "result": $DATA{ ,12}
             <!-- ?xml version="1.0" -->
             <html>
@@ -149,11 +236,16 @@
               <body>
         $DATA
     },
-    /* Test number: 12 */
+    /* Test number: 14 */
     {
         "data": $DATA{ ,12}
             <?xml version
         $DATA,
+        "errors": [
+            {"line": 1, "col": 1, "id": "expected-tag-name-but-got-question-mark"},
+            {"line": 1, "col": 13, "id": "expected-doctype-but-got-eof"},
+            {"line": 1, "col": 2, "id": "unexpected-question-mark-instead-of-tag-name"}
+        ],
         "result": $DATA{ ,12}
             <!-- ?xml version -->
             <html>
@@ -161,11 +253,14 @@
               <body>
         $DATA
     },
-    /* Test number: 13 */
+    /* Test number: 15 */
     {
         "data": $DATA{ ,12}
             FOO<!----->BAZ
         $DATA,
+        "errors": [
+            {"line": 1, "col": 3, "id": "expected-doctype-but-got-chars"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -175,11 +270,14 @@
                 "BAZ"
         $DATA
     },
-    /* Test number: 14 */
+    /* Test number: 16 */
     {
         "data": $DATA{ ,12}
             <html><!-- comment --><title>Comment before head</title>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 6, "id": "expected-doctype-but-got-start-tag"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <!--  comment  -->

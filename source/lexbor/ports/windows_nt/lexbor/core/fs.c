@@ -51,13 +51,22 @@ lexbor_fs_dir_read(const lxb_char_t *dirpath, lexbor_fs_dir_opt_t opt,
     file_begin = &full_path[path_len];
     free_len = (sizeof(full_path) - 1) - path_len;
 
-    if (opt == LEXBOR_FS_DIR_OPT_UNDEF)
-    {
-        h = FindFirstFile((LPCSTR)dirpath, &data);
-        if (h == INVALID_HANDLE_VALUE) {
-            return LXB_STATUS_ERROR;
+    file_begin[0] = '*';
+    file_begin[1] = '\0';
+
+    h = FindFirstFile((LPCSTR) full_path, &data);
+    if (h == INVALID_HANDLE_VALUE) {
+        if (GetLastError() == ERROR_FILE_NOT_FOUND
+            && lexbor_fs_file_type(dirpath) == LEXBOR_FS_FILE_TYPE_DIRECTORY)
+        {
+            return LXB_STATUS_OK;
         }
 
+        return LXB_STATUS_ERROR;
+    }
+
+    if (opt == LEXBOR_FS_DIR_OPT_UNDEF)
+    {
         do {
             if (opt & LEXBOR_FS_DIR_OPT_WITHOUT_HIDDEN
                 && *data.cFileName == '.')
@@ -87,11 +96,6 @@ lexbor_fs_dir_read(const lxb_char_t *dirpath, lexbor_fs_dir_opt_t opt,
         goto done;
     }
 
-    h = FindFirstFile((LPCSTR)dirpath, &data);
-    if (h == INVALID_HANDLE_VALUE) {
-        return LXB_STATUS_ERROR;
-    }
-
     do {
         if (opt & LEXBOR_FS_DIR_OPT_WITHOUT_HIDDEN
             && *data.cFileName == '.') {
@@ -104,36 +108,22 @@ lexbor_fs_dir_read(const lxb_char_t *dirpath, lexbor_fs_dir_opt_t opt,
             goto error;
         }
 
-        if ((data.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_NORMAL)) != 0) {
-            f_type = lexbor_fs_file_type((const lxb_char_t *) data.cFileName);
-
-            if (opt & LEXBOR_FS_DIR_OPT_WITHOUT_DIR
-                && f_type == LEXBOR_FS_FILE_TYPE_DIRECTORY) {
-                continue;
-            }
-
-            if (opt & LEXBOR_FS_DIR_OPT_WITHOUT_FILE
-                && f_type == LEXBOR_FS_FILE_TYPE_FILE)
-            {
-                continue;
-            }
-        }
-        else {
-            if (opt & LEXBOR_FS_DIR_OPT_WITHOUT_DIR
-                && (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == FILE_ATTRIBUTE_DIRECTORY)
-            {
-                continue;
-            }
-
-            if (opt & LEXBOR_FS_DIR_OPT_WITHOUT_FILE
-                && (data.dwFileAttributes & FILE_ATTRIBUTE_NORMAL) == FILE_ATTRIBUTE_NORMAL)
-            {
-                continue;
-            }
-        }
-
         /* +1 copy terminating null byte '\0' */
         memcpy(file_begin, data.cFileName, (d_namlen + 1));
+
+        f_type = lexbor_fs_file_type((const lxb_char_t *) full_path);
+
+        if (opt & LEXBOR_FS_DIR_OPT_WITHOUT_DIR
+            && f_type == LEXBOR_FS_FILE_TYPE_DIRECTORY)
+        {
+            continue;
+        }
+
+        if (opt & LEXBOR_FS_DIR_OPT_WITHOUT_FILE
+            && f_type == LEXBOR_FS_FILE_TYPE_FILE)
+        {
+            continue;
+        }
 
         action = callback((const lxb_char_t *) full_path,
                           (path_len + d_namlen),

@@ -1,16 +1,19 @@
 /*
- * Copyright (C) 2018 Alexander Borisov
+ * Copyright (C) 2018-2026 Alexander Borisov
  *
  * Author: Alexander Borisov <borisov@lexbor.com>
  */
 
 #include "unit/kv.h"
 
-#define LEXBOR_STR_RES_ALPHANUMERIC_CHARACTER
-#define LEXBOR_STR_RES_ALPHA_CHARACTER
-#define LEXBOR_STR_RES_MAP_NUM
-#define LEXBOR_STR_RES_MAP_HEX
-#include "lexbor/core/str_res.h"
+#ifndef LEXBOR_DISABLE_INTERNAL_EXTERN
+    LXB_EXTERN const size_t     lexbor_str_res_alphanumeric_character[256];
+    LXB_EXTERN const size_t     lexbor_str_res_alpha_character[256];
+    LXB_EXTERN const lxb_char_t lexbor_str_res_map_num[256];
+    LXB_EXTERN const lxb_char_t lexbor_str_res_map_hex[256];
+#endif
+
+#include "lexbor/encoding/encode.h"
 
 
 #define unit_kv_token_done_m(kv, data, end)                                      \
@@ -86,6 +89,18 @@ unit_kv_state_string_escape(unit_kv_t *kv,
 
 static const lxb_char_t *
 unit_kv_state_string_escape_u(unit_kv_t *kv,
+                              const lxb_char_t *data, const lxb_char_t *end);
+
+static const lxb_char_t *
+unit_kv_state_string_escape_u_low(unit_kv_t *kv,
+                                  const lxb_char_t *data, const lxb_char_t *end);
+
+static const lxb_char_t *
+unit_kv_state_string_escape_u_low_u(unit_kv_t *kv,
+                                    const lxb_char_t *data, const lxb_char_t *end);
+
+static const lxb_char_t *
+unit_kv_state_string_escape_x(unit_kv_t *kv,
                               const lxb_char_t *data, const lxb_char_t *end);
 
 //static const lxb_char_t *
@@ -664,7 +679,7 @@ unit_kv_state_data_body_end(unit_kv_t *kv,
     while (data < end) {
         if (lexbor_str_res_alphanumeric_character[*data] == LEXBOR_STR_RES_SLIP)
         {
-            if ((data - begin) != kv->var_name.length
+            if (lxb_size(data - begin) != kv->var_name.length
                 || lexbor_str_data_ncmp(kv->var_name.data, begin,
                                         kv->var_name.length) == false)
             {
@@ -860,6 +875,25 @@ unit_kv_state_string_escape(unit_kv_t *kv,
         case 0x75:
             kv->state = unit_kv_state_string_escape_u;
             kv->count = 4;
+            kv->num = 0;
+            kv->is_surrogate = false;
+
+            return (data + 1);
+
+        /* U+0055 LATIN CAPITAL LETTER U (U) */
+        case 0x55:
+            kv->state = unit_kv_state_string_escape_u;
+            kv->count = 8;
+            kv->num = 0;
+            kv->is_surrogate = false;
+
+            return (data + 1);
+
+        /* U+0078 LATIN SMALL LETTER X (x) */
+        case 0x78:
+            kv->state = unit_kv_state_string_escape_x;
+            kv->count = 2;
+            kv->num = 0;
 
             return (data + 1);
 
@@ -908,6 +942,166 @@ static const lxb_char_t *
 unit_kv_state_string_escape_u(unit_kv_t *kv,
                               const lxb_char_t *data, const lxb_char_t *end)
 {
+    int8_t length;
+    lxb_char_t *p;
+
+    /* EOF */
+    if (kv->is_eof && *data == 0x00) {
+        kv->state = kv->state_return;
+        return data;
+    }
+
+    kv->is_surrogate = false;
+
+    while (data < end) {
+        if (kv->count == 0) {
+            lexbor_str_t *str = &kv->token->value.str;
+
+            if (kv->is_surrogate != true && kv->num <= 0x007F) {
+                lexbor_str_append_one(str, kv->mraw, kv->num);
+            }
+            else {
+                if (kv->is_surrogate) {
+                    if (kv->num >= 0xDC00 && kv->num <= 0xDFFF) {
+                        kv->num = 0x10000 + (((kv->high - 0xD800) << 10)
+                                            | (kv->num - 0xDC00));
+                    }
+                    else {
+                        kv->status = LXB_STATUS_ERROR_UNEXPECTED_DATA;
+                        return end;
+                    }
+                }
+                else if (kv->num >= 0xD800 && kv->num <= 0xDBFF) {
+                    kv->is_surrogate = true;
+                    kv->high = kv->num;
+                    kv->num = 0;
+                    kv->count = 4;
+
+                    if (data + 2 >= end) {
+                        kv->state = unit_kv_state_string_escape_u_low;
+                        return data;
+                    }
+
+                    if (data[0] != '\\' || data[1] != 'u') {
+                        kv->status = LXB_STATUS_ERROR_UNEXPECTED_DATA;
+                        return end;
+                    }
+
+                    data += 2;
+                    continue;
+                }
+                else if (kv->num >= 0xDC00 && kv->num <= 0xDFFF) {
+                    kv->status = LXB_STATUS_ERROR_UNEXPECTED_DATA;
+                    return end;
+                }
+
+                p = str->data;
+                length = lxb_encoding_encode_utf_8_length((lxb_codepoint_t) kv->num);
+
+                if (length == 0) {
+                    kv->status = LXB_STATUS_ERROR_UNEXPECTED_DATA;
+                    return end;
+                }
+
+                p = lexbor_str_check_size(str, kv->mraw, length + 1);
+                if (p == NULL) {
+                    kv->status = LXB_STATUS_ERROR_MEMORY_ALLOCATION;
+                    return end;
+                }
+
+                p += str->length;
+
+                lxb_encoding_encode_utf_8_single(NULL, &p, p + length,
+                                                 (lxb_codepoint_t) kv->num);
+
+                *p = '\0';
+                str->length += length;
+            }
+
+            kv->state = kv->state_return;
+            return data;
+        }
+
+        if (lexbor_str_res_map_hex[*data] == LEXBOR_STR_RES_SLIP) {
+            kv->status = LXB_STATUS_ERROR_UNEXPECTED_DATA;
+            kv->error_pos = data;
+
+            return end;
+        }
+
+        kv->count--;
+
+        kv->num <<= 4;
+        kv->num |= lexbor_str_res_map_hex[ *data ];
+
+        data++;
+    }
+
+    return data;
+}
+
+static const lxb_char_t *
+unit_kv_state_string_escape_u_low(unit_kv_t *kv,
+                                  const lxb_char_t *data, const lxb_char_t *end)
+{
+    /* EOF */
+    if (kv->is_eof && *data == 0x00) {
+        goto failed;
+    }
+
+    if (*data != '\\') {
+        goto failed;
+    }
+
+    data += 1;
+    if (data >= end) {
+        kv->state = unit_kv_state_string_escape_u_low_u;
+        return data;
+    }
+
+    if (*data != 'u') {
+        goto failed;
+    }
+
+    kv->state = unit_kv_state_string_escape_u;
+
+    return data + 1;
+
+failed:
+
+    kv->status = LXB_STATUS_ERROR_UNEXPECTED_DATA;
+
+    return end;
+}
+
+static const lxb_char_t *
+unit_kv_state_string_escape_u_low_u(unit_kv_t *kv,
+                                    const lxb_char_t *data, const lxb_char_t *end)
+{
+    /* EOF */
+    if (kv->is_eof && *data == 0x00) {
+        goto failed;
+    }
+
+    if (*data != 'u') {
+        goto failed;
+    }
+
+    kv->state = unit_kv_state_string_escape_u;
+
+    return data + 1;
+
+failed:
+
+    kv->status = LXB_STATUS_ERROR_UNEXPECTED_DATA;
+
+    return end;
+}
+
+static const lxb_char_t *
+unit_kv_state_string_escape_x(unit_kv_t *kv,
+                              const lxb_char_t *data, const lxb_char_t *end)
+{
     /* EOF */
     if (kv->is_eof && *data == 0x00) {
         kv->state = kv->state_return;
@@ -916,16 +1110,14 @@ unit_kv_state_string_escape_u(unit_kv_t *kv,
 
     while (data < end) {
         if (kv->count == 0) {
-            lexbor_str_t *str = &kv->token->value.str;
+            if (kv->num > 0xff) {
+                kv->status = LXB_STATUS_ERROR_UNEXPECTED_DATA;
+                kv->error_pos = data;
 
-            if (kv->num <= 0x007F) {
-                lexbor_str_append_one(str, kv->mraw, kv->num);
+                return end;
             }
-            else {
-                /* 110xxxxx 10xxxxxx */
-                lexbor_str_append_one(str, kv->mraw, (0xC0 | (kv->num >> 6  )));
-                lexbor_str_append_one(str, kv->mraw, (0x80 | (kv->num & 0x3F)));
-            }
+
+            lexbor_str_append_one(&kv->token->value.str, kv->mraw, kv->num);
 
             kv->state = kv->state_return;
             return data;

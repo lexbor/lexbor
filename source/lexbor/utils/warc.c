@@ -24,7 +24,6 @@ enum {
     LXB_UTILS_WARC_STATE_HEAD_VERSION_AFTER,
     LXB_UTILS_WARC_STATE_HEAD_FIELD_NAME,
     LXB_UTILS_WARC_STATE_HEAD_FIELD_VALUE,
-    LXB_UTILS_WARC_STATE_HEAD_FIELD_VALUE_QUOTED,
     LXB_UTILS_WARC_STATE_HEAD_FIELD_VALUE_AFTER,
     LXB_UTILS_WARC_STATE_HEAD_FIELD_VALUE_WS,
     LXB_UTILS_WARC_STATE_HEAD_END,
@@ -207,7 +206,12 @@ lxb_utils_warc_parse_file(lxb_utils_warc_t *warc, FILE *fh)
         size = fread(buffer, sizeof(lxb_char_t), sizeof(buffer), fh);
         if (size != sizeof(buffer)) {
             if (feof(fh)) {
-                return lxb_utils_warc_parse(warc, &buf_ref, (buffer + size));
+                status = lxb_utils_warc_parse(warc, &buf_ref, (buffer + size));
+                if (status != LXB_STATUS_OK) {
+                    return status;
+                }
+
+                return lxb_utils_warc_parse_eof(warc);
             }
 
             return LXB_STATUS_ERROR;
@@ -218,7 +222,7 @@ lxb_utils_warc_parse_file(lxb_utils_warc_t *warc, FILE *fh)
     }
     while (status == LXB_STATUS_OK);
 
-    return lxb_utils_warc_parse_eof(warc);
+    return status;
 }
 
 lxb_status_t
@@ -269,24 +273,19 @@ lxb_utils_warc_parse_version(lxb_utils_warc_t *warc, const lxb_char_t **data,
 
     *data = p + 1;
 
-    if (str->length < 9 || str->data[(str->length - 1)] != '\r') {
+    if (str->length != 9 || str->data[(str->length - 1)] != '\r') {
         goto failed;
     }
 
     lexbor_str_length_set(str, warc->mraw, (str->length - 1));
 
     if (lexbor_str_data_ncasecmp(str->data,
-                                 (const lxb_char_t *) "warc/", 5) == false)
+                                 (const lxb_char_t *) "warc/1.0", 8) == false)
     {
         goto failed;
     }
 
-    p = str->data + 5;
-
-    warc->version.number = lexbor_conv_data_to_double(&p, 3);
-    if (warc->version.number != 1.0) {
-        goto failed;
-    }
+    warc->version.number = 1.0;
 
     warc->state = LXB_UTILS_WARC_STATE_HEAD_VERSION_AFTER;
     warc->tmp.length = 0;
@@ -337,6 +336,14 @@ lxb_utils_warc_parse_field_name(lxb_utils_warc_t *warc, const lxb_char_t **data,
 
             *data = p + 1;
 
+            if (warc->tmp.length == 0) {
+                goto failed;
+            }
+
+            if (warc->tmp.length > LXB_UTILS_WARC_MAX_HEADER_NAME) {
+                goto too_large;
+            }
+
             field = lxb_utils_warc_field_append(warc, warc->tmp.data,
                                           warc->tmp.length);
             if (field == NULL) {
@@ -363,9 +370,7 @@ lxb_utils_warc_parse_field_name(lxb_utils_warc_t *warc, const lxb_char_t **data,
         if (*p > 0x7F || lxb_utils_warc_seporators_ctl[*p] != 0x00) {
             *data = p;
 
-            warc->error = "Wrong header field name.";
-
-            return LXB_STATUS_ABORTED;
+            goto failed;
         }
     }
 
@@ -375,14 +380,24 @@ lxb_utils_warc_parse_field_name(lxb_utils_warc_t *warc, const lxb_char_t **data,
     }
 
     if (warc->tmp.length > LXB_UTILS_WARC_MAX_HEADER_NAME) {
-        warc->error = "Too large header field name.";
-
-        return LXB_STATUS_ABORTED;
+        goto too_large;
     }
 
     *data = end;
 
     return LXB_STATUS_OK;
+
+failed:
+
+    warc->error = "Wrong header field name.";
+
+    return LXB_STATUS_ABORTED;
+
+too_large:
+
+    warc->error = "Too large header field name.";
+
+    return LXB_STATUS_ABORTED;
 }
 
 lxb_inline lxb_status_t
@@ -392,22 +407,26 @@ lxb_utils_warc_parse_field_value(lxb_utils_warc_t *warc,
     const lxb_char_t *p;
     lxb_utils_warc_field_t *field = lxb_utils_warc_field_last(warc);
 
-    for (p = *data; p < end; p++) {
-        if (*p == '"') {
-            p++;
+    /* A CR at the end of the previous chunk must be followed by LF. */
+    if (field->value.length != 0
+        && field->value.data[(field->value.length - 1)] == '\r'
+        && **data != '\n')
+    {
+        goto failed;
+    }
 
-            *data = lexbor_str_append(&field->value, warc->mraw,
-                                      *data, (p - *data));
-            if (*data == NULL) {
-                *data = p - 1;
-                return LXB_STATUS_ERROR_MEMORY_ALLOCATION;
+    for (p = *data; p < end; p++) {
+        if (*p > '\r') {
+            continue;
+        }
+
+        if (*p == '\r') {
+            if (p + 1 < end && p[1] != '\n') {
+                *data = p;
+                goto failed;
             }
 
-            *data = p;
-
-            warc->state = LXB_UTILS_WARC_STATE_HEAD_FIELD_VALUE_QUOTED;
-
-            return LXB_STATUS_OK;
+            continue;
         }
 
         if (*p == '\n') {
@@ -422,19 +441,22 @@ lxb_utils_warc_parse_field_value(lxb_utils_warc_t *warc,
 
             *data = p;
 
-            if (field->value.length > 1) {
-                if (field->value.data[(field->value.length - 2)] == '\r') {
-
-                    lexbor_str_length_set(&field->value, warc->mraw,
-                                          (field->value.length - 2));
-
-                    warc->state = LXB_UTILS_WARC_STATE_HEAD_FIELD_VALUE_AFTER;
-
-                    return LXB_STATUS_OK;
-                }
+            if (field->value.length < 2
+                || field->value.data[(field->value.length - 2)] != '\r')
+            {
+                goto failed;
             }
 
-            p--;
+            lexbor_str_length_set(&field->value, warc->mraw,
+                                  (field->value.length - 2));
+
+            if (field->value.length > LXB_UTILS_WARC_MAX_HEADER_VALUE) {
+                goto too_large;
+            }
+
+            warc->state = LXB_UTILS_WARC_STATE_HEAD_FIELD_VALUE_AFTER;
+
+            return LXB_STATUS_OK;
         }
 /*
         if (*p > 0x7F || lxb_utils_warc_ctl[*p] != 0x00) {
@@ -453,91 +475,49 @@ lxb_utils_warc_parse_field_value(lxb_utils_warc_t *warc,
         return LXB_STATUS_ERROR_MEMORY_ALLOCATION;
     }
 
-    if (field->value.length > LXB_UTILS_WARC_MAX_HEADER_VALUE) {
-        warc->error = "Too large header field name.";
-
-        return LXB_STATUS_ABORTED;
+    /* The last character can be the CR of the end of the line. */
+    if (field->value.length > LXB_UTILS_WARC_MAX_HEADER_VALUE + 1) {
+        goto too_large;
     }
 
     *data = end;
 
     return LXB_STATUS_OK;
-}
 
-lxb_inline lxb_status_t
-lxb_utils_warc_parse_field_value_quoted(lxb_utils_warc_t *warc,
-                                 const lxb_char_t **data, const lxb_char_t *end)
-{
-    const lxb_char_t *p;
-    lxb_utils_warc_field_t *field = lxb_utils_warc_field_last(warc);
+failed:
 
-    for (p = *data; p < end; p++) {
-        if (*p == '"') {
-            *data = p + 1;
+    warc->error = "Wrong header field value.";
 
-            warc->state = LXB_UTILS_WARC_STATE_HEAD_FIELD_VALUE;
+    return LXB_STATUS_ABORTED;
 
-            goto done;
-        }
+too_large:
 
-        if (*p == '\\') {
-            *data = lexbor_str_append(&field->value, warc->mraw,
-                                      *data, (p - *data));
-            if (*data == NULL) {
-                *data = p;
-                return LXB_STATUS_ERROR_MEMORY_ALLOCATION;
-            }
+    warc->error = "Too large header field value.";
 
-            *data = ++p;
-        }
-    }
-
-done:
-
-    p = lexbor_str_append(&field->value, warc->mraw, *data, (end - *data));
-    if (p == NULL) {
-        *data = end;
-        return LXB_STATUS_ERROR_MEMORY_ALLOCATION;
-    }
-
-    *data = end;
-
-    return LXB_STATUS_OK;
+    return LXB_STATUS_ABORTED;
 }
 
 lxb_inline lxb_status_t
 lxb_utils_warc_parse_field_value_after(lxb_utils_warc_t *warc,
                                  const lxb_char_t **data, const lxb_char_t *end)
 {
-    const lxb_utils_warc_field_t *field = lxb_utils_warc_field_last(warc);
+    lxb_utils_warc_field_t *field;
     const lxb_char_t ch = **data;
-
-    static const lxb_char_t lxb_utils_warc_clen[] = "Content-Length";
 
     if (ch == ' ' || ch == '\t') {
         (*data)++;
 
+        field = lxb_utils_warc_field_last(warc);
+
+        if (field->value.length != 0
+            && lexbor_str_append_one(&field->value, warc->mraw, ' ') == NULL)
+        {
+            return LXB_STATUS_ERROR_MEMORY_ALLOCATION;
+        }
+
         warc->state = LXB_UTILS_WARC_STATE_HEAD_FIELD_VALUE_WS;
 
         return LXB_STATUS_OK;
-    }
-
-    /* Parse Content-Length value */
-    if (warc->content_length == 0
-        && field->name.length == (sizeof(lxb_utils_warc_clen) - 1)
-        && lexbor_str_data_ncasecmp(field->name.data, lxb_utils_warc_clen,
-                                    (sizeof(lxb_utils_warc_clen) - 1)))
-    {
-        const lxb_char_t *p = field->value.data;
-        const lxb_char_t *p_end = p + field->value.length;
-
-        warc->content_length = lexbor_conv_data_to_ulong(&p,
-                                                         field->value.length);
-        if (p != p_end) {
-            warc->error = "Wrong \"Content-Length\" value.";
-
-            return LXB_STATUS_ABORTED;
-        }
     }
 
     if (ch == '\r') {
@@ -574,6 +554,64 @@ lxb_utils_warc_parse_field_value_ws(lxb_utils_warc_t *warc,
     return LXB_STATUS_OK;
 }
 
+static lxb_status_t
+lxb_utils_warc_parse_content_length(lxb_utils_warc_t *warc)
+{
+    size_t length;
+    const lxb_char_t *p, *end;
+    const lxb_utils_warc_field_t *field, *clen;
+
+    static const lxb_char_t lxb_utils_warc_clen[] = "Content-Length";
+
+    clen = NULL;
+    length = lexbor_array_obj_length(warc->fields);
+
+    for (size_t i = 0; i < length; i++) {
+        field = lexbor_array_obj_get(warc->fields, i);
+
+        if (field->name.length == (sizeof(lxb_utils_warc_clen) - 1)
+            && lexbor_str_data_ncasecmp(field->name.data, lxb_utils_warc_clen,
+                                        (sizeof(lxb_utils_warc_clen) - 1)))
+        {
+            if (clen != NULL) {
+                warc->error = "Repeated \"Content-Length\" field.";
+
+                return LXB_STATUS_ABORTED;
+            }
+
+            clen = field;
+        }
+    }
+
+    if (clen == NULL) {
+        warc->error = "Missing \"Content-Length\" field.";
+
+        return LXB_STATUS_ABORTED;
+    }
+
+    p = clen->value.data;
+    end = p + clen->value.length;
+
+    warc->content_length = lexbor_conv_data_to_ulong(&p, clen->value.length);
+    if (p == clen->value.data) {
+        goto failed;
+    }
+
+    for (; p < end; p++) {
+        if (*p != ' ' && *p != '\t') {
+            goto failed;
+        }
+    }
+
+    return LXB_STATUS_OK;
+
+failed:
+
+    warc->error = "Wrong \"Content-Length\" value.";
+
+    return LXB_STATUS_ABORTED;
+}
+
 lxb_inline lxb_status_t
 lxb_utils_warc_parse_header_end(lxb_utils_warc_t *warc, const lxb_char_t **data,
                                 const lxb_char_t *end)
@@ -587,6 +625,11 @@ lxb_utils_warc_parse_header_end(lxb_utils_warc_t *warc, const lxb_char_t **data,
     }
 
     (*data)++;
+
+    status = lxb_utils_warc_parse_content_length(warc);
+    if (status != LXB_STATUS_OK) {
+        return status;
+    }
 
     if (warc->header_cb != NULL) {
         status = warc->header_cb(warc);
@@ -661,6 +704,10 @@ lxb_utils_warc_parse_block_after(lxb_utils_warc_t *warc,
     static const lxb_char_t lxb_utils_warc_ends[] = "\r\n\r\n";
 
     while (warc->ends < 4) {
+        if (*data == end) {
+            return LXB_STATUS_OK;
+        }
+
         if (**data != lxb_utils_warc_ends[warc->ends]) {
             warc->error = "Wrong end of block.";
 
@@ -668,10 +715,7 @@ lxb_utils_warc_parse_block_after(lxb_utils_warc_t *warc,
         }
 
         warc->ends++;
-
-        if (++(*data) == end) {
-            return LXB_STATUS_OK;
-        }
+        (*data)++;
     }
 
     if (warc->skip == false && warc->content_end_cb != NULL) {
@@ -707,10 +751,6 @@ lxb_utils_warc_parse(lxb_utils_warc_t *warc,
 
             case LXB_UTILS_WARC_STATE_HEAD_FIELD_VALUE:
                 status = lxb_utils_warc_parse_field_value(warc, data, end);
-                break;
-
-            case LXB_UTILS_WARC_STATE_HEAD_FIELD_VALUE_QUOTED:
-                status = lxb_utils_warc_parse_field_value_quoted(warc, data, end);
                 break;
 
             case LXB_UTILS_WARC_STATE_HEAD_FIELD_VALUE_AFTER:
@@ -798,7 +838,8 @@ lxb_utils_warc_header_serialize(lxb_utils_warc_t *warc, lexbor_str_t *str)
             return LXB_STATUS_ERROR_MEMORY_ALLOCATION;
         }
 
-        data = lexbor_str_append_one(str, warc->mraw, '\n');
+        data = lexbor_str_append(str, warc->mraw,
+                                 (const lxb_char_t *) "\r\n", 2);
         if (data == NULL) {
             return LXB_STATUS_ERROR_MEMORY_ALLOCATION;
         }

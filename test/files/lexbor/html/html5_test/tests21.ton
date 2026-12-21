@@ -1,10 +1,14 @@
 [
-    /* Test count: 25 */
+    /* Test count: 23 */
     /* Test number: 1 */
     {
         "data": $DATA{ ,12}
             <svg><![CDATA[foo]]>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 5, "id": "expected-doctype-but-got-start-tag"},
+            {"line": 1, "col": 20, "id": "expected-closing-tag-but-got-eof"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -18,6 +22,10 @@
         "data": $DATA{ ,12}
             <math><![CDATA[foo]]>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 6, "id": "expected-doctype-but-got-start-tag"},
+            {"line": 1, "col": 21, "id": "expected-closing-tag-but-got-eof"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -31,6 +39,12 @@
         "data": $DATA{ ,12}
             <div><![CDATA[foo]]>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 5, "id": "expected-doctype-but-got-start-tag"},
+            {"line": 1, "col": 7, "id": "expected-dashes-or-doctype"},
+            {"line": 1, "col": 20, "id": "expected-closing-tag-but-got-eof"},
+            {"line": 1, "col": 14, "id": "cdata-in-html-content"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -44,6 +58,12 @@
         "data": $DATA{ ,12}
             <svg><![CDATA[foo
         $DATA,
+        "errors": [
+            {"line": 1, "col": 5, "id": "expected-doctype-but-got-start-tag"},
+            {"line": 1, "col": 18, "id": "eof-in-cdata"},
+            {"line": 1, "col": 17, "id": "expected-closing-tag-but-got-eof"},
+            {"line": 1, "col": 18, "id": "eof-in-cdata"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -55,21 +75,30 @@
     /* Test number: 5 */
     {
         "data": $DATA{ ,12}
-            <svg><![CDATA[foo
+            <svg><![CDATA[
         $DATA,
+        "errors": [
+            {"line": 1, "col": 5, "id": "expected-doctype-but-got-start-tag"},
+            {"line": 1, "col": 15, "id": "eof-in-cdata"},
+            {"line": 1, "col": 14, "id": "expected-closing-tag-but-got-eof"},
+            {"line": 1, "col": 15, "id": "eof-in-cdata"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
               <body>
                 <svg:svg>
-                  "foo"
         $DATA
     },
     /* Test number: 6 */
     {
         "data": $DATA{ ,12}
-            <svg><![CDATA[
+            <svg><![CDATA[]]>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 5, "id": "expected-doctype-but-got-start-tag"},
+            {"line": 1, "col": 17, "id": "expected-closing-tag-but-got-eof"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -80,46 +109,31 @@
     /* Test number: 7 */
     {
         "data": $DATA{ ,12}
-            <svg><![CDATA[]]>
+            <svg><![CDATA[]] >]]>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 5, "id": "expected-doctype-but-got-start-tag"},
+            {"line": 1, "col": 21, "id": "expected-closing-tag-but-got-eof"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
               <body>
                 <svg:svg>
+                  "]] >"
         $DATA
     },
     /* Test number: 8 */
     {
         "data": $DATA{ ,12}
-            <svg><![CDATA[]] >]]>
-        $DATA,
-        "result": $DATA{ ,12}
-            <html>
-              <head>
-              <body>
-                <svg:svg>
-                  "]] >"
-        $DATA
-    },
-    /* Test number: 9 */
-    {
-        "data": $DATA{ ,12}
-            <svg><![CDATA[]] >]]>
-        $DATA,
-        "result": $DATA{ ,12}
-            <html>
-              <head>
-              <body>
-                <svg:svg>
-                  "]] >"
-        $DATA
-    },
-    /* Test number: 10 */
-    {
-        "data": $DATA{ ,12}
             <svg><![CDATA[]]
         $DATA,
+        "errors": [
+            {"line": 1, "col": 5, "id": "expected-doctype-but-got-start-tag"},
+            {"line": 1, "col": 17, "id": "eof-in-cdata"},
+            {"line": 1, "col": 16, "id": "expected-closing-tag-but-got-eof"},
+            {"line": 1, "col": 17, "id": "eof-in-cdata"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -128,11 +142,17 @@
                   "]]"
         $DATA
     },
-    /* Test number: 11 */
+    /* Test number: 9 */
     {
         "data": $DATA{ ,12}
             <svg><![CDATA[]
         $DATA,
+        "errors": [
+            {"line": 1, "col": 5, "id": "expected-doctype-but-got-start-tag"},
+            {"line": 1, "col": 16, "id": "eof-in-cdata"},
+            {"line": 1, "col": 15, "id": "expected-closing-tag-but-got-eof"},
+            {"line": 1, "col": 16, "id": "eof-in-cdata"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -141,11 +161,17 @@
                   "]"
         $DATA
     },
-    /* Test number: 12 */
+    /* Test number: 10 */
     {
         "data": $DATA{ ,12}
             <svg><![CDATA[]>a
         $DATA,
+        "errors": [
+            {"line": 1, "col": 5, "id": "expected-doctype-but-got-start-tag"},
+            {"line": 1, "col": 16, "id": "eof-in-cdata"},
+            {"line": 1, "col": 17, "id": "expected-closing-tag-but-got-eof"},
+            {"line": 1, "col": 18, "id": "eof-in-cdata"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -154,11 +180,14 @@
                   "]>a"
         $DATA
     },
-    /* Test number: 13 */
+    /* Test number: 11 */
     {
         "data": $DATA{ ,12}
             <!DOCTYPE html><svg><![CDATA[foo]]]>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 36, "id": "expected-closing-tag-but-got-eof"}
+        ],
         "result": $DATA{ ,12}
             <!DOCTYPE html>
             <html>
@@ -168,11 +197,14 @@
                   "foo]"
         $DATA
     },
-    /* Test number: 14 */
+    /* Test number: 12 */
     {
         "data": $DATA{ ,12}
             <!DOCTYPE html><svg><![CDATA[foo]]]]>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 37, "id": "expected-closing-tag-but-got-eof"}
+        ],
         "result": $DATA{ ,12}
             <!DOCTYPE html>
             <html>
@@ -182,11 +214,14 @@
                   "foo]]"
         $DATA
     },
-    /* Test number: 15 */
+    /* Test number: 13 */
     {
         "data": $DATA{ ,12}
             <!DOCTYPE html><svg><![CDATA[foo]]]]]>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 38, "id": "expected-closing-tag-but-got-eof"}
+        ],
         "result": $DATA{ ,12}
             <!DOCTYPE html>
             <html>
@@ -196,11 +231,17 @@
                   "foo]]]"
         $DATA
     },
-    /* Test number: 16 */
+    /* Test number: 14 */
     {
         "data": $DATA{ ,12}
             <svg><foreignObject><div><![CDATA[foo]]>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 5, "id": "expected-doctype-but-got-start-tag"},
+            {"line": 1, "col": 27, "id": "expected-dashes-or-doctype"},
+            {"line": 1, "col": 40, "id": "expected-closing-tag-but-got-eof"},
+            {"line": 1, "col": 34, "id": "cdata-in-html-content"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -211,11 +252,15 @@
                       <!-- [CDATA[foo]] -->
         $DATA
     },
-    /* Test number: 17 */
+    /* Test number: 15 */
     {
         "data": $DATA{ ,12}
             <svg><![CDATA[<svg>]]>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 5, "id": "expected-doctype-but-got-start-tag"},
+            {"line": 1, "col": 22, "id": "expected-closing-tag-but-got-eof"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -224,11 +269,53 @@
                   "<svg>"
         $DATA
     },
-    /* Test number: 18 */
+    /* Test number: 16 */
     {
         "data": $DATA{ ,12}
             <svg><![CDATA[</svg>a]]>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 5, "id": "expected-doctype-but-got-start-tag"},
+            {"line": 1, "col": 24, "id": "expected-closing-tag-but-got-eof"}
+        ],
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <svg:svg>
+                  "</svg>a"
+        $DATA
+    },
+    /* Test number: 17 */
+    {
+        "data": $DATA{ ,12}
+            <svg><![CDATA[<svg>a
+        $DATA,
+        "errors": [
+            {"line": 1, "col": 5, "id": "expected-doctype-but-got-start-tag"},
+            {"line": 1, "col": 21, "id": "eof-in-cdata"},
+            {"line": 1, "col": 20, "id": "expected-closing-tag-but-got-eof"},
+            {"line": 1, "col": 21, "id": "eof-in-cdata"}
+        ],
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <svg:svg>
+                  "<svg>a"
+        $DATA
+    },
+    /* Test number: 18 */
+    {
+        "data": $DATA{ ,12}
+            <svg><![CDATA[</svg>a
+        $DATA,
+        "errors": [
+            {"line": 1, "col": 5, "id": "expected-doctype-but-got-start-tag"},
+            {"line": 1, "col": 22, "id": "eof-in-cdata"},
+            {"line": 1, "col": 21, "id": "expected-closing-tag-but-got-eof"},
+            {"line": 1, "col": 22, "id": "eof-in-cdata"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -240,34 +327,12 @@
     /* Test number: 19 */
     {
         "data": $DATA{ ,12}
-            <svg><![CDATA[<svg>a
-        $DATA,
-        "result": $DATA{ ,12}
-            <html>
-              <head>
-              <body>
-                <svg:svg>
-                  "<svg>a"
-        $DATA
-    },
-    /* Test number: 20 */
-    {
-        "data": $DATA{ ,12}
-            <svg><![CDATA[</svg>a
-        $DATA,
-        "result": $DATA{ ,12}
-            <html>
-              <head>
-              <body>
-                <svg:svg>
-                  "</svg>a"
-        $DATA
-    },
-    /* Test number: 21 */
-    {
-        "data": $DATA{ ,12}
             <svg><![CDATA[<svg>]]><path>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 5, "id": "expected-doctype-but-got-start-tag"},
+            {"line": 1, "col": 28, "id": "expected-closing-tag-but-got-eof"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -277,11 +342,17 @@
                   <svg:path>
         $DATA
     },
-    /* Test number: 22 */
+    /* Test number: 20 */
     {
         "data": $DATA{ ,12}
             <svg><![CDATA[<svg>]]></path>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 5, "id": "expected-doctype-but-got-start-tag"},
+            {"line": 1, "col": 29, "id": "unexpected-end-tag"},
+            {"line": 1, "col": 29, "id": "unexpected-end-tag"},
+            {"line": 1, "col": 29, "id": "expected-closing-tag-but-got-eof"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -290,11 +361,15 @@
                   "<svg>"
         $DATA
     },
-    /* Test number: 23 */
+    /* Test number: 21 */
     {
         "data": $DATA{ ,12}
             <svg><![CDATA[<svg>]]><!--path-->
         $DATA,
+        "errors": [
+            {"line": 1, "col": 5, "id": "expected-doctype-but-got-start-tag"},
+            {"line": 1, "col": 33, "id": "expected-closing-tag-but-got-eof"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -304,11 +379,15 @@
                   <!-- path -->
         $DATA
     },
-    /* Test number: 24 */
+    /* Test number: 22 */
     {
         "data": $DATA{ ,12}
             <svg><![CDATA[<svg>]]>path
         $DATA,
+        "errors": [
+            {"line": 1, "col": 5, "id": "expected-doctype-but-got-start-tag"},
+            {"line": 1, "col": 26, "id": "expected-closing-tag-but-got-eof"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -317,11 +396,15 @@
                   "<svg>path"
         $DATA
     },
-    /* Test number: 25 */
+    /* Test number: 23 */
     {
         "data": $DATA{ ,12}
             <svg><![CDATA[<!--svg-->]]>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 5, "id": "expected-doctype-but-got-start-tag"},
+            {"line": 1, "col": 27, "id": "expected-closing-tag-but-got-eof"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>

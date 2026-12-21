@@ -1,5 +1,5 @@
 [
-    /* Test count: 87 */
+    /* Test count: 95 */
     /* 1 */
     {
         "data": "1",
@@ -373,25 +373,21 @@
     {
         "data": "--",
         "tokens": [
-            {"type": "delim", "value": "-", "length": 1},
-            {"type": "delim", "value": "-", "length": 1}
+            {"type": "ident", "value": "--", "length": 2}
         ]
     },
     /* 53 */
     {
         "data": "-\\",
         "tokens": [
-            {"type": "delim", "value": "-", "length": 1},
-            {"type": "delim", "value": "\\", "length": 1}
+            {"type": "ident", "value": "-\uFFFD", "length": 2}
         ]
     },
     /* 54 */
     {
         "data": "--\\",
         "tokens": [
-            {"type": "delim", "value": "-", "length": 1},
-            {"type": "delim", "value": "-", "length": 1},
-            {"type": "delim", "value": "\\", "length": 1}
+            {"type": "ident", "value": "--\uFFFD", "length": 3}
         ]
     },
     /* 55 */
@@ -634,8 +630,7 @@
     {
         "data": "--1F",
         "tokens": [
-            {"type": "delim", "value": "-", "length": 1},
-            {"type": "dimension", "value": "-1F", "length": 3}
+            {"type": "ident", "value": "--1F", "length": 4}
         ]
     },
     /* 86 */
@@ -658,8 +653,56 @@
         "data": "-3-2-d\\",
         "tokens": [
             {"type": "number", "value": "-3", "length": 2},
-            {"type": "dimension", "value": "-2-d", "length": 4},
-            {"type": "delim", "value": "\\", "length": 1}
+            {"type": "dimension", "value": "-2-d\uFFFD", "length": 5}
+        ]
+    },
+    /* 89 */
+    {
+        "data": "1e+1",
+        "tokens": [
+            {"type": "number", "value": "10", "length": 4},
+        ]
+    },
+    /* 90 */
+    {
+        "data": "1e+2",
+        "tokens": [
+            {"type": "number", "value": "100", "length": 4},
+        ]
+    },
+    /* 91 */
+    {
+        "data": "1e-1",
+        "tokens": [
+            {"type": "number", "value": "0.1", "length": 4},
+        ]
+    },
+    /* 92 */
+    {
+        "data": "1e-2",
+        "tokens": [
+            {"type": "number", "value": "0.01", "length": 4},
+        ]
+    },
+    /* 93 */
+    {
+        "data": "1e999999999999999999999",
+        "tokens": [
+            {"type": "number", "value": "1.797693134862316e+308", "length": 23},
+        ]
+    },
+    /* 94 */
+    {
+        "data": "0.000000001e-2147483639",
+        "tokens": [
+            {"type": "number", "value": "0", "length": 23},
+        ]
+    },
+    /* 95 */
+    {
+        "data": "1000000000e2147483639",
+        "tokens": [
+            {"type": "number", "value": "1.797693134862316e+308", "length": 21},
         ]
     }
 ]

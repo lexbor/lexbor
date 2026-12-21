@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2018-2021 Alexander Borisov
+ * Copyright (C) 2018-2026 Alexander Borisov
  *
  * Author: Alexander Borisov <borisov@lexbor.com>
  */
@@ -12,6 +12,26 @@
 #include "lexbor/dom/interfaces/cdata_section.h"
 #include "lexbor/dom/interfaces/cdata_section.h"
 #include "lexbor/dom/interfaces/processing_instruction.h"
+
+
+const lxb_tag_data_t *
+lxb_tag_append_lower(lexbor_hash_t *hash,
+                     const lxb_char_t *name, size_t length);
+
+
+static const lxb_dom_document_mutation_cb_t lxb_dom_document_mutation_cbs =
+{
+    .inserted = NULL, .removed = NULL, .moved = NULL,.destroy = NULL,
+    .children_changed = NULL, .connected = NULL
+};
+
+static const lxb_dom_document_attr_mutation_cb_t lxb_dom_document_attr_mutation_cbs =
+{
+    .change = NULL,
+    .append = NULL,
+    .remove = NULL,
+    .replace = NULL
+};
 
 
 lxb_dom_document_t *
@@ -87,10 +107,6 @@ lxb_dom_document_init(lxb_dom_document_t *document, lxb_dom_document_t *owner,
     document->clone_interface = clone_interface;
     document->destroy_interface = destroy_interface;
 
-    document->ev_insert = NULL;
-    document->ev_remove = NULL;
-    document->ev_destroy = NULL;
-
     node = lxb_dom_interface_node(document);
 
     node->type = LXB_DOM_NODE_TYPE_DOCUMENT;
@@ -108,6 +124,10 @@ lxb_dom_document_init(lxb_dom_document_t *document, lxb_dom_document_t *owner,
         document->user = owner->user;
         document->scripting = owner->scripting;
         document->compat_mode = owner->compat_mode;
+        document->css = owner->css;
+        document->mutation = owner->mutation;
+        document->attr_mutation = owner->attr_mutation;
+        document->options = owner->options;
 
         document->tags_inherited = true;
         document->ns_inherited = true;
@@ -116,6 +136,17 @@ lxb_dom_document_init(lxb_dom_document_t *document, lxb_dom_document_t *owner,
 
         return LXB_STATUS_OK;
     }
+
+    document->css = NULL;
+    document->mutation = &lxb_dom_document_mutation_cbs;
+    document->attr_mutation = &lxb_dom_document_attr_mutation_cbs;
+    document->options = LXB_DOM_DOCUMENT_OPT_UNDEF;
+
+    /*
+     * Set before the allocations: lxb_dom_document_destroy() frees a document
+     * that owns itself, and dereferences the owner of any other.
+     */
+    node->owner_document = document;
 
     /* For nodes */
     document->mraw = lexbor_mraw_create();
@@ -159,18 +190,17 @@ lxb_dom_document_init(lxb_dom_document_t *document, lxb_dom_document_t *owner,
         goto failed;
     }
 
-    node->owner_document = document;
-
     return LXB_STATUS_OK;
 
 failed:
 
-    lexbor_mraw_destroy(document->mraw, true);
-    lexbor_mraw_destroy(document->text, true);
-    lexbor_hash_destroy(document->tags, true);
-    lexbor_hash_destroy(document->ns, true);
-    lexbor_hash_destroy(document->attrs, true);
-    lexbor_hash_destroy(document->prefix, true);
+    /* Reset, so that lxb_dom_document_destroy() does not free them again. */
+    document->mraw = lexbor_mraw_destroy(document->mraw, true);
+    document->text = lexbor_mraw_destroy(document->text, true);
+    document->tags = lexbor_hash_destroy(document->tags, true);
+    document->ns = lexbor_hash_destroy(document->ns, true);
+    document->attrs = lexbor_hash_destroy(document->attrs, true);
+    document->prefix = lexbor_hash_destroy(document->prefix, true);
 
     return LXB_STATUS_ERROR;
 }
@@ -221,6 +251,20 @@ lxb_dom_document_destroy(lxb_dom_document_t *document)
 }
 
 void
+lxb_dom_document_mutation_init(lxb_dom_document_t *document)
+{
+    document->mutation = &lxb_dom_document_mutation_cbs;
+    document->attr_mutation = &lxb_dom_document_attr_mutation_cbs;
+}
+
+void
+lxb_dom_document_mutation_erase(lxb_dom_document_t *document)
+{
+    document->mutation = &lxb_dom_document_mutation_cbs;
+    document->attr_mutation = &lxb_dom_document_attr_mutation_cbs;
+}
+
+void
 lxb_dom_document_attach_doctype(lxb_dom_document_t *document,
                                 lxb_dom_document_type_t *doctype)
 {
@@ -243,8 +287,16 @@ lxb_dom_document_create_element(lxb_dom_document_t *document,
 
     const lxb_char_t *ns_link;
     size_t ns_len;
+    const lxb_tag_data_t *tag_data;
 
     if (document->type == LXB_DOM_DOCUMENT_DTYPE_HTML) {
+        tag_data = lxb_tag_append_lower(document->tags, local_name, lname_len);
+        if (tag_data == NULL) {
+            return NULL;
+        }
+
+        local_name = lexbor_hash_entry_str(&tag_data->entry);
+
         ns_link = (const lxb_char_t *) "http://www.w3.org/1999/xhtml";
 
         /* FIXME: he will get len at the compilation stage?!? */
@@ -476,6 +528,12 @@ lxb_dom_document_import_node(lxb_dom_document_t *doc, lxb_dom_node_t *node,
     return new;
 }
 
+void
+lxb_dom_document_set_default_node_cb(lxb_dom_document_t *document)
+{
+    document->mutation = &lxb_dom_document_mutation_cbs;
+}
+
 
 /*
  * No inline functions for ABI.
@@ -537,4 +595,17 @@ lxb_dom_document_scripting_set_noi(lxb_dom_document_t *document,
                                    bool scripting)
 {
     lxb_dom_document_scripting_set(document, scripting);
+}
+
+void
+lxb_dom_document_opt_set_noi(lxb_dom_document_t *document,
+                              lxb_dom_document_opt_t opt)
+{
+    lxb_dom_document_opt_set(document, opt);
+}
+
+lxb_dom_document_opt_t
+lxb_dom_document_opt_noi(lxb_dom_document_t *document)
+{
+    return lxb_dom_document_opt(document);
 }

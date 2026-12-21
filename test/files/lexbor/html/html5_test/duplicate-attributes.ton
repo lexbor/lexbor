@@ -1,0 +1,170 @@
+[
+    /* Test count: 14 */
+    /* Test number: 1 */
+    {
+        "data": $DATA{ ,12}
+            <svg xmlns="a" xmlns="b">
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <svg:svg xmlns="a">
+        $DATA
+    },
+    /* Test number: 2 */
+    {
+        "data": $DATA{ ,12}
+            <math xmlns="a" xmlns="b">
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <math:math xmlns="a">
+        $DATA
+    },
+    /* Test number: 3 */
+    {
+        "data": $DATA{ ,12}
+            <svg XMLNS="a" xmlns="b" XmLnS="c">
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <svg:svg xmlns="a">
+        $DATA
+    },
+    /* Test number: 4 */
+    {
+        "data": $DATA{ ,12}
+            <svg xmlns="a" id="b" xmlns="c" class="d">
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <svg:svg xmlns="a" id="b" class="d">
+        $DATA
+    },
+    /* Test number: 5 */
+    {
+        "data": $DATA{ ,12}
+            <svg><g xmlns="a" xmlns="b"></g></svg>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <svg:svg>
+                  <svg:g xmlns="a">
+        $DATA
+    },
+    /* Test number: 6 */
+    {
+        "data": $DATA{ ,12}
+            <math><mi xmlns="a" xmlns="b"></mi></math>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <math:math>
+                  <math:mi xmlns="a">
+        $DATA
+    },
+    /* Test number: 7 */
+    {
+        "data": $DATA{ ,12}
+            <g xmlns="a" xmlns="b"></g>
+        $DATA,
+        "fragment": {"tag": "svg", "ns": "svg"},
+        "result": $DATA{ ,12}
+            <svg:g xmlns="a">
+        $DATA
+    },
+    /* Test number: 8 */
+    {
+        "data": $DATA{ ,12}
+            <svg xmlns:xlink="a" xmlns:xlink="b">
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <svg:svg xmlns:xlink="a">
+        $DATA
+    },
+    /* Test number: 9 */
+    {
+        "data": $DATA{ ,12}
+            <math xml:lang="a" xml:lang="b">
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <math:math xml:lang="a">
+        $DATA
+    },
+    /* Test number: 10 */
+    {
+        "data": $DATA{ ,12}
+            <svg viewbox="a" viewBox="b">
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <svg:svg viewBox="a">
+        $DATA
+    },
+    /* Test number: 11 */
+    {
+        "data": $DATA{ ,12}
+            <math definitionurl="a" definitionURL="b">
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <math:math definitionURL="a">
+        $DATA
+    },
+    /* Test number: 12 */
+    {
+        "data": $DATA{ ,12}
+            <svg xmlns="a" xlink:href="b" href="c" xmlns="d" href="e">
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <svg:svg xmlns="a" xlink:href="b" href="c">
+        $DATA
+    },
+    /* Test number: 13 */
+    {
+        "data": $DATA{ ,12}
+            <div xmlns="a" xmlns="b">
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <div xmlns="a">
+        $DATA
+    },
+    /* Test number: 14 */
+    {
+        "data": $DATA{ ,12}
+            <body xmlns="a"><body xmlns="b" xmlns="c" id="d">
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body xmlns="a" id="d">
+        $DATA
+    }
+]

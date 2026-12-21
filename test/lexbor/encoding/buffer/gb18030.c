@@ -188,6 +188,250 @@ TEST_BEGIN(decode_prepend)
 }
 TEST_END
 
+TEST_BEGIN(decode_buffer_check_invalid_third)
+{
+    lxb_status_t status;
+    const lxb_encoding_data_t *enc_data;
+    lxb_encoding_decode_t dectx;
+    const lxb_char_t *data;
+    lxb_codepoint_t resume[4];
+    lxb_codepoint_t rp_cp = LXB_ENCODING_REPLACEMENT_CODEPOINT;
+
+    static const lxb_char_t invalid_third[] = {0x81, 0x31, 0x20};
+
+    enc_data = lxb_encoding_data(LXB_ENCODING_GB18030);
+    test_ne(enc_data, NULL);
+
+    {
+        struct {
+            lxb_codepoint_t out[1];
+            lxb_codepoint_t canary;
+        } storage = {{0}, 0xA5A5A5A5};
+
+        data = invalid_third;
+
+        status = lxb_encoding_decode_init(&dectx, enc_data, storage.out, 1);
+        test_eq(status, LXB_STATUS_OK);
+
+        status = lxb_encoding_decode_replace_set(&dectx,
+              LXB_ENCODING_REPLACEMENT_BUFFER, LXB_ENCODING_REPLACEMENT_BUFFER_LEN);
+        test_eq(status, LXB_STATUS_OK);
+
+        status = enc_data->decode(&dectx, &data,
+                                  invalid_third + sizeof(invalid_third));
+        test_eq(status, LXB_STATUS_SMALL_BUFFER);
+        test_eq_size(lxb_encoding_decode_buf_used(&dectx), 1);
+        test_eq(storage.out[0], rp_cp);
+        test_eq(storage.canary, 0xA5A5A5A5);
+        test_eq_size((size_t) (data - invalid_third), 2);
+
+        memset(resume, 0, sizeof(resume));
+        lxb_encoding_decode_buf_set(&dectx, resume,
+                                    sizeof(resume) / sizeof(lxb_codepoint_t));
+
+        status = enc_data->decode(&dectx, &data,
+                                  invalid_third + sizeof(invalid_third));
+        test_eq(status, LXB_STATUS_OK);
+        test_eq_size(lxb_encoding_decode_buf_used(&dectx), 2);
+        test_eq(resume[0], 0x31);
+        test_eq(resume[1], 0x20);
+    }
+}
+TEST_END
+
+TEST_BEGIN(decode_buffer_check_invalid_fourth)
+{
+    lxb_status_t status;
+    const lxb_encoding_data_t *enc_data;
+    lxb_encoding_decode_t dectx;
+    const lxb_char_t *data;
+    lxb_codepoint_t resume[4];
+    lxb_codepoint_t rp_cp = LXB_ENCODING_REPLACEMENT_CODEPOINT;
+
+    static const lxb_char_t invalid_fourth[] = {0x81, 0x30, 0x81, 0x20};
+
+    struct {
+        lxb_codepoint_t out[1];
+        lxb_codepoint_t canary;
+    } storage = {{0}, 0xA5A5A5A5};
+
+    enc_data = lxb_encoding_data(LXB_ENCODING_GB18030);
+    test_ne(enc_data, NULL);
+
+    data = invalid_fourth;
+
+    status = lxb_encoding_decode_init(&dectx, enc_data, storage.out, 1);
+    test_eq(status, LXB_STATUS_OK);
+
+    status = lxb_encoding_decode_replace_set(&dectx,
+          LXB_ENCODING_REPLACEMENT_BUFFER, LXB_ENCODING_REPLACEMENT_BUFFER_LEN);
+    test_eq(status, LXB_STATUS_OK);
+
+    status = enc_data->decode(&dectx, &data,
+                              invalid_fourth + sizeof(invalid_fourth));
+    test_eq(status, LXB_STATUS_SMALL_BUFFER);
+    test_eq_size(lxb_encoding_decode_buf_used(&dectx), 1);
+    test_eq(storage.out[0], rp_cp);
+    test_eq(storage.canary, 0xA5A5A5A5);
+    test_eq_size((size_t) (data - invalid_fourth), 3);
+
+    memset(resume, 0, sizeof(resume));
+    lxb_encoding_decode_buf_set(&dectx, resume,
+                                sizeof(resume) / sizeof(lxb_codepoint_t));
+
+    status = enc_data->decode(&dectx, &data,
+                              invalid_fourth + sizeof(invalid_fourth));
+    test_eq(status, LXB_STATUS_OK);
+    test_eq_size(lxb_encoding_decode_buf_used(&dectx), 3);
+    test_eq(resume[0], 0x30);
+    test_eq(resume[1], rp_cp);
+    test_eq(resume[2], 0x20);
+}
+TEST_END
+
+TEST_BEGIN(decode_buffer_check_invalid_fourth_resume)
+{
+    lxb_status_t status;
+    const lxb_encoding_data_t *enc_data;
+    lxb_encoding_decode_t dectx;
+    const lxb_char_t *data;
+    lxb_codepoint_t resume[4];
+    lxb_codepoint_t rp_cp = LXB_ENCODING_REPLACEMENT_CODEPOINT;
+
+    static const lxb_char_t invalid_fourth[] = {0x81, 0x30, 0x81, 0x20};
+
+    struct {
+        lxb_codepoint_t out[2];
+        lxb_codepoint_t canary;
+    } storage = {{0}, 0xA5A5A5A5};
+
+    enc_data = lxb_encoding_data(LXB_ENCODING_GB18030);
+    test_ne(enc_data, NULL);
+
+    data = invalid_fourth;
+
+    status = lxb_encoding_decode_init(&dectx, enc_data, storage.out, 2);
+    test_eq(status, LXB_STATUS_OK);
+
+    status = lxb_encoding_decode_replace_set(&dectx,
+          LXB_ENCODING_REPLACEMENT_BUFFER, LXB_ENCODING_REPLACEMENT_BUFFER_LEN);
+    test_eq(status, LXB_STATUS_OK);
+
+    status = enc_data->decode(&dectx, &data,
+                              invalid_fourth + sizeof(invalid_fourth));
+    test_eq(status, LXB_STATUS_SMALL_BUFFER);
+    test_eq_size(lxb_encoding_decode_buf_used(&dectx), 2);
+    test_eq(storage.out[0], rp_cp);
+    test_eq(storage.out[1], 0x30);
+    test_eq(storage.canary, 0xA5A5A5A5);
+    test_eq_size((size_t) (data - invalid_fourth), 3);
+
+    memset(resume, 0, sizeof(resume));
+    lxb_encoding_decode_buf_set(&dectx, resume,
+                                sizeof(resume) / sizeof(lxb_codepoint_t));
+
+    status = enc_data->decode(&dectx, &data,
+                              invalid_fourth + sizeof(invalid_fourth));
+    test_eq(status, LXB_STATUS_OK);
+    test_eq_size(lxb_encoding_decode_buf_used(&dectx), 2);
+    test_eq(resume[0], rp_cp);
+    test_eq(resume[1], 0x20);
+}
+TEST_END
+
+TEST_BEGIN(decode_chunks_after_invalid_fourth)
+{
+    lxb_status_t status;
+    const lxb_encoding_data_t *enc_data;
+    lxb_encoding_decode_t dectx;
+    const lxb_char_t *data;
+    lxb_codepoint_t rp_cp;
+    lxb_codepoint_t out[8];
+
+    static const lxb_char_t chunk_first[] = {0x81, 0x30, 0x81, 0x20,
+                                             0x81, 0x37, 0x81};
+
+    static const lxb_char_t chunk_second[] = {0x31};
+
+    rp_cp = LXB_ENCODING_REPLACEMENT_CODEPOINT;
+    enc_data = lxb_encoding_data(LXB_ENCODING_GB18030);
+
+    status = lxb_encoding_decode_init(&dectx, enc_data, out,
+                                      sizeof(out) / sizeof(lxb_codepoint_t));
+    test_eq(status, LXB_STATUS_OK);
+
+    status = lxb_encoding_decode_replace_set(&dectx,
+          LXB_ENCODING_REPLACEMENT_BUFFER, LXB_ENCODING_REPLACEMENT_BUFFER_LEN);
+    test_eq(status, LXB_STATUS_OK);
+
+    data = chunk_first;
+
+    status = enc_data->decode(&dectx, &data,
+                              chunk_first + sizeof(chunk_first));
+    test_eq(status, LXB_STATUS_CONTINUE);
+
+    data = chunk_second;
+
+    status = enc_data->decode(&dectx, &data,
+                              chunk_second + sizeof(chunk_second));
+    test_eq(status, LXB_STATUS_OK);
+
+    status = lxb_encoding_decode_finish(&dectx);
+    test_eq(status, LXB_STATUS_OK);
+
+    test_eq_size(lxb_encoding_decode_buf_used(&dectx), 5);
+    test_eq(out[0], rp_cp);
+    test_eq(out[1], 0x30);
+    test_eq(out[2], rp_cp);
+    test_eq(out[3], 0x20);
+    test_eq(out[4], 0x23ED);
+}
+TEST_END
+
+TEST_BEGIN(decode_buffer_check_four_byte_no_code_point)
+{
+    lxb_status_t status;
+    const lxb_encoding_data_t *enc_data;
+    lxb_encoding_decode_t dectx;
+    const lxb_char_t *data;
+    lxb_codepoint_t out[2];
+
+    static const lxb_codepoint_t replace[] = {0xFFFD, 0x3F};
+    static const lxb_char_t no_code_point[] = {0x41, 0xFE, 0x39, 0xFE, 0x39};
+
+    enc_data = lxb_encoding_data(LXB_ENCODING_GB18030);
+
+    data = no_code_point;
+
+    status = lxb_encoding_decode_init(&dectx, enc_data, out, 2);
+    test_eq(status, LXB_STATUS_OK);
+
+    status = lxb_encoding_decode_replace_set(&dectx, replace, 2);
+    test_eq(status, LXB_STATUS_OK);
+
+    status = enc_data->decode(&dectx, &data,
+                              no_code_point + sizeof(no_code_point));
+    test_eq(status, LXB_STATUS_SMALL_BUFFER);
+    test_eq_size(lxb_encoding_decode_buf_used(&dectx), 1);
+    test_eq(out[0], 0x41);
+
+    lxb_encoding_decode_buf_used_set(&dectx, 0);
+
+    status = enc_data->decode(&dectx, &data,
+                              no_code_point + sizeof(no_code_point));
+    test_eq(status, LXB_STATUS_OK);
+    test_eq_size(lxb_encoding_decode_buf_used(&dectx), 2);
+    test_eq(out[0], 0xFFFD);
+    test_eq(out[1], 0x3F);
+
+    lxb_encoding_decode_buf_used_set(&dectx, 0);
+
+    status = lxb_encoding_decode_finish(&dectx);
+    test_eq(status, LXB_STATUS_OK);
+    test_eq_size(lxb_encoding_decode_buf_used(&dectx), 0);
+}
+TEST_END
+
 TEST_BEGIN(decode_map)
 {
     size_t line;
@@ -288,6 +532,11 @@ main(int argc, const char * argv[])
 
     TEST_ADD(decode);
     TEST_ADD(decode_prepend);
+    TEST_ADD(decode_buffer_check_invalid_third);
+    TEST_ADD(decode_buffer_check_invalid_fourth);
+    TEST_ADD(decode_buffer_check_invalid_fourth_resume);
+    TEST_ADD(decode_chunks_after_invalid_fourth);
+    TEST_ADD(decode_buffer_check_four_byte_no_code_point);
     TEST_ADD(decode_map);
     TEST_ADD(encode_map);
     TEST_ADD(encode_buffer_check);

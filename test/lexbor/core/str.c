@@ -390,14 +390,44 @@ TEST_END
 
 TEST_BEGIN(destroy_stack)
 {
+    const lxb_char_t *cat = (lxb_char_t *) "Cat";
+    size_t cat_size = strlen((const char *) cat);
+
     lexbor_mraw_t *mraw;
     TEST_CALL_ARGS(test_make_mraw, &mraw);
 
     lexbor_str_t str;
     test_ne(lexbor_str_init(&str, mraw, 128), NULL);
+    lexbor_str_append(&str, mraw, cat, cat_size);
+    test_eq(str.length, 3);
 
     test_eq(lexbor_str_destroy(&str, mraw, false), &str);
+    test_eq(str.length, 0);
     TEST_CALL_ARGS(test_destroy_mraw, &mraw);
+}
+TEST_END
+
+TEST_BEGIN(data_ncmp_first)
+{
+    const lxb_char_t *pos;
+    const lxb_char_t *markup = (const lxb_char_t *) "[CDATA[";
+
+    pos = lexbor_str_data_ncmp_first(markup, (const lxb_char_t *) "", 0);
+    test_eq(pos, markup);
+
+    pos = lexbor_str_data_ncmp_first(markup, (const lxb_char_t *) "[CD", 3);
+    test_eq(pos, markup + 3);
+
+    pos = lexbor_str_data_ncmp_first(markup,
+                                     (const lxb_char_t *) "[CDATA[x", 8);
+    test_eq(pos, markup + 7);
+    test_eq(*pos, '\0');
+
+    pos = lexbor_str_data_ncmp_first(markup, (const lxb_char_t *) "[cd", 3);
+    test_eq(pos, NULL);
+
+    pos = lexbor_str_data_ncmp_first(markup, (const lxb_char_t *) "[CDATa", 6);
+    test_eq(pos, NULL);
 }
 TEST_END
 
@@ -421,6 +451,7 @@ main(int argc, const char * argv[])
     TEST_ADD(clean);
     TEST_ADD(destroy);
     TEST_ADD(destroy_stack);
+    TEST_ADD(data_ncmp_first);
 
     TEST_RUN("lexbor/core/str");
     TEST_RELEASE();

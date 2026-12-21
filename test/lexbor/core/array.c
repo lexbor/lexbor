@@ -20,6 +20,19 @@ TEST_BEGIN(init)
 }
 TEST_END
 
+TEST_BEGIN(init_overflow)
+{
+    lxb_status_t status;
+    lexbor_array_t array = {0};
+
+    status = lexbor_array_init(&array, (SIZE_MAX / sizeof(void *)) + 2);
+    test_eq(status, LXB_STATUS_ERROR_OVERFLOW);
+    test_eq(array.list, NULL);
+
+    lexbor_array_destroy(&array, false);
+}
+TEST_END
+
 TEST_BEGIN(init_null)
 {
     lxb_status_t status = lexbor_array_init(NULL, 32);
@@ -64,6 +77,31 @@ TEST_BEGIN(push)
 
     test_eq_size(lexbor_array_length(&array), 1UL);
     test_eq(lexbor_array_get(&array, 0), (void *) 1);
+
+    lexbor_array_destroy(&array, false);
+}
+TEST_END
+
+TEST_BEGIN(push_grow)
+{
+    size_t i;
+    lxb_status_t status;
+    lexbor_array_t array;
+
+    status = lexbor_array_init(&array, 128);
+    test_eq(status, LXB_STATUS_OK);
+
+    for (i = 0; i < 513; i++) {
+        status = lexbor_array_push(&array, (void *) i);
+        test_eq(status, LXB_STATUS_OK);
+    }
+
+    test_eq_size(lexbor_array_length(&array), 513UL);
+    test_eq_size(lexbor_array_size(&array), 1024UL);
+
+    for (i = 0; i < 513; i++) {
+        test_eq(lexbor_array_get(&array, i), (void *) i);
+    }
 
     lexbor_array_destroy(&array, false);
 }
@@ -386,6 +424,22 @@ TEST_BEGIN(expand)
 }
 TEST_END
 
+TEST_BEGIN(expand_overflow)
+{
+    lxb_status_t status;
+    lexbor_array_t array;
+
+    status = lexbor_array_init(&array, 32);
+    test_eq(status, LXB_STATUS_OK);
+
+    test_eq(lexbor_array_expand(&array, (SIZE_MAX / sizeof(void *)) + 2),
+            NULL);
+    test_eq_size(lexbor_array_size(&array), 32UL);
+
+    lexbor_array_destroy(&array, false);
+}
+TEST_END
+
 TEST_BEGIN(destroy)
 {
     lexbor_array_t *array = lexbor_array_create();
@@ -417,10 +471,12 @@ main(int argc, const char * argv[])
     TEST_INIT();
 
     TEST_ADD(init);
+    TEST_ADD(init_overflow);
     TEST_ADD(init_null);
     TEST_ADD(init_stack);
     TEST_ADD(clean);
     TEST_ADD(push);
+    TEST_ADD(push_grow);
     TEST_ADD(push_null);
     TEST_ADD(pop);
     TEST_ADD(pop_if_empty);
@@ -434,6 +490,7 @@ main(int argc, const char * argv[])
     TEST_ADD(insert_to);
     TEST_ADD(insert_to_end);
     TEST_ADD(expand);
+    TEST_ADD(expand_overflow);
     TEST_ADD(destroy);
     TEST_ADD(destroy_stack);
 

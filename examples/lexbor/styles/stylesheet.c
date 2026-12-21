@@ -1,15 +1,13 @@
 /*
- * Copyright (C) 2022 Alexander Borisov
+ * Copyright (C) 2022-2026 Alexander Borisov
  *
  * Author: Alexander Borisov <borisov@lexbor.com>
  */
 
 #include "base.h"
 
-#include <lexbor/core/core.h>
-#include <lexbor/html/html.h>
-#include <lexbor/css/css.h>
 #include <lexbor/selectors/selectors.h>
+#include <lexbor/style/style.h>
 
 
 lxb_status_t
@@ -51,7 +49,7 @@ main(int argc, const char *argv[])
 
     /* Init CSS. */
 
-    status = lxb_html_document_css_init(doc);
+    status = lxb_style_init(doc);
     if (status != LXB_STATUS_OK) {
         FAILED("Failed to CSS initialization");
     }
@@ -64,8 +62,9 @@ main(int argc, const char *argv[])
         FAILED("Failed to initialization CSS parser");
     }
 
-    sst = lxb_css_stylesheet_parse(parser, css.data, css.length);
-    if (sst == NULL) {
+    sst = lxb_css_stylesheet_create(NULL);
+    status = lxb_css_stylesheet_parse(sst, parser, css.data, css.length);
+    if (status != LXB_STATUS_OK) {
         FAILED("Failed to parse CSS StyleSheet");
     }
 
@@ -135,6 +134,7 @@ main(int argc, const char *argv[])
     (void) lxb_dom_collection_destroy(&collection, false);
     (void) lxb_css_stylesheet_destroy(sst, true);
     (void) lxb_css_parser_destroy(parser, true);
+    (void) lxb_style_destroy(doc);
     (void) lxb_html_document_destroy(doc);
 
     return EXIT_SUCCESS;

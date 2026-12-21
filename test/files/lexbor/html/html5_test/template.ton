@@ -1,10 +1,13 @@
 [
-    /* Test count: 109 */
+    /* Test count: 130 */
     /* Test number: 1 */
     {
         "data": $DATA{ ,12}
             <body><template>Hello</template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -19,6 +22,9 @@
         "data": $DATA{ ,12}
             <template>Hello</template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -33,6 +39,9 @@
         "data": $DATA{ ,12}
             <template></template><div></div>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -46,6 +55,9 @@
         "data": $DATA{ ,12}
             <html><template>Hello</template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -60,6 +72,9 @@
         "data": $DATA{ ,12}
             <head><template><div></div></template></head>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -74,6 +89,11 @@
         "data": $DATA{ ,12}
             <div><template><div><span></template><b>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "* (1,6) missing DOCTYPE"},
+            {"line": 0, "col": 0, "id": "* (1,38) mismatched template end tag"},
+            {"line": 0, "col": 0, "id": "* (1,41) unexpected end of file"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -91,6 +111,12 @@
         "data": $DATA{ ,12}
             <div><template></div>Hello
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "* (1,6) missing DOCTYPE"},
+            {"line": 0, "col": 0, "id": "* (1,22) unexpected token in template"},
+            {"line": 0, "col": 0, "id": "* (1,27) unexpected end of file in template"},
+            {"line": 0, "col": 0, "id": "* (1,27) unexpected end of file"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -106,6 +132,10 @@
         "data": $DATA{ ,12}
             <div></template></div>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "* (1,6) missing DOCTYPE"},
+            {"line": 0, "col": 0, "id": "* (1,17) unexpected template end tag"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -118,6 +148,9 @@
         "data": $DATA{ ,12}
             <table><template></template></table>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -131,6 +164,12 @@
         "data": $DATA{ ,12}
             <table><template></template></div>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "* (1,8) missing DOCTYPE"},
+            {"line": 0, "col": 0, "id": "* (1,35) unexpected token in table - foster parenting"},
+            {"line": 0, "col": 0, "id": "* (1,35) unexpected end tag"},
+            {"line": 0, "col": 0, "id": "* (1,35) unexpected end of file"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -144,6 +183,12 @@
         "data": $DATA{ ,12}
             <table><div><template></template></div>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "* (1,8) missing DOCTYPE"},
+            {"line": 0, "col": 0, "id": "* (1,13) unexpected token in table - foster parenting"},
+            {"line": 0, "col": 0, "id": "* (1,40) unexpected token in table - foster parenting"},
+            {"line": 0, "col": 0, "id": "* (1,40) unexpected end of file"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -158,6 +203,12 @@
         "data": $DATA{ ,12}
             <table><template></template><div></div>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bad div in table"},
+            {"line": 0, "col": 0, "id": "bad /div in table"},
+            {"line": 0, "col": 0, "id": "eof in table"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -172,6 +223,9 @@
         "data": $DATA{ ,12}
             <table>   <template></template></table>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -186,6 +240,10 @@
         "data": $DATA{ ,12}
             <table><tbody><template></template></tbody>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "eof in table"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -200,6 +258,11 @@
         "data": $DATA{ ,12}
             <table><tbody><template></tbody></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bad /tbody"},
+            {"line": 0, "col": 0, "id": "eof in table"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -214,6 +277,9 @@
         "data": $DATA{ ,12}
             <table><tbody><template></template></tbody></table>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -228,6 +294,10 @@
         "data": $DATA{ ,12}
             <table><thead><template></template></thead>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "eof in table"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -242,6 +312,10 @@
         "data": $DATA{ ,12}
             <table><tfoot><template></template></tfoot>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "eof in table"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -256,6 +330,9 @@
         "data": $DATA{ ,12}
             <select><template></template></select>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -269,6 +346,9 @@
         "data": $DATA{ ,12}
             <select><template><option></option></template></select>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -284,6 +364,10 @@
         "data": $DATA{ ,12}
             <template><option></option></select><option></option></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bad /select"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -299,6 +383,9 @@
         "data": $DATA{ ,12}
             <select><template></template><option></select>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -313,6 +400,9 @@
         "data": $DATA{ ,12}
             <select><option><template></template></select>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -327,6 +417,11 @@
         "data": $DATA{ ,12}
             <select><template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "eof in template"},
+            {"line": 0, "col": 0, "id": "eof in select"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -340,6 +435,11 @@
         "data": $DATA{ ,12}
             <select><option></option><template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "eof in template"},
+            {"line": 0, "col": 0, "id": "eof in select"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -354,6 +454,11 @@
         "data": $DATA{ ,12}
             <select><option></option><template><option>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "eof in template"},
+            {"line": 0, "col": 0, "id": "eof in select"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -370,6 +475,9 @@
         "data": $DATA{ ,12}
             <table><thead><template><td></template></table>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "* (1,8) missing DOCTYPE"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -386,6 +494,9 @@
         "data": $DATA{ ,12}
             <table><template><thead></template></table>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -401,6 +512,11 @@
         "data": $DATA{ ,12}
             <body><table><template><td></tr><div></template></table>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bad </tr>"},
+            {"line": 0, "col": 0, "id": "missing </div>"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -417,6 +533,10 @@
         "data": $DATA{ ,12}
             <table><template><thead></template></thead></table>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bad /thead after /template"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -432,6 +552,9 @@
         "data": $DATA{ ,12}
             <table><thead><template><tr></template></table>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -448,6 +571,9 @@
         "data": $DATA{ ,12}
             <table><template><tr></template></table>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -463,6 +589,11 @@
         "data": $DATA{ ,12}
             <table><tr><template><td>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "eof in template"},
+            {"line": 0, "col": 0, "id": "eof in table"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -480,6 +611,9 @@
         "data": $DATA{ ,12}
             <table><template><tr><template><td></template></tr></template></table>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -498,6 +632,9 @@
         "data": $DATA{ ,12}
             <table><template><tr><template><td></td></template></tr></template></table>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -516,6 +653,10 @@
         "data": $DATA{ ,12}
             <table><template><td></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "eof in table"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -531,6 +672,9 @@
         "data": $DATA{ ,12}
             <body><template><td></td></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -545,6 +689,9 @@
         "data": $DATA{ ,12}
             <body><template><template><tr></tr></template><td></td></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -562,6 +709,11 @@
         "data": $DATA{ ,12}
             <table><colgroup><template><col>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "eof in template"},
+            {"line": 0, "col": 0, "id": "eof in table"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -578,6 +730,12 @@
         "data": $DATA{ ,12}
             <frameset><template><frame></frame></template></frameset>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "* (1,11) missing DOCTYPE"},
+            {"line": 0, "col": 0, "id": "* (1,21) unexpected start tag token"},
+            {"line": 0, "col": 0, "id": "* (1,36) unexpected end tag token"},
+            {"line": 0, "col": 0, "id": "* (1,47) unexpected end tag token"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -590,6 +748,14 @@
         "data": $DATA{ ,12}
             <template><frame></frame></frameset><frame></frame></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "* (1,11) missing DOCTYPE"},
+            {"line": 0, "col": 0, "id": "* (1,18) unexpected start tag"},
+            {"line": 0, "col": 0, "id": "* (1,26) unexpected end tag"},
+            {"line": 0, "col": 0, "id": "* (1,37) unexpected end tag"},
+            {"line": 0, "col": 0, "id": "* (1,44) unexpected start tag"},
+            {"line": 0, "col": 0, "id": "* (1,52) unexpected end tag"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -602,6 +768,10 @@
         "data": $DATA{ ,12}
             <template><div><frameset><span></span></div><span></span></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bad frameset"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -618,6 +788,10 @@
         "data": $DATA{ ,12}
             <body><template><div><frameset><span></span></div><span></span></template></body>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bad frameset"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -634,6 +808,9 @@
         "data": $DATA{ ,12}
             <body><template><script>var i = 1;</script><td></td></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -650,6 +827,11 @@
         "data": $DATA{ ,12}
             <body><template><tr><div></div></tr></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "foster-parented div"},
+            {"line": 0, "col": 0, "id": "foster-parented /div"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -665,6 +847,10 @@
         "data": $DATA{ ,12}
             <body><template><tr></tr><td></td></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "unexpected <td>"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -681,6 +867,10 @@
         "data": $DATA{ ,12}
             <body><template><td></td></tr><td></td></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bad </tr>"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -696,6 +886,10 @@
         "data": $DATA{ ,12}
             <body><template><td></td><tbody><td></td></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bad <tbody>"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -711,6 +905,11 @@
         "data": $DATA{ ,12}
             <body><template><td></td><caption></caption><td></td></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "* (1,7) missing DOCTYPE"},
+            {"line": 0, "col": 0, "id": "* (1,35) unexpected start tag in table row"},
+            {"line": 0, "col": 0, "id": "* (1,45) unexpected end tag in table row"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -726,6 +925,11 @@
         "data": $DATA{ ,12}
             <body><template><td></td><colgroup></caption><td></td></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "* (1,7) missing DOCTYPE"},
+            {"line": 0, "col": 0, "id": "* (1,36) unexpected start tag in table row"},
+            {"line": 0, "col": 0, "id": "* (1,46) unexpected end tag in table row"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -741,6 +945,10 @@
         "data": $DATA{ ,12}
             <body><template><td></td></table><td></td></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bad </table>"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -756,6 +964,10 @@
         "data": $DATA{ ,12}
             <body><template><tr></tr><tbody><tr></tr></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bad <tbody>"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -771,6 +983,10 @@
         "data": $DATA{ ,12}
             <body><template><tr></tr><caption><tr></tr></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bad <caption>"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -786,6 +1002,10 @@
         "data": $DATA{ ,12}
             <body><template><tr></tr></table><tr></tr></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bad </table>"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -801,6 +1021,9 @@
         "data": $DATA{ ,12}
             <body><template><thead></thead><caption></caption><tbody></tbody></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -817,6 +1040,10 @@
         "data": $DATA{ ,12}
             <body><template><thead></thead></table><tbody></tbody></template></body>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bad </table>"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -832,6 +1059,11 @@
         "data": $DATA{ ,12}
             <body><template><div><tr></tr></div></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bad tr"},
+            {"line": 0, "col": 0, "id": "bad /tr"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -846,6 +1078,9 @@
         "data": $DATA{ ,12}
             <body><template><em>Hello</em></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -861,6 +1096,9 @@
         "data": $DATA{ ,12}
             <body><template><!--comment--></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -875,6 +1113,9 @@
         "data": $DATA{ ,12}
             <body><template><style></style><td></td></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -890,6 +1131,9 @@
         "data": $DATA{ ,12}
             <body><template><meta><td></td></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -905,6 +1149,9 @@
         "data": $DATA{ ,12}
             <body><template><link><td></td></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -918,25 +1165,12 @@
     /* Test number: 63 */
     {
         "data": $DATA{ ,12}
-            <body><template><template><tr></tr></template><td></td></template>
-        $DATA,
-        "result": $DATA{ ,12}
-            <html>
-              <head>
-              <body>
-                <template>
-                  #document-fragment
-                    <template>
-                      #document-fragment
-                        <tr>
-                    <td>
-        $DATA
-    },
-    /* Test number: 64 */
-    {
-        "data": $DATA{ ,12}
             <body><table><colgroup><template><col></col></template></colgroup></table></body>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bad /col"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -948,11 +1182,16 @@
                         <col>
         $DATA
     },
-    /* Test number: 65 */
+    /* Test number: 64 */
     {
         "data": $DATA{ ,12}
             <body a=b><template><div></div><body c=d><div></div></body></template></body>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bad <body>"},
+            {"line": 0, "col": 0, "id": "bad </body>"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -963,11 +1202,16 @@
                     <div>
         $DATA
     },
-    /* Test number: 66 */
+    /* Test number: 65 */
     {
         "data": $DATA{ ,12}
             <html a=b><template><div><html b=c><span></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bad <html>"},
+            {"line": 0, "col": 0, "id": "missing end tags in template"}
+        ],
         "result": $DATA{ ,12}
             <html a="b">
               <head>
@@ -978,11 +1222,17 @@
               <body>
         $DATA
     },
-    /* Test number: 67 */
+    /* Test number: 66 */
     {
         "data": $DATA{ ,12}
             <html a=b><template><col></col><html b=c><col></col></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bad /col"},
+            {"line": 0, "col": 0, "id": "bad html"},
+            {"line": 0, "col": 0, "id": "bad /col"}
+        ],
         "result": $DATA{ ,12}
             <html a="b">
               <head>
@@ -993,11 +1243,19 @@
               <body>
         $DATA
     },
-    /* Test number: 68 */
+    /* Test number: 67 */
     {
         "data": $DATA{ ,12}
             <html a=b><template><frame></frame><html b=c><frame></frame></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bad frame"},
+            {"line": 0, "col": 0, "id": "bad /frame"},
+            {"line": 0, "col": 0, "id": "bad html"},
+            {"line": 0, "col": 0, "id": "bad frame"},
+            {"line": 0, "col": 0, "id": "bad /frame"}
+        ],
         "result": $DATA{ ,12}
             <html a="b">
               <head>
@@ -1005,11 +1263,15 @@
               <body>
         $DATA
     },
-    /* Test number: 69 */
+    /* Test number: 68 */
     {
         "data": $DATA{ ,12}
             <body><template><tr></tr><template></template><td></td></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "unexpected <td>"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1022,11 +1284,14 @@
                       <td>
         $DATA
     },
-    /* Test number: 70 */
+    /* Test number: 69 */
     {
         "data": $DATA{ ,12}
             <body><template><thead></thead><template><tr></tr></template><tr></tr><tfoot></tfoot></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1042,11 +1307,15 @@
                     <tfoot>
         $DATA
     },
-    /* Test number: 71 */
+    /* Test number: 70 */
     {
         "data": $DATA{ ,12}
             <body><template><template><b><template></template></template>text</template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "missing </b>"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1060,11 +1329,35 @@
                     "text"
         $DATA
     },
-    /* Test number: 72 */
+    /* Test number: 71 */
     {
         "data": $DATA{ ,12}
             <body><template><col><colgroup>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bad colgroup"},
+            {"line": 0, "col": 0, "id": "eof in template"}
+        ],
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <template>
+                  #document-fragment
+                    <col>
+        $DATA
+    },
+    /* Test number: 72 */
+    {
+        "data": $DATA{ ,12}
+            <body><template><col></colgroup>
+        $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bogus /colgroup"},
+            {"line": 0, "col": 0, "id": "eof in template"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1077,8 +1370,12 @@
     /* Test number: 73 */
     {
         "data": $DATA{ ,12}
-            <body><template><col></colgroup>
+            <body><template><col><colgroup></template></body>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bad colgroup"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1091,8 +1388,13 @@
     /* Test number: 74 */
     {
         "data": $DATA{ ,12}
-            <body><template><col><colgroup></template></body>
+            <body><template><col><div>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "* (1,7) missing DOCTYPE"},
+            {"line": 0, "col": 0, "id": "* (1,27) unexpected token"},
+            {"line": 0, "col": 0, "id": "* (1,27) unexpected end of file in template"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1105,8 +1407,13 @@
     /* Test number: 75 */
     {
         "data": $DATA{ ,12}
-            <body><template><col><div>
+            <body><template><col></div>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bad /div"},
+            {"line": 0, "col": 0, "id": "eof in template"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1119,8 +1426,17 @@
     /* Test number: 76 */
     {
         "data": $DATA{ ,12}
-            <body><template><col></div>
+            <body><template><col>Hello
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 1, "col": 27, "id": "foster-parenting-character"},
+            {"line": 1, "col": 27, "id": "foster-parenting-character"},
+            {"line": 1, "col": 27, "id": "foster-parenting-character"},
+            {"line": 1, "col": 27, "id": "foster-parenting-character"},
+            {"line": 1, "col": 27, "id": "foster-parenting-character"},
+            {"line": 0, "col": 0, "id": "eof in template"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1133,22 +1449,13 @@
     /* Test number: 77 */
     {
         "data": $DATA{ ,12}
-            <body><template><col>Hello
-        $DATA,
-        "result": $DATA{ ,12}
-            <html>
-              <head>
-              <body>
-                <template>
-                  #document-fragment
-                    <col>
-        $DATA
-    },
-    /* Test number: 78 */
-    {
-        "data": $DATA{ ,12}
             <body><template><i><menu>Foo</i>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "missing /menu"},
+            {"line": 0, "col": 0, "id": "eof in template"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1161,11 +1468,18 @@
                         "Foo"
         $DATA
     },
-    /* Test number: 79 */
+    /* Test number: 78 */
     {
         "data": $DATA{ ,12}
             <body><template></div><div>Foo</div><template></template><tr></tr>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bogus /div"},
+            {"line": 0, "col": 0, "id": "bogus tr"},
+            {"line": 0, "col": 0, "id": "bogus /tr"},
+            {"line": 0, "col": 0, "id": "eof in template"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1177,11 +1491,16 @@
                     <template>
         $DATA
     },
-    /* Test number: 80 */
+    /* Test number: 79 */
     {
         "data": $DATA{ ,12}
             <body><div><template></div><tr><td>Foo</td></tr></template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "* (1,7) missing DOCTYPE"},
+            {"line": 0, "col": 0, "id": "* (1,28) unexpected token in template"},
+            {"line": 0, "col": 0, "id": "* (1,60) unexpected end of file"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1194,11 +1513,16 @@
                           "Foo"
         $DATA
     },
-    /* Test number: 81 */
+    /* Test number: 80 */
     {
         "data": $DATA{ ,12}
             <template></figcaption><sub><table></table>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bad /figcaption"},
+            {"line": 0, "col": 0, "id": "eof in template"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1209,11 +1533,16 @@
               <body>
         $DATA
     },
-    /* Test number: 82 */
+    /* Test number: 81 */
     {
         "data": $DATA{ ,12}
             <template><template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "eof in template"},
+            {"line": 0, "col": 0, "id": "eof in template"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1223,11 +1552,15 @@
               <body>
         $DATA
     },
-    /* Test number: 83 */
+    /* Test number: 82 */
     {
         "data": $DATA{ ,12}
             <template><div>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "eof in template"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1237,11 +1570,16 @@
               <body>
         $DATA
     },
-    /* Test number: 84 */
+    /* Test number: 83 */
     {
         "data": $DATA{ ,12}
             <template><template><div>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "eof in template"},
+            {"line": 0, "col": 0, "id": "eof in template"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1253,11 +1591,16 @@
               <body>
         $DATA
     },
-    /* Test number: 85 */
+    /* Test number: 84 */
     {
         "data": $DATA{ ,12}
             <template><template><table>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "eof in template"},
+            {"line": 0, "col": 0, "id": "eof in template"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1269,11 +1612,16 @@
               <body>
         $DATA
     },
-    /* Test number: 86 */
+    /* Test number: 85 */
     {
         "data": $DATA{ ,12}
             <template><template><tbody>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "eof in template"},
+            {"line": 0, "col": 0, "id": "eof in template"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1285,11 +1633,16 @@
               <body>
         $DATA
     },
-    /* Test number: 87 */
+    /* Test number: 86 */
     {
         "data": $DATA{ ,12}
             <template><template><tr>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "eof in template"},
+            {"line": 0, "col": 0, "id": "eof in template"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1301,11 +1654,16 @@
               <body>
         $DATA
     },
-    /* Test number: 88 */
+    /* Test number: 87 */
     {
         "data": $DATA{ ,12}
             <template><template><td>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "eof in template"},
+            {"line": 0, "col": 0, "id": "eof in template"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1317,11 +1675,16 @@
               <body>
         $DATA
     },
-    /* Test number: 89 */
+    /* Test number: 88 */
     {
         "data": $DATA{ ,12}
             <template><template><caption>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "eof in template"},
+            {"line": 0, "col": 0, "id": "eof in template"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1333,11 +1696,16 @@
               <body>
         $DATA
     },
-    /* Test number: 90 */
+    /* Test number: 89 */
     {
         "data": $DATA{ ,12}
             <template><template><colgroup>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "eof in template"},
+            {"line": 0, "col": 0, "id": "eof in template"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1349,11 +1717,16 @@
               <body>
         $DATA
     },
-    /* Test number: 91 */
+    /* Test number: 90 */
     {
         "data": $DATA{ ,12}
             <template><template><col>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "eof in template"},
+            {"line": 0, "col": 0, "id": "eof in template"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1365,11 +1738,17 @@
               <body>
         $DATA
     },
-    /* Test number: 92 */
+    /* Test number: 91 */
     {
         "data": $DATA{ ,12}
             <template><template><tbody><select>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "* (1,11) missing DOCTYPE"},
+            {"line": 0, "col": 0, "id": "* (1,36) unexpected token in table - foster parenting"},
+            {"line": 0, "col": 0, "id": "* (1,36) unexpected end of file in template"},
+            {"line": 0, "col": 0, "id": "* (1,36) unexpected end of file in template"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1382,11 +1761,19 @@
               <body>
         $DATA
     },
-    /* Test number: 93 */
+    /* Test number: 92 */
     {
         "data": $DATA{ ,12}
             <template><template><table>Foo
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "foster-parenting text F"},
+            {"line": 0, "col": 0, "id": "foster-parenting text o"},
+            {"line": 0, "col": 0, "id": "foster-parenting text o"},
+            {"line": 0, "col": 0, "id": "eof"},
+            {"line": 0, "col": 0, "id": "eof"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1399,11 +1786,17 @@
               <body>
         $DATA
     },
-    /* Test number: 94 */
+    /* Test number: 93 */
     {
         "data": $DATA{ ,12}
             <template><template><frame>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bad tag"},
+            {"line": 0, "col": 0, "id": "eof"},
+            {"line": 0, "col": 0, "id": "eof"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1413,11 +1806,17 @@
               <body>
         $DATA
     },
-    /* Test number: 95 */
+    /* Test number: 94 */
     {
         "data": $DATA{ ,12}
             <template><template><script>var i
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "eof in script"},
+            {"line": 0, "col": 0, "id": "eof in template"},
+            {"line": 0, "col": 0, "id": "eof in template"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1430,11 +1829,17 @@
               <body>
         $DATA
     },
-    /* Test number: 96 */
+    /* Test number: 95 */
     {
         "data": $DATA{ ,12}
             <template><template><style>var i
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "eof in style"},
+            {"line": 0, "col": 0, "id": "eof in template"},
+            {"line": 0, "col": 0, "id": "eof in template"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1447,11 +1852,16 @@
               <body>
         $DATA
     },
-    /* Test number: 97 */
+    /* Test number: 96 */
     {
         "data": $DATA{ ,12}
             <template><table></template><body><span>Foo
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "missing /table"},
+            {"line": 0, "col": 0, "id": "bad eof"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1463,11 +1873,15 @@
                   "Foo"
         $DATA
     },
-    /* Test number: 98 */
+    /* Test number: 97 */
     {
         "data": $DATA{ ,12}
             <template><td></template><body><span>Foo
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bad eof"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1479,11 +1893,16 @@
                   "Foo"
         $DATA
     },
-    /* Test number: 99 */
+    /* Test number: 98 */
     {
         "data": $DATA{ ,12}
             <template><object></template><body><span>Foo
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "missing /object"},
+            {"line": 0, "col": 0, "id": "bad eof"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1495,11 +1914,15 @@
                   "Foo"
         $DATA
     },
-    /* Test number: 100 */
+    /* Test number: 99 */
     {
         "data": $DATA{ ,12}
             <template><svg><template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "eof in template"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1510,11 +1933,16 @@
               <body>
         $DATA
     },
-    /* Test number: 101 */
+    /* Test number: 100 */
     {
         "data": $DATA{ ,12}
             <template><svg><foo><template><foreignObject><div></template><div>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "ugly template closure"},
+            {"line": 0, "col": 0, "id": "bad eof"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1529,11 +1957,17 @@
                 <div>
         $DATA
     },
-    /* Test number: 102 */
+    /* Test number: 101 */
     {
         "data": $DATA{ ,12}
             <dummy><template><span></dummy>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "bad end tag </dummy>"},
+            {"line": 0, "col": 0, "id": "eof in template"},
+            {"line": 0, "col": 0, "id": "eof in dummy"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1544,11 +1978,15 @@
                       <span>
         $DATA
     },
-    /* Test number: 103 */
+    /* Test number: 102 */
     {
         "data": $DATA{ ,12}
             <body><table><tr><td><select><template>Foo</template><caption>A</table>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 1, "col": 62, "id": "unexpected-caption-in-select-in-table"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1565,35 +2003,49 @@
                     "A"
         $DATA
     },
-    /* Test number: 104 */
+    /* Test number: 103 */
     {
         "data": $DATA{ ,12}
             <body></body><template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 1, "col": 23, "id": "template-after-body"},
+            {"line": 1, "col": 24, "id": "eof-in-template"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
               <body>
                 <template>
+        $DATA
+    },
+    /* Test number: 104 */
+    {
+        "data": $DATA{ ,12}
+            <head></head><template>
+        $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 1, "col": 23, "id": "template-after-head"},
+            {"line": 1, "col": 24, "id": "eof-in-template"}
+        ],
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+                <template>
+              <body>
         $DATA
     },
     /* Test number: 105 */
     {
         "data": $DATA{ ,12}
-            <head></head><template>
-        $DATA,
-        "result": $DATA{ ,12}
-            <html>
-              <head>
-                <template>
-              <body>
-        $DATA
-    },
-    /* Test number: 106 */
-    {
-        "data": $DATA{ ,12}
             <head></head><template>Foo</template>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 1, "col": 23, "id": "template-after-head"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1603,11 +2055,34 @@
               <body>
         $DATA
     },
+    /* Test number: 106 */
+    {
+        "data": $DATA{ ,12}
+            <html><head></head><template></template><head>
+        $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "no doctype"},
+            {"line": 0, "col": 0, "id": "template-after-head"},
+            {"line": 0, "col": 0, "id": "head-after-head"}
+        ],
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+                <template>
+              <body>
+        $DATA
+    },
     /* Test number: 107 */
     {
         "data": $DATA{ ,12}
             <!DOCTYPE HTML><dummy><table><template><table><template><table><script>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "eof script"},
+            {"line": 0, "col": 0, "id": "eof template"},
+            {"line": 0, "col": 0, "id": "eof template"},
+            {"line": 0, "col": 0, "id": "eof table"}
+        ],
         "result": $DATA{ ,12}
             <!DOCTYPE html>
             <html>
@@ -1629,6 +2104,13 @@
         "data": $DATA{ ,12}
             <template><a><table><a>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 10, "id": "expected-doctype-but-got-start-tag"},
+            {"line": 1, "col": 23, "id": "foster-parenting-start-tag"},
+            {"line": 1, "col": 23, "id": "unexpected-start-tag"},
+            {"line": 1, "col": 23, "id": "formatting-element-not-in-scope"},
+            {"line": 1, "col": 24, "id": "eof-in-template"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -1643,14 +2125,325 @@
     /* Test number: 109 */
     {
         "data": $DATA{ ,12}
-            <svg><template>
+            <template><form><input name="q"></form><div>second</div></template>
+        $DATA,
+        "fragment": {"tag": "template", "ns": "html"},
+        "result": $DATA{ ,12}
+            <template>
+              #document-fragment
+                <form>
+                  <input name="q">
+                <div>
+                  "second"
+        $DATA
+    },
+    /* Test number: 110 */
+    {
+        "data": $DATA{ ,12}
+            <!DOCTYPE HTML><template><tr><td>cell</td></tr></template>
+        $DATA,
+        "result": $DATA{ ,12}
+            <!DOCTYPE html>
+            <html>
+              <head>
+                <template>
+                  #document-fragment
+                    <tr>
+                      <td>
+                        "cell"
+              <body>
+        $DATA
+    },
+    /* Test number: 111 */
+    {
+        "data": $DATA{ ,12}
+            <!DOCTYPE HTML><template> <tr> <td>cell</td> </tr> </template>
+        $DATA,
+        "result": $DATA{ ,12}
+            <!DOCTYPE html>
+            <html>
+              <head>
+                <template>
+                  #document-fragment
+                    " "
+                    <tr>
+                      " "
+                      <td>
+                        "cell"
+                      " "
+                    " "
+              <body>
+        $DATA
+    },
+    /* Test number: 112 */
+    {
+        "data": $DATA{ ,12}
+            <!DOCTYPE HTML><template><tr><td>cell</td></tr>a</template>
+        $DATA,
+        "errors": [
+            {"line": 1, "col": 59, "id": "foster-parenting-character"}
+        ],
+        "result": $DATA{ ,12}
+            <!DOCTYPE html>
+            <html>
+              <head>
+                <template>
+                  #document-fragment
+                    <tr>
+                      <td>
+                        "cell"
+                    "a"
+              <body>
+        $DATA
+    },
+    /* Test number: 113 */
+    {
+        "data": $DATA{ ,12}
+            <head><template></template></head><p><frameset>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+                <template>
+              <frameset>
+        $DATA
+    },
+    /* Test number: 114 */
+    {
+        "data": $DATA{ ,12}
+            <template>x</template><p><frameset>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+                <template>
+                  #document-fragment
+                    "x"
+              <frameset>
+        $DATA
+    },
+    /* Test number: 115 */
+    {
+        "data": $DATA{ ,12}
+            <head></head><template></template><p><frameset>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+                <template>
+              <frameset>
+        $DATA
+    },
+    /* Test number: 116 */
+    {
+        "data": $DATA{ ,12}
+            <p><template></template><frameset>
         $DATA,
         "result": $DATA{ ,12}
             <html>
               <head>
               <body>
-                <svg:svg>
-                  <svg:template>
+                <p>
+                  <template>
+        $DATA
+    },
+    /* Test number: 117 */
+    {
+        "data": $DATA{ ,12}
+            <p><template><frameset></template>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <p>
+                  <template>
+        $DATA
+    },
+    /* Test number: 118 */
+    {
+        "data": $DATA{ ,12}
+            <template></template>x<frameset>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+                <template>
+              <body>
+                "x"
+        $DATA
+    },
+    /* Test number: 119 */
+    {
+        "data": $DATA{ ,12}
+            <template></template><body><frameset>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+                <template>
+              <body>
+        $DATA
+    },
+    /* Test number: 120 */
+    {
+        "data": $DATA{ ,12}
+            <template><table><form></table></template>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+                <template>
+                  #document-fragment
+                    <table>
+                      <form>
+              <body>
+        $DATA
+    },
+    /* Test number: 121 */
+    {
+        "data": $DATA{ ,12}
+            <table><form></table>
+        $DATA,
+        "fragment": {"tag": "template", "ns": "html"},
+        "result": $DATA{ ,12}
+            <table>
+              <form>
+        $DATA
+    },
+    /* Test number: 122 */
+    {
+        "data": $DATA{ ,12}
+            <template><form><form><input></template>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+                <template>
+                  #document-fragment
+                    <form>
+                      <form>
+                        <input>
+              <body>
+        $DATA
+    },
+    /* Test number: 123 */
+    {
+        "data": $DATA{ ,12}
+            <form><form>
+        $DATA,
+        "fragment": {"tag": "template", "ns": "html"},
+        "result": $DATA{ ,12}
+            <form>
+              <form>
+        $DATA
+    },
+    /* Test number: 124 */
+    {
+        "data": $DATA{ ,12}
+            <template><form><template></template><form></template>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+                <template>
+                  #document-fragment
+                    <form>
+                      <template>
+                      <form>
+              <body>
+        $DATA
+    },
+    /* Test number: 125 */
+    {
+        "data": $DATA{ ,12}
+            <template><template><form></template><form></template>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+                <template>
+                  #document-fragment
+                    <template>
+                      #document-fragment
+                        <form>
+                    <form>
+              <body>
+        $DATA
+    },
+    /* Test number: 126 */
+    {
+        "data": $DATA{ ,12}
+            <form><template><form></template><form>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <form>
+                  <template>
+                    #document-fragment
+                      <form>
+        $DATA
+    },
+    /* Test number: 127 */
+    {
+        "data": $DATA{ ,12}
+            <br>BC<form>D<div>E</form>F</div>G
+        $DATA,
+        "fragment": {"tag": "template", "ns": "html"},
+        "result": $DATA{ ,12}
+            <br>
+            "BC"
+            <form>
+              "D"
+              <div>
+                "E"
+            "FG"
+        $DATA
+    },
+    /* Test number: 128 */
+    {
+        "data": $DATA{ ,12}
+            <form><template><table><form></table></template><form>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <form>
+                  <template>
+                    #document-fragment
+                      <table>
+                        <form>
+        $DATA
+    },
+    /* Test number: 129 */
+    {
+        "data": $DATA{ ,12}
+            <table><form></table><form>
+        $DATA,
+        "fragment": {"tag": "template", "ns": "html"},
+        "result": $DATA{ ,12}
+            <table>
+              <form>
+            <form>
+        $DATA
+    },
+    /* Test number: 130 */
+    {
+        "data": $DATA{ ,12}
+            <template><table><form></table></template><form>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+                <template>
+                  #document-fragment
+                    <table>
+                      <form>
+              <body>
+                <form>
         $DATA
     },
 ]

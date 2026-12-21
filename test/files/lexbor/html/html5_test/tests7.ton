@@ -1,5 +1,5 @@
 [
-    /* Test count: 31 */
+    /* Test count: 34 */
     /* Test number: 1 */
     {
         "data": $DATA{ ,12}
@@ -19,6 +19,9 @@
         "data": $DATA{ ,12}
             <!doctype html><table><title>X</title></table>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 29, "id": "unexpected-start-tag-implies-table-voodoo"}
+        ],
         "result": $DATA{ ,12}
             <!DOCTYPE html>
             <html>
@@ -34,6 +37,9 @@
         "data": $DATA{ ,12}
             <!doctype html><head></head><title>X</title>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 35, "id": "unexpected-start-tag-out-of-my-head"}
+        ],
         "result": $DATA{ ,12}
             <!DOCTYPE html>
             <html>
@@ -48,6 +54,9 @@
         "data": $DATA{ ,12}
             <!doctype html></head><title>X</title>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 29, "id": "unexpected-start-tag-out-of-my-head"}
+        ],
         "result": $DATA{ ,12}
             <!DOCTYPE html>
             <html>
@@ -60,8 +69,62 @@
     /* Test number: 5 */
     {
         "data": $DATA{ ,12}
+            <!doctype html></head><base>X
+        $DATA,
+        "errors": [
+            {"line": 1, "col": 28, "id": "unexpected-start-tag-out-of-my-head"}
+        ],
+        "result": $DATA{ ,12}
+            <!DOCTYPE html>
+            <html>
+              <head>
+                <base>
+              <body>
+                "X"
+        $DATA
+    },
+    /* Test number: 6 */
+    {
+        "data": $DATA{ ,12}
+            <!doctype html></head><basefont>X
+        $DATA,
+        "errors": [
+            {"line": 1, "col": 32, "id": "unexpected-start-tag-out-of-my-head"}
+        ],
+        "result": $DATA{ ,12}
+            <!DOCTYPE html>
+            <html>
+              <head>
+                <basefont>
+              <body>
+                "X"
+        $DATA
+    },
+    /* Test number: 7 */
+    {
+        "data": $DATA{ ,12}
+            <!doctype html></head><bgsound>X
+        $DATA,
+        "errors": [
+            {"line": 1, "col": 31, "id": "unexpected-start-tag-out-of-my-head"}
+        ],
+        "result": $DATA{ ,12}
+            <!DOCTYPE html>
+            <html>
+              <head>
+                <bgsound>
+              <body>
+                "X"
+        $DATA
+    },
+    /* Test number: 8 */
+    {
+        "data": $DATA{ ,12}
             <!doctype html><table><meta></table>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 28, "id": "unexpected-start-tag-implies-table-voodoo"}
+        ],
         "result": $DATA{ ,12}
             <!DOCTYPE html>
             <html>
@@ -71,11 +134,15 @@
                 <table>
         $DATA
     },
-    /* Test number: 6 */
+    /* Test number: 9 */
     {
         "data": $DATA{ ,12}
             <!doctype html><table>X<tr><td><table> <meta></table></table>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "unexpected text in table"},
+            {"line": 1, "col": 45, "id": "unexpected-start-tag-implies-table-voodoo"}
+        ],
         "result": $DATA{ ,12}
             <!DOCTYPE html>
             <html>
@@ -91,7 +158,7 @@
                           " "
         $DATA
     },
-    /* Test number: 7 */
+    /* Test number: 10 */
     {
         "data": $DATA{ ,12}
             <!doctype html><html> <head>
@@ -103,7 +170,7 @@
               <body>
         $DATA
     },
-    /* Test number: 8 */
+    /* Test number: 11 */
     {
         "data": $DATA{ ,12}
             <!doctype html> <head>
@@ -115,7 +182,7 @@
               <body>
         $DATA
     },
-    /* Test number: 9 */
+    /* Test number: 12 */
     {
         "data": $DATA{ ,12}
             <!doctype html><table><style> <tr>x </style> </table>
@@ -131,7 +198,7 @@
                   " "
         $DATA
     },
-    /* Test number: 10 */
+    /* Test number: 13 */
     {
         "data": $DATA{ ,12}
             <!doctype html><table><TBODY><script> <tr>x </script> </table>
@@ -148,7 +215,7 @@
                     " "
         $DATA
     },
-    /* Test number: 11 */
+    /* Test number: 14 */
     {
         "data": $DATA{ ,12}
             <!doctype html><p><applet><p>X</p></applet>
@@ -164,7 +231,7 @@
                       "X"
         $DATA
     },
-    /* Test number: 12 */
+    /* Test number: 15 */
     {
         "data": $DATA{ ,12}
             <!doctype html><p><object type="application/x-non-existant-plugin"><p>X</p></object>
@@ -180,7 +247,7 @@
                       "X"
         $DATA
     },
-    /* Test number: 13 */
+    /* Test number: 16 */
     {
         "data": $DATA{ ,12}
             <!doctype html><listing>
@@ -195,11 +262,14 @@
                   "X"
         $DATA
     },
-    /* Test number: 14 */
+    /* Test number: 17 */
     {
         "data": $DATA{ ,12}
             <!doctype html><select><input>X
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "1:32: ERROR: Premature end of file. Currently open tags: html, body, select."}
+        ],
         "result": $DATA{ ,12}
             <!DOCTYPE html>
             <html>
@@ -210,11 +280,14 @@
                 "X"
         $DATA
     },
-    /* Test number: 15 */
+    /* Test number: 18 */
     {
         "data": $DATA{ ,12}
             <!doctype html><select><select>X
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "1:24: ERROR: Start tag 'select' isn't allowed here. Currently open tags: html, body, select."}
+        ],
         "result": $DATA{ ,12}
             <!DOCTYPE html>
             <html>
@@ -224,11 +297,14 @@
                 "X"
         $DATA
     },
-    /* Test number: 16 */
+    /* Test number: 19 */
     {
         "data": $DATA{ ,12}
             <!doctype html><table><input type=hidDEN></table>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 41, "id": "unexpected-hidden-input-in-table"}
+        ],
         "result": $DATA{ ,12}
             <!DOCTYPE html>
             <html>
@@ -238,11 +314,15 @@
                   <input type="hidDEN">
         $DATA
     },
-    /* Test number: 17 */
+    /* Test number: 20 */
     {
         "data": $DATA{ ,12}
             <!doctype html><table>X<input type=hidDEN></table>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 23, "id": "foster-parenting-character"},
+            {"line": 1, "col": 42, "id": "unexpected-hidden-input-in-table"}
+        ],
         "result": $DATA{ ,12}
             <!DOCTYPE html>
             <html>
@@ -253,11 +333,14 @@
                   <input type="hidDEN">
         $DATA
     },
-    /* Test number: 18 */
+    /* Test number: 21 */
     {
         "data": $DATA{ ,12}
             <!doctype html><table>  <input type=hidDEN></table>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 43, "id": "unexpected-hidden-input-in-table"}
+        ],
         "result": $DATA{ ,12}
             <!DOCTYPE html>
             <html>
@@ -268,11 +351,14 @@
                   <input type="hidDEN">
         $DATA
     },
-    /* Test number: 19 */
+    /* Test number: 22 */
     {
         "data": $DATA{ ,12}
             <!doctype html><table>  <input type='hidDEN'></table>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 45, "id": "unexpected-hidden-input-in-table"}
+        ],
         "result": $DATA{ ,12}
             <!DOCTYPE html>
             <html>
@@ -283,11 +369,15 @@
                   <input type="hidDEN">
         $DATA
     },
-    /* Test number: 20 */
+    /* Test number: 23 */
     {
         "data": $DATA{ ,12}
             <!doctype html><table><input type=" hidden"><input type=hidDEN></table>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 44, "id": "unexpected-start-tag-implies-table-voodoo"},
+            {"line": 1, "col": 63, "id": "unexpected-hidden-input-in-table"}
+        ],
         "result": $DATA{ ,12}
             <!DOCTYPE html>
             <html>
@@ -298,11 +388,16 @@
                   <input type="hidDEN">
         $DATA
     },
-    /* Test number: 21 */
+    /* Test number: 24 */
     {
         "data": $DATA{ ,12}
             <!doctype html><table><select>X<tr>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 30, "id": "unexpected-start-tag-implies-table-voodoo"},
+            {"line": 1, "col": 35, "id": "unexpected-table-element-start-tag-in-select-in-table"},
+            {"line": 1, "col": 35, "id": "eof-in-table"}
+        ],
         "result": $DATA{ ,12}
             <!DOCTYPE html>
             <html>
@@ -315,7 +410,7 @@
                     <tr>
         $DATA
     },
-    /* Test number: 22 */
+    /* Test number: 25 */
     {
         "data": $DATA{ ,12}
             <!doctype html><select>X</select>
@@ -329,7 +424,7 @@
                   "X"
         $DATA
     },
-    /* Test number: 23 */
+    /* Test number: 26 */
     {
         "data": $DATA{ ,12}
             <!DOCTYPE hTmL><html></html>
@@ -341,7 +436,7 @@
               <body>
         $DATA
     },
-    /* Test number: 24 */
+    /* Test number: 27 */
     {
         "data": $DATA{ ,12}
             <!DOCTYPE HTML><html></html>
@@ -353,11 +448,14 @@
               <body>
         $DATA
     },
-    /* Test number: 25 */
+    /* Test number: 28 */
     {
         "data": $DATA{ ,12}
             <body>X</body></body>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 21, "id": "unexpected-end-tag-after-body"}
+        ],
         "fragment": {"tag": "html", "ns": "html"},
         "result": $DATA{ ,12}
             <head>
@@ -365,11 +463,16 @@
               "X"
         $DATA
     },
-    /* Test number: 26 */
+    /* Test number: 29 */
     {
         "data": $DATA{ ,12}
             <div><p>a</x> b
         $DATA,
+        "errors": [
+            {"line": 1, "col": 5, "id": "expected-doctype-but-got-start-tag"},
+            {"line": 1, "col": 13, "id": "unexpected-end-tag"},
+            {"line": 1, "col": 15, "id": "expected-closing-tag-but-got-eof"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -379,11 +482,14 @@
                     "a b"
         $DATA
     },
-    /* Test number: 27 */
+    /* Test number: 30 */
     {
         "data": $DATA{ ,12}
             <table><tr><td><code></code> </table>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 7, "id": "expected-doctype-but-got-start-tag"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -396,11 +502,19 @@
                         " "
         $DATA
     },
-    /* Test number: 28 */
+    /* Test number: 31 */
     {
         "data": $DATA{ ,12}
             <table><b><tr><td>aaa</td></tr>bbb</table>ccc
         $DATA,
+        "errors": [
+            {"line": 1, "col": 7, "id": "expected-doctype-but-got-start-tag"},
+            {"line": 1, "col": 10, "id": "foster-parenting-start-tag"},
+            {"line": 1, "col": 32, "id": "foster-parenting-character"},
+            {"line": 1, "col": 33, "id": "foster-parenting-character"},
+            {"line": 1, "col": 34, "id": "foster-parenting-character"},
+            {"line": 1, "col": 45, "id": "expected-closing-tag-but-got-eof"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -417,11 +531,18 @@
                   "ccc"
         $DATA
     },
-    /* Test number: 29 */
+    /* Test number: 32 */
     {
         "data": $DATA{ ,12}
             A<table><tr> B</tr> B</table>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 1, "id": "expected-doctype-but-got-chars"},
+            {"line": 1, "col": 13, "id": "foster-parenting-character"},
+            {"line": 1, "col": 14, "id": "foster-parenting-character"},
+            {"line": 1, "col": 20, "id": "foster-parenting-character"},
+            {"line": 1, "col": 21, "id": "foster-parenting-character"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -432,11 +553,19 @@
                     <tr>
         $DATA
     },
-    /* Test number: 30 */
+    /* Test number: 33 */
     {
         "data": $DATA{ ,12}
             A<table><tr> B</tr> </em>C</table>
         $DATA,
+        "errors": [
+            {"line": 1, "col": 1, "id": "expected-doctype-but-got-chars"},
+            {"line": 1, "col": 13, "id": "foster-parenting-character"},
+            {"line": 1, "col": 14, "id": "foster-parenting-character"},
+            {"line": 1, "col": 25, "id": "unexpected-end-tag"},
+            {"line": 1, "col": 25, "id": "unexpected-end-tag-in-special-element"},
+            {"line": 1, "col": 26, "id": "foster-parenting-character"}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
@@ -448,17 +577,21 @@
                     " "
         $DATA
     },
-    /* Test number: 31 */
+    /* Test number: 34 */
     {
         "data": $DATA{ ,12}
             <select><keygen>
         $DATA,
+        "errors": [
+            {"line": 0, "col": 0, "id": "1:1: ERROR: Expected a doctype token"},
+            {"line": 0, "col": 0, "id": "1:17: ERROR: Premature end of file. Currently open tags: html, body, select."}
+        ],
         "result": $DATA{ ,12}
             <html>
               <head>
               <body>
                 <select>
-                <keygen>
+                  <keygen>
         $DATA
     },
 ]

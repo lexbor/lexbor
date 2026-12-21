@@ -97,7 +97,10 @@ lexbor_fs_dir_read(const lxb_char_t *dirpath, lexbor_fs_dir_opt_t opt,
             goto error;
         }
 
-        f_type = lexbor_fs_file_type((const lxb_char_t *) entry->d_name);
+        /* +1 copy terminating null byte '\0' */
+        memcpy(file_begin, entry->d_name, (d_namlen + 1));
+
+        f_type = lexbor_fs_file_type((const lxb_char_t *) full_path);
 
         if (opt & LEXBOR_FS_DIR_OPT_WITHOUT_DIR
             && f_type == LEXBOR_FS_FILE_TYPE_DIRECTORY)
@@ -110,9 +113,6 @@ lexbor_fs_dir_read(const lxb_char_t *dirpath, lexbor_fs_dir_opt_t opt,
         {
             continue;
         }
-
-        /* +1 copy terminating null byte '\0' */
-        memcpy(file_begin, entry->d_name, (d_namlen + 1));
 
         action = callback((const lxb_char_t *) full_path,
                           (path_len + d_namlen),

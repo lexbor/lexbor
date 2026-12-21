@@ -8,49 +8,11 @@
 #include <inttypes.h>
 
 #include "lexbor/unicode/unicode.h"
-#include "lexbor/unicode/table_0.h"
-#include "lexbor/unicode/table_1.h"
-#include "lexbor/unicode/table_2.h"
-#include "lexbor/unicode/table_3.h"
-#include "lexbor/unicode/table_4.h"
-#include "lexbor/unicode/table_5.h"
-#include "lexbor/unicode/table_6.h"
-#include "lexbor/unicode/table_7.h"
-#include "lexbor/unicode/table_8.h"
-#include "lexbor/unicode/table_9.h"
-#include "lexbor/unicode/table_10.h"
-#include "lexbor/unicode/table_11.h"
-#include "lexbor/unicode/table_12.h"
-#include "lexbor/unicode/table_13.h"
-#include "lexbor/unicode/table_14.h"
-#include "lexbor/unicode/table_15.h"
-#include "lexbor/unicode/table_16.h"
-#include "lexbor/unicode/table_17.h"
-#include "lexbor/unicode/table_18.h"
-#include "lexbor/unicode/table_19.h"
-#include "lexbor/unicode/table_20.h"
-#include "lexbor/unicode/table_21.h"
-#include "lexbor/unicode/table_22.h"
-#include "lexbor/unicode/table_23.h"
-#include "lexbor/unicode/table_24.h"
-#include "lexbor/unicode/table_25.h"
-#include "lexbor/unicode/table_26.h"
-#include "lexbor/unicode/table_27.h"
-#include "lexbor/unicode/table_28.h"
-#include "lexbor/unicode/table_29.h"
-#include "lexbor/unicode/table_30.h"
-#include "lexbor/unicode/table_31.h"
-#include "lexbor/unicode/table_32.h"
-#include "lexbor/unicode/table_33.h"
-#include "lexbor/unicode/table_34.h"
-#include "lexbor/unicode/table_35.h"
-#include "lexbor/unicode/table_36.h"
-#include "lexbor/unicode/table_37.h"
-#include "lexbor/unicode/table_38.h"
-#include "lexbor/unicode/table_39.h"
-#include "lexbor/unicode/table_compose.h"
-#include "lexbor/unicode/table_idna_types.h"
+#include "lexbor/unicode/res.h"
 #include "lexbor/encoding/encoding.h"
+
+
+#define LXB_UNICODE_REORDER_SHORT 16
 
 
 typedef union {
@@ -76,49 +38,6 @@ static const lxb_codepoint_t lxb_unicode_ts = 0x11A7;
 static const lxb_codepoint_t lxb_unicode_vc = 0x15;
 static const lxb_codepoint_t lxb_unicode_tc = 0x1C;
 
-static const lxb_unicode_data_t ** lxb_unicode_tables[] = {
-    lxb_unicode_table_0,
-    lxb_unicode_table_1,
-    lxb_unicode_table_2,
-    lxb_unicode_table_3,
-    lxb_unicode_table_4,
-    lxb_unicode_table_5,
-    lxb_unicode_table_6,
-    lxb_unicode_table_7,
-    lxb_unicode_table_8,
-    lxb_unicode_table_9,
-    lxb_unicode_table_10,
-    lxb_unicode_table_11,
-    lxb_unicode_table_12,
-    lxb_unicode_table_13,
-    lxb_unicode_table_14,
-    lxb_unicode_table_15,
-    lxb_unicode_table_16,
-    lxb_unicode_table_17,
-    lxb_unicode_table_18,
-    lxb_unicode_table_19,
-    lxb_unicode_table_20,
-    lxb_unicode_table_21,
-    lxb_unicode_table_22,
-    lxb_unicode_table_23,
-    lxb_unicode_table_24,
-    lxb_unicode_table_25,
-    lxb_unicode_table_26,
-    lxb_unicode_table_27,
-    lxb_unicode_table_28,
-    lxb_unicode_table_29,
-    lxb_unicode_table_30,
-    lxb_unicode_table_31,
-    lxb_unicode_table_32,
-    lxb_unicode_table_33,
-    lxb_unicode_table_34,
-    lxb_unicode_table_35,
-    lxb_unicode_table_36,
-    lxb_unicode_table_37,
-    lxb_unicode_table_38,
-    lxb_unicode_table_39
-};
-
 
 static lxb_status_t
 lxb_unicode_normalize_body(lxb_unicode_normalizer_t *uc, const void *data,
@@ -136,6 +55,10 @@ lxb_unicode_compatibility(lxb_unicode_buffer_t *starter,
 static void
 lxb_unicode_canonical_composition(lxb_unicode_buffer_t *p,
                                   const lxb_unicode_buffer_t *end);
+
+static void
+lxb_unicode_reorder_long(lxb_unicode_buffer_t *first,
+                         lxb_unicode_buffer_t *end);
 
 static lxb_unicode_buffer_t *
 lxb_unicode_canonical_decomposition(lxb_unicode_normalizer_t *uc,
@@ -240,25 +163,25 @@ lxb_unicode_normalization_form_set(lxb_unicode_normalizer_t *uc,
         case LXB_UNICODE_NFC:
             uc->decomposition = lxb_unicode_canonical_decomposition;
             uc->composition = lxb_unicode_canonical;
-            uc->quick_type = LXB_UNICODE_NFC_QUICK_NO|LXB_UNICODE_NFC_QUICK_MAYBE;
+            uc->quick_type = LXB_UNICODE_QUICK_NFC_NO|LXB_UNICODE_QUICK_NFC_MAYBE;
             break;
 
         case LXB_UNICODE_NFD:
             uc->decomposition = lxb_unicode_canonical_decomposition;
             uc->composition = lxb_unicode_compatibility;
-            uc->quick_type = LXB_UNICODE_NFD_QUICK_NO;
+            uc->quick_type = LXB_UNICODE_QUICK_NFD_NO;
             break;
 
         case LXB_UNICODE_NFKC:
             uc->decomposition = lxb_unicode_compatibility_decomposition;
             uc->composition = lxb_unicode_canonical;
-            uc->quick_type = LXB_UNICODE_NFKC_QUICK_NO|LXB_UNICODE_NFKC_QUICK_MAYBE;
+            uc->quick_type = LXB_UNICODE_QUICK_NFKC_NO|LXB_UNICODE_QUICK_NFKC_MAYBE;
             break;
 
         case LXB_UNICODE_NFKD:
             uc->decomposition = lxb_unicode_compatibility_decomposition;
             uc->composition = lxb_unicode_compatibility;
-            uc->quick_type = LXB_UNICODE_NFKD_QUICK_NO;
+            uc->quick_type = LXB_UNICODE_QUICK_NFKD_NO;
             break;
 
         default:
@@ -266,6 +189,31 @@ lxb_unicode_normalization_form_set(lxb_unicode_normalizer_t *uc,
     }
 
     return LXB_STATUS_OK;
+}
+
+lxb_inline void
+lxb_unicode_flush_remove(lxb_unicode_normalizer_t *uc)
+{
+    size_t length, rest;
+
+    length = uc->ican - uc->buf;
+
+    if (length == 0) {
+        return;
+    }
+
+    rest = uc->p - uc->ican;
+
+    if (rest != 0) {
+        memmove(uc->buf, uc->ican, rest * sizeof(lxb_unicode_buffer_t));
+    }
+
+    uc->p -= length;
+    uc->ican = uc->buf;
+
+    if (uc->starter != NULL) {
+        uc->starter -= length;
+    }
 }
 
 lxb_status_t
@@ -303,8 +251,13 @@ lxb_unicode_flush(lxb_unicode_normalizer_t *uc, lexbor_serialize_cb_f cb,
     }
 
     if (tmp != buffer) {
-        return cb(buffer, tmp - buffer, ctx);
+        status = cb(buffer, tmp - buffer, ctx);
+        if (status != LXB_STATUS_OK) {
+            return status;
+        }
     }
+
+    lxb_unicode_flush_remove(uc);
 
     return LXB_STATUS_OK;
 }
@@ -343,8 +296,13 @@ lxb_unicode_flush_cp(lxb_unicode_normalizer_t *uc, lexbor_serialize_cb_cp_f cb,
     }
 
     if (tmp != buffer) {
-        return cb(buffer, tmp - buffer, ctx);
+        status = cb(buffer, tmp - buffer, ctx);
+        if (status != LXB_STATUS_OK) {
+            return status;
+        }
     }
+
+    lxb_unicode_flush_remove(uc);
 
     return LXB_STATUS_OK;
 }
@@ -353,7 +311,7 @@ lxb_inline void
 lxb_unicode_check_buf(lxb_unicode_normalizer_t *uc, lxb_unicode_buffer_t **p,
                       const lxb_unicode_buffer_t **end, size_t length)
 {
-    size_t len, new_len, starter_len;
+    size_t len, new_len, starter_len, ican_len;
     lxb_unicode_buffer_t *buf;
 
     static const size_t buf_length = 1024;
@@ -362,6 +320,7 @@ lxb_unicode_check_buf(lxb_unicode_normalizer_t *uc, lxb_unicode_buffer_t **p,
         len = *p - uc->buf;
         new_len = (uc->end - uc->buf) + buf_length + length;
         starter_len = (uc->starter != NULL) ? uc->starter - uc->buf : 0;
+        ican_len = uc->ican - uc->buf;
 
         buf = lexbor_realloc(uc->buf, new_len * sizeof(lxb_unicode_buffer_t));
         if (buf == NULL) {
@@ -375,6 +334,7 @@ lxb_unicode_check_buf(lxb_unicode_normalizer_t *uc, lxb_unicode_buffer_t **p,
 
         uc->buf = buf;
         uc->end = buf + new_len;
+        uc->ican = buf + ican_len;
 
         *p = buf + len;
         *end = uc->end;
@@ -389,6 +349,11 @@ lxb_unicode_reorder(lxb_unicode_buffer_t *p, lxb_unicode_buffer_t *starter)
 
     while (p > starter) {
         if (p[-1].ccc > p->ccc) {
+            if (end - starter >= LXB_UNICODE_REORDER_SHORT) {
+                lxb_unicode_reorder_long(starter, end + 1);
+                return;
+            }
+
             swap = *p;
 
             *p = p[-1];
@@ -404,39 +369,164 @@ lxb_unicode_reorder(lxb_unicode_buffer_t *p, lxb_unicode_buffer_t *starter)
     }
 }
 
-lxb_inline const lxb_char_t *
-lxb_unicode_restore(lxb_unicode_normalizer_t *uc, const lxb_char_t *data,
-                    const lxb_char_t *end, lxb_codepoint_t *cp, bool is_last)
+lxb_inline void
+lxb_unicode_reverse(lxb_unicode_buffer_t *first, lxb_unicode_buffer_t *end)
 {
-    size_t i, len;
-    lxb_char_t *tmp;
+    lxb_unicode_buffer_t swap;
 
-    tmp = uc->tmp;
-    len = uc->tmp_lenght;
+    while (first < end) {
+        end -= 1;
 
-    i = lxb_encoding_decode_utf_8_length(tmp[0]);
+        swap = *first;
+        *first = *end;
+        *end = swap;
 
-    while (len < i && data < end) {
-        tmp[ len++ ] = *data;
-        data += 1;
+        first += 1;
     }
-
-    *cp = lxb_encoding_decode_valid_utf_8_single((const lxb_char_t **) &tmp,
-                                                 tmp + i);
-    if (*cp == LXB_ENCODING_DECODE_ERROR) {
-        if (!is_last) {
-            uc->tmp_lenght = len;
-            return NULL;
-        }
-
-        *cp = LXB_ENCODING_REPLACEMENT_CODEPOINT;
-    }
-
-    uc->tmp_lenght = 0;
-
-    return data;
 }
 
+static lxb_unicode_buffer_t *
+lxb_unicode_reorder_partition(lxb_unicode_buffer_t *first,
+                              lxb_unicode_buffer_t *end, unsigned bit)
+{
+    lxb_unicode_buffer_t *mid, *left, *right;
+
+    if (end - first == 1) {
+        return (first->ccc & bit) ? first : end;
+    }
+
+    mid = first + (end - first) / 2;
+
+    left = lxb_unicode_reorder_partition(first, mid, bit);
+    right = lxb_unicode_reorder_partition(mid, end, bit);
+
+    lxb_unicode_reverse(left, mid);
+    lxb_unicode_reverse(mid, right);
+    lxb_unicode_reverse(left, right);
+
+    return left + (right - mid);
+}
+
+static void
+lxb_unicode_reorder_long(lxb_unicode_buffer_t *first,
+                         lxb_unicode_buffer_t *end)
+{
+    unsigned bit, any, all;
+    lxb_unicode_buffer_t *p, *split;
+
+    if (end - first < 2) {
+        return;
+    }
+
+    any = 0x00;
+    all = 0xFF;
+
+    for (p = first; p < end; p++) {
+        any |= p->ccc;
+        all &= p->ccc;
+    }
+
+    any ^= all;
+
+    if (any == 0) {
+        return;
+    }
+
+    bit = 0x80;
+
+    while ((any & bit) == 0) {
+        bit >>= 1;
+    }
+
+    split = lxb_unicode_reorder_partition(first, end, bit);
+
+    lxb_unicode_reorder_long(first, split);
+    lxb_unicode_reorder_long(split, end);
+}
+
+lxb_inline void
+lxb_unicode_decode_init(lxb_unicode_normalizer_t *uc,
+                        lxb_encoding_decode_t *decode)
+{
+    const lxb_char_t *tmp;
+
+    (void) lxb_encoding_decode_init_single(decode,
+                                    lxb_encoding_data(LXB_ENCODING_UTF_8));
+
+    if (uc->tmp_lenght != 0) {
+        tmp = uc->tmp;
+
+        (void) lxb_encoding_decode_utf_8_single(decode, &tmp,
+                                                uc->tmp + uc->tmp_lenght);
+    }
+}
+
+lxb_inline lxb_codepoint_t
+lxb_unicode_decode_well_formed(const lxb_char_t **data, const lxb_char_t *end)
+{
+    lxb_codepoint_t cp;
+    const lxb_char_t *p = *data;
+
+    if (p[0] < 0xE0) {
+        if (p[0] < 0xC2 || end - p < 2 || (p[1] & 0xC0) != 0x80) {
+            return LXB_ENCODING_DECODE_ERROR;
+        }
+
+        *data = p + 2;
+
+        return ((lxb_codepoint_t) (p[0] & 0x1F) << 6) | (p[1] & 0x3F);
+    }
+
+    if (p[0] < 0xF0) {
+        if (end - p < 3
+            || (p[1] & 0xC0) != 0x80 || (p[2] & 0xC0) != 0x80)
+        {
+            return LXB_ENCODING_DECODE_ERROR;
+        }
+
+        cp = ((lxb_codepoint_t) (p[0] & 0x0F) << 12)
+             | ((lxb_codepoint_t) (p[1] & 0x3F) << 6) | (p[2] & 0x3F);
+
+        if (cp < 0x0800 || (cp >= 0xD800 && cp <= 0xDFFF)) {
+            return LXB_ENCODING_DECODE_ERROR;
+        }
+
+        *data = p + 3;
+
+        return cp;
+    }
+
+    if (p[0] < 0xF5) {
+        if (end - p < 4 || (p[1] & 0xC0) != 0x80
+            || (p[2] & 0xC0) != 0x80 || (p[3] & 0xC0) != 0x80)
+        {
+            return LXB_ENCODING_DECODE_ERROR;
+        }
+
+        cp = ((lxb_codepoint_t) (p[0] & 0x07) << 18)
+             | ((lxb_codepoint_t) (p[1] & 0x3F) << 12)
+             | ((lxb_codepoint_t) (p[2] & 0x3F) << 6) | (p[3] & 0x3F);
+
+        if (cp < 0x10000 || cp > LXB_ENCODING_MAX_CODEPOINT) {
+            return LXB_ENCODING_DECODE_ERROR;
+        }
+
+        *data = p + 4;
+
+        return cp;
+    }
+
+    return LXB_ENCODING_DECODE_ERROR;
+}
+
+lxb_inline void
+lxb_unicode_decode_keep(lxb_unicode_normalizer_t *uc, const lxb_char_t *data,
+                        const lxb_char_t *end)
+{
+    memcpy(&uc->tmp[uc->tmp_lenght], data, end - data);
+
+    uc->tmp_lenght += end - data;
+}
 
 
 lxb_status_t
@@ -464,11 +554,13 @@ lxb_unicode_normalize_body(lxb_unicode_normalizer_t *uc, const void *data,
                            size_t length, lxb_unicode_callback_u *cb, void *ctx,
                            bool is_last, bool is_cp)
 {
+    bool decoding;
     lxb_status_t status;
     lxb_codepoint_t cp;
     const lxb_char_t *end, *tp, *np;
     lxb_unicode_buffer_t *p, *dp, *op, *buf;
     const lxb_unicode_buffer_t *buf_end;
+    lxb_encoding_decode_t decode;
 
     buf_end = uc->end;
     p = uc->p;
@@ -477,31 +569,55 @@ lxb_unicode_normalize_body(lxb_unicode_normalizer_t *uc, const void *data,
     length *= (is_cp) ? sizeof(lxb_codepoint_t) : 1;
     end = (const lxb_char_t *) data + length;
 
+    decoding = false;
+
     if (uc->tmp_lenght != 0 && !is_cp) {
-        np = lxb_unicode_restore(uc, np, end, &cp, is_last);
-        if (np == NULL) {
-            return LXB_STATUS_OK;
+        lxb_unicode_decode_init(uc, &decode);
+        decoding = true;
+
+        cp = lxb_encoding_decode_utf_8_single(&decode, &np, end);
+        if (cp > LXB_ENCODING_MAX_CODEPOINT) {
+            if (cp == LXB_ENCODING_DECODE_CONTINUE && !is_last) {
+                lxb_unicode_decode_keep(uc, data, end);
+                return LXB_STATUS_OK;
+            }
+
+            cp = LXB_ENCODING_REPLACEMENT_CODEPOINT;
         }
+
+        uc->tmp_lenght = 0;
 
         goto restore;
     }
 
     while (np < end) {
         if (!is_cp) {
-            tp = np;
+            if (*np < 0x80) {
+                cp = *np++;
+            }
+            else {
+                cp = lxb_unicode_decode_well_formed(&np, end);
+                if (cp == LXB_ENCODING_DECODE_ERROR) {
+                    if (!decoding) {
+                        lxb_unicode_decode_init(uc, &decode);
+                        decoding = true;
+                    }
 
-            cp = lxb_encoding_decode_valid_utf_8_single(&np, end);
-            if (cp == LXB_ENCODING_DECODE_ERROR) {
-                if (np >= end && !is_last) {
-                    uc->p = p;
-                    uc->tmp_lenght = end - tp;
+                    tp = np;
 
-                    memcpy(uc->tmp, tp, uc->tmp_lenght);
+                    cp = lxb_encoding_decode_utf_8_single(&decode, &np, end);
+                    if (cp > LXB_ENCODING_MAX_CODEPOINT) {
+                        if (cp == LXB_ENCODING_DECODE_CONTINUE && !is_last) {
+                            uc->p = p;
 
-                    return LXB_STATUS_OK;
+                            lxb_unicode_decode_keep(uc, tp, end);
+
+                            return LXB_STATUS_OK;
+                        }
+
+                        cp = LXB_ENCODING_REPLACEMENT_CODEPOINT;
+                    }
                 }
-
-                cp = LXB_ENCODING_REPLACEMENT_CODEPOINT;
             }
         }
         else {
@@ -535,7 +651,9 @@ lxb_unicode_normalize_body(lxb_unicode_normalizer_t *uc, const void *data,
                     uc->starter = p;
                     uc->ican = p;
 
-                    if (p - buf >= uc->flush_cp) {
+                    if (lxb_size(p - buf) >= uc->flush_cp) {
+                        uc->p = dp;
+
                         if (!is_cp) {
                             status = lxb_unicode_flush(uc, cb->cb, ctx);
                         }
@@ -547,14 +665,8 @@ lxb_unicode_normalize_body(lxb_unicode_normalizer_t *uc, const void *data,
                             return status;
                         }
 
-                        buf->cp = p->cp;
-                        buf->ccc = p->ccc;
-
-                        dp = buf + (dp - p);
-                        p = buf;
-
-                        uc->starter = p;
-                        uc->ican = p;
+                        p = uc->starter;
+                        dp = uc->p;
                     }
                 }
             }
@@ -570,7 +682,9 @@ lxb_unicode_normalize_body(lxb_unicode_normalizer_t *uc, const void *data,
             uc->composition(uc->starter, p - 1, p);
         }
 
+        uc->starter = NULL;
         uc->ican = p;
+        uc->p = p;
 
         if (!is_cp) {
             status = lxb_unicode_flush(uc, cb->cb, ctx);
@@ -581,7 +695,6 @@ lxb_unicode_normalize_body(lxb_unicode_normalizer_t *uc, const void *data,
 
         uc->p = uc->buf;
         uc->ican = uc->buf;
-        uc->starter = NULL;
     }
     else {
         uc->p = p;
@@ -608,42 +721,70 @@ bool
 lxb_unicode_quick_check(lxb_unicode_normalizer_t *uc, const lxb_char_t *data,
                         size_t length, bool is_last)
 {
+    bool decoding;
     lxb_codepoint_t cp;
     const lxb_char_t *end, *tp;
-    const lxb_unicode_entry_t *entry;
+    lxb_encoding_decode_t decode;
+    const lxb_unicode_normalization_entry_t *entry;
 
     end = data + length;
 
+    decoding = false;
+
     if (uc->tmp_lenght != 0) {
-        data = lxb_unicode_restore(uc, data, end, &cp, is_last);
-        if (data == NULL) {
-            return LXB_STATUS_OK;
+        lxb_unicode_decode_init(uc, &decode);
+        decoding = true;
+
+        tp = data;
+
+        cp = lxb_encoding_decode_utf_8_single(&decode, &data, end);
+        if (cp > LXB_ENCODING_MAX_CODEPOINT) {
+            if (cp == LXB_ENCODING_DECODE_CONTINUE && !is_last) {
+                lxb_unicode_decode_keep(uc, tp, end);
+                return false;
+            }
+
+            uc->tmp_lenght = 0;
+
+            goto ok_true;
         }
+
+        uc->tmp_lenght = 0;
 
         goto restore;
     }
 
     while (data < end) {
-        tp = data;
+        if (*data < 0x80) {
+            cp = *data++;
+        }
+        else {
+            cp = lxb_unicode_decode_well_formed(&data, end);
+            if (cp == LXB_ENCODING_DECODE_ERROR) {
+                if (!decoding) {
+                    lxb_unicode_decode_init(uc, &decode);
+                    decoding = true;
+                }
 
-        cp = lxb_encoding_decode_valid_utf_8_single(&data, end);
-        if (cp == LXB_ENCODING_DECODE_ERROR) {
-            if (data >= end && !is_last) {
-                uc->tmp_lenght = end - tp;
+                tp = data;
 
-                memcpy(uc->tmp, tp, uc->tmp_lenght);
+                cp = lxb_encoding_decode_utf_8_single(&decode, &data, end);
+                if (cp > LXB_ENCODING_MAX_CODEPOINT) {
+                    if (cp == LXB_ENCODING_DECODE_CONTINUE && !is_last) {
+                        lxb_unicode_decode_keep(uc, tp, end);
+                        return false;
+                    }
 
-                return LXB_STATUS_OK;
+                    goto ok_true;
+                }
             }
-
-            cp = LXB_ENCODING_REPLACEMENT_CODEPOINT;
         }
 
     restore:
 
-        entry = lxb_unicode_entry(cp);
+        entry = lxb_unicode_normalization_entry_by_cp(cp);
 
-        if (entry != NULL) {
+        if (!lxb_unicode_normalization_is_null(entry)) {
             if (entry->quick & uc->quick_type) {
                 goto ok_true;
             }
@@ -654,7 +795,7 @@ lxb_unicode_quick_check(lxb_unicode_normalizer_t *uc, const lxb_char_t *data,
 
             uc->quick_ccc = entry->ccc;
         }
-        else if (uc->quick_type & (LXB_UNICODE_NFD_QUICK_NO|LXB_UNICODE_NFKD_QUICK_NO)
+        else if (uc->quick_type & (LXB_UNICODE_QUICK_NFD_NO|LXB_UNICODE_QUICK_NFKD_NO)
                  && cp >= lxb_unicode_sb && cp <= lxb_unicode_sl)
         {
             goto ok_true;
@@ -687,16 +828,16 @@ lxb_unicode_quick_check_cp(lxb_unicode_normalizer_t *uc,
 {
     lxb_codepoint_t cp;
     const lxb_codepoint_t *end;
-    const lxb_unicode_entry_t *entry;
+    const lxb_unicode_normalization_entry_t *entry;
 
     end = cps + length;
 
     while (cps < end) {
         cp = *cps++;
 
-        entry = lxb_unicode_entry(cp);
+        entry = lxb_unicode_normalization_entry_by_cp(cp);
 
-        if (entry != NULL) {
+        if (!lxb_unicode_normalization_is_null(entry)) {
             if (entry->quick & uc->quick_type) {
                 goto ok_true;
             }
@@ -707,7 +848,7 @@ lxb_unicode_quick_check_cp(lxb_unicode_normalizer_t *uc,
 
             uc->quick_ccc = entry->ccc;
         }
-        else if (uc->quick_type & (LXB_UNICODE_NFD_QUICK_NO|LXB_UNICODE_NFKD_QUICK_NO)
+        else if (uc->quick_type & (LXB_UNICODE_QUICK_NFD_NO|LXB_UNICODE_QUICK_NFKD_NO)
                  && cp >= lxb_unicode_sb && cp <= lxb_unicode_sl)
         {
             goto ok_true;
@@ -755,8 +896,8 @@ lxb_unicode_canonical_composition(lxb_unicode_buffer_t *p,
 {
     lxb_codepoint_t cp;
     lxb_unicode_buffer_t *starter;
-    const lxb_unicode_entry_t *entry;
-    const lxb_unicode_compose_entry_t *centry;
+    const lxb_unicode_normalization_entry_t *entry;
+    const lxb_unicode_composition_cp_t *centry;
 
     /* p is a starter. */
 
@@ -777,9 +918,9 @@ lxb_unicode_canonical_composition(lxb_unicode_buffer_t *p,
 
         if (centry != NULL) {
             if (!centry->exclusion) {
-                entry = lxb_unicode_entry(centry->cp);
+                entry = lxb_unicode_normalization_entry_by_cp(centry->cp);
 
-                starter->cp = entry->cp;
+                starter->cp = centry->cp;
                 starter->ccc = entry->ccc;
 
                 p->cp = LXB_ENCODING_ERROR_CODEPOINT;
@@ -831,23 +972,19 @@ lxb_unicode_decomposition(lxb_unicode_normalizer_t *uc, lxb_codepoint_t cp,
     size_t i, length;
     lxb_unicode_buffer_t *p;
     const lxb_codepoint_t *mapping;
-    const lxb_unicode_entry_t *entry;
-    const lxb_unicode_decomposition_t *de;
+    const lxb_unicode_normalization_entry_t *entry;
 
-    entry = lxb_unicode_entry(cp);
+    entry = lxb_unicode_normalization_entry_by_cp(cp);
 
-    if (entry != NULL && entry->cde != NULL
-        && entry->cde->type <= type)
+    if (!lxb_unicode_normalization_is_null(entry) && entry->length > 0
+        && LXB_UNICODE_DECOMPOSITION_TYPE(entry->type) <= type)
     {
         if (type == LXB_UNICODE_DECOMPOSITION_TYPE__UNDEF) {
-            de = entry->cde;
+            mapping = lxb_unicode_full_canonical(entry, &length);
         }
         else {
-            de = entry->kde;
+            mapping = lxb_unicode_full_compatibility(entry, &length);
         }
-
-        length = de->length;
-        mapping = de->mapping;
 
         lxb_unicode_check_buf(uc, buf, end, length);
         if (*buf == NULL) {
@@ -857,10 +994,10 @@ lxb_unicode_decomposition(lxb_unicode_normalizer_t *uc, lxb_codepoint_t cp,
         p = *buf;
 
         for (i = 0; i < length; i++) {
-            entry = lxb_unicode_entry(mapping[i]);
+            entry = lxb_unicode_normalization_entry_by_cp(mapping[i]);
 
             p->cp = mapping[i];
-            p->ccc = (entry != NULL) ? entry->ccc : 0;
+            p->ccc = entry->ccc;
 
             p += 1;
         }
@@ -876,14 +1013,8 @@ lxb_unicode_decomposition(lxb_unicode_normalizer_t *uc, lxb_codepoint_t cp,
 
         p = *buf;
 
-        if (entry != NULL) {
-            p->cp = entry->cp;
-            p->ccc = entry->ccc;
-        }
-        else {
-            p->cp = cp;
-            p->ccc = 0;
-        }
+        p->cp = cp;
+        p->ccc = entry->ccc;
 
         p += 1;
     }
@@ -949,70 +1080,185 @@ lxb_unicode_entry_compose_hangul(lxb_codepoint_t first, lxb_codepoint_t second)
     return LXB_ENCODING_ERROR_CODEPOINT;
 }
 
-const lxb_unicode_entry_t *
-lxb_unicode_entry(lxb_codepoint_t cp)
-{
-    const lxb_unicode_data_t *data;
-
-    data = lxb_unicode_data(cp);
-    if (data == NULL) {
-        return NULL;
-    }
-
-    return data->entry;
-}
-
-const lxb_unicode_data_t *
-lxb_unicode_data(lxb_codepoint_t cp)
-{
-    uint8_t n;
-
-    if (cp >= 0x2FA1E) {
-        return NULL;
-    }
-
-    n = (uint8_t) (cp / 5000);
-
-    return lxb_unicode_tables[n][ cp - (n * 5000) ];
-}
-
-const lxb_unicode_compose_entry_t *
+const lxb_unicode_composition_cp_t *
 lxb_unicode_compose_entry(lxb_codepoint_t first, lxb_codepoint_t second)
 {
-    size_t idx;
-    uint32_t id = (first % 65535) << 16 | (second % 65535);
-    const lxb_unicode_compose_node_t *node;
-    const lxb_unicode_compose_table_t *table = &lxb_unicode_composition;
-
-    do {
-        idx = id % table->length;
-        node = &table->nodes[idx];
-
-        if (node->entry != NULL && node->entry->idx == id) {
-            return node->entry;
-        }
-
-        table = node->table;
-    }
-    while (table != NULL);
-
-    return NULL;
+    return lxb_unicode_composition_cp(first, second);
 }
 
 lxb_unicode_idna_type_t
 lxb_unicode_idna_type(lxb_codepoint_t cp)
 {
-    if (cp > LXB_ENCODING_MAX_CODEPOINT) {
-        return LXB_UNICODE_IDNA_UNDEF;
+    const lxb_unicode_idna_entry_t *idna;
+    const lxb_unicode_entry_t *entry = lxb_unicode_entry(cp);
+
+    if (entry->idna == 0) {
+        return LXB_UNICODE_IDNA_DISALLOWED;
     }
 
-    if (cp >= 0x323B0) {
-        if (cp < 0xE0100 || cp > 0xE01EF) {
-            return LXB_UNICODE_IDNA_DISALLOWED;
+    idna = lxb_unicode_idna_entry(entry);
+
+    return idna->type;
+}
+
+/*
+ * This function generated by the script "utils/lexbor/unicode/build.pl"!
+ * Run script and copy output.
+ */
+const lxb_unicode_entry_t *
+lxb_unicode_entry(lxb_codepoint_t cp)
+{
+    if (cp > 0x10FFFE) {
+        return &lxb_unicode_entries[0];
+    }
+
+    if (cp < 210042) {
+        if (cp < 83527) {
+            if (cp < 57345) {
+                return &lxb_unicode_entries[lxb_unicode_table_map_0_57345[cp - 0]];
+            }
+            else if (cp >= 63743) {
+                return &lxb_unicode_entries[lxb_unicode_table_map_63743_83527[cp - 63743]];
+            }
         }
-
-        return lxb_unicode_idna_types[cp - (0xE0100 - 0x323B0)];
+        else if (cp >= 90368) {
+            if (cp < 101875) {
+                return &lxb_unicode_entries[lxb_unicode_table_map_90368_101875[cp - 90368]];
+            }
+            else if (cp >= 110576) {
+                return &lxb_unicode_entries[lxb_unicode_table_map_110576_210042[cp - 110576]];
+            }
+        }
+    }
+    else if (cp >= 917505) {
+        if (cp < 983041) {
+            if (cp < 918000) {
+                return &lxb_unicode_entries[lxb_unicode_table_map_917505_918000[cp - 917505]];
+            }
+            else if (cp >= 983040) {
+                return &lxb_unicode_entries[lxb_unicode_table_map_983040_983041[cp - 983040]];
+            }
+        }
+        else if (cp >= 1048573) {
+            if (cp < 1048577) {
+                return &lxb_unicode_entries[lxb_unicode_table_map_1048573_1048577[cp - 1048573]];
+            }
+            else if (cp >= 1114109) {
+                if (cp < 1114110) {
+                    return &lxb_unicode_entries[lxb_unicode_table_map_1114109_1114110[cp - 1114109]];
+                }
+            }
+        }
     }
 
-    return lxb_unicode_idna_types[cp];
+    return &lxb_unicode_entries[0];
+}
+
+const lxb_unicode_composition_cp_t *
+lxb_unicode_composition_cp(lxb_codepoint_t first, lxb_codepoint_t second)
+{
+    const lxb_unicode_normalization_entry_t *norm;
+    const lxb_unicode_composition_entry_t *comp;
+    const lxb_unicode_composition_cp_t *cps;
+
+    norm = lxb_unicode_normalization_entry(lxb_unicode_entry(first));
+    comp = &lxb_unicode_composition_entries[norm->composition];
+
+    if (second >= comp->cp && second < comp->cp + comp->length) {
+        cps = &lxb_unicode_composition_cps[comp->index + second - comp->cp];
+
+        return (cps->cp != 0x00) ? cps : NULL;
+    }
+
+    return NULL;
+}
+
+const lxb_unicode_normalization_entry_t *
+lxb_unicode_normalization_entry(const lxb_unicode_entry_t *entry)
+{
+    return &lxb_unicode_normalization_entries[entry->normalization];
+}
+
+const lxb_unicode_normalization_entry_t *
+lxb_unicode_normalization_entry_by_cp(lxb_codepoint_t cp)
+{
+    const lxb_unicode_entry_t *entry = lxb_unicode_entry(cp);
+    return &lxb_unicode_normalization_entries[entry->normalization];
+}
+
+const lxb_unicode_normalization_entry_t *
+lxb_unicode_normalization_entry_by_index(uint16_t index)
+{
+    return &lxb_unicode_normalization_entries[index];
+}
+
+bool
+lxb_unicode_normalization_is_null(const lxb_unicode_normalization_entry_t *entry)
+{
+    return entry == &lxb_unicode_normalization_entries[0];
+}
+
+const lxb_codepoint_t *
+lxb_unicode_full_canonical(const lxb_unicode_normalization_entry_t *entry,
+                           size_t *out_length)
+{
+    const uint32_t *can;
+
+    if (LXB_UNICODE_IS_CANONICAL_SEPARATELY(entry->type)) {
+        can = &lxb_unicode_decomposition_cps[entry->decomposition] + entry->length;
+
+        *out_length = (size_t) *can;
+
+        return can + 1;
+    }
+
+    return lxb_unicode_full_compatibility(entry, out_length);
+}
+
+const lxb_codepoint_t *
+lxb_unicode_full_compatibility(const lxb_unicode_normalization_entry_t *entry,
+                               size_t *out_length)
+{
+    if (entry->length > 0) {
+        *out_length = (size_t) entry->length;
+
+        return &lxb_unicode_decomposition_cps[entry->decomposition];
+    }
+
+    *out_length = 0;
+
+    return NULL;
+}
+
+const lxb_unicode_idna_entry_t *
+lxb_unicode_idna_entry(const lxb_unicode_entry_t *entry)
+{
+    return &lxb_unicode_idna_entries[entry->idna];
+}
+
+const lxb_unicode_idna_entry_t *
+lxb_unicode_idna_entry_by_cp(lxb_codepoint_t cp)
+{
+    return &lxb_unicode_idna_entries[lxb_unicode_entry(cp)->idna];
+}
+
+const lxb_unicode_idna_entry_t *
+lxb_unicode_idna_entry_by_index(uint16_t index)
+{
+    return &lxb_unicode_idna_entries[index];
+}
+
+const lxb_codepoint_t *
+lxb_unicode_idna_map(const lxb_unicode_idna_entry_t *entry,
+                     size_t *out_length)
+{
+    if (entry->length > 0) {
+        *out_length = (size_t) entry->length;
+
+        return &lxb_unicode_idna_cps[entry->index];
+    }
+
+    *out_length = 0;
+
+    return NULL;
 }

@@ -24,5 +24,95 @@
             }
         ],
         "errors": []
+    },
+    {
+        "data": "hello<!",
+        "tokens": [
+            {
+                "tag": "#text",
+                "text": "hello"
+            },
+            {
+                "tag": "!--",
+                "text": "",
+                "attr": []
+            }
+        ],
+        "errors": [LXB_HTML_TOKENIZER_ERROR_INOPCO]
+    },
+    {
+        "data": "hello<![",
+        "tokens": [
+            {
+                "tag": "#text",
+                "text": "hello"
+            },
+            {
+                "tag": "!--",
+                "text": "[",
+                "attr": []
+            }
+        ],
+        "errors": [LXB_HTML_TOKENIZER_ERROR_INOPCO]
+    },
+    {
+        "data": "hello<![CD",
+        "tokens": [
+            {
+                "tag": "#text",
+                "text": "hello"
+            },
+            {
+                "tag": "!--",
+                "text": "[CD",
+                "attr": []
+            }
+        ],
+        "errors": [LXB_HTML_TOKENIZER_ERROR_INOPCO]
+    },
+    {
+        "data": "hello<![CDATA",
+        "tokens": [
+            {
+                "tag": "#text",
+                "text": "hello"
+            },
+            {
+                "tag": "!--",
+                "text": "[CDATA",
+                "attr": []
+            }
+        ],
+        "errors": [LXB_HTML_TOKENIZER_ERROR_INOPCO]
+    },
+    {
+        "data": "hello<![CDX>",
+        "tokens": [
+            {
+                "tag": "#text",
+                "text": "hello"
+            },
+            {
+                "tag": "!--",
+                "text": "[CDX",
+                "attr": []
+            }
+        ],
+        "errors": [LXB_HTML_TOKENIZER_ERROR_INOPCO]
+    },
+    {
+        "data": "hello<![CDATA[x]]>",
+        "tokens": [
+            {
+                "tag": "#text",
+                "text": "hello"
+            },
+            {
+                "tag": "!--",
+                "text": "[CDATA[x]]",
+                "attr": []
+            }
+        ],
+        "errors": [LXB_HTML_TOKENIZER_ERROR_CDINHTCO]
     }
 ]

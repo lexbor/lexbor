@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2018-2022 Alexander Borisov
+ * Copyright (C) 2018-2026 Alexander Borisov
  *
  * Author: Alexander Borisov <borisov@lexbor.com>
  */
@@ -11,31 +11,13 @@
 extern "C" {
 #endif
 
-#include "lexbor/core/avl.h"
-
 #include "lexbor/html/interface.h"
-#include "lexbor/html/style.h"
 #include "lexbor/dom/interfaces/element.h"
-#include "lexbor/css/rule.h"
 
 
 struct lxb_html_element {
-    lxb_dom_element_t               element;
-    lexbor_avl_node_t               *style;
-    lxb_css_rule_declaration_list_t *list;
+    lxb_dom_element_t element;
 };
-
-typedef enum {
-    LXB_HTML_ELEMENT_OPT_UNDEF = 0x00
-}
-lxb_html_element_style_opt_t;
-
-
-typedef lxb_status_t
-(*lxb_html_element_style_cb_f)(lxb_html_element_t *element,
-                               const lxb_css_rule_declaration_t *declr,
-                               void *ctx, lxb_css_selector_specificity_t spec,
-                               bool is_weak);
 
 
 LXB_API lxb_html_element_t *
@@ -49,74 +31,54 @@ LXB_API lxb_html_element_t *
 lxb_html_element_inner_html_set(lxb_html_element_t *element,
                                 const lxb_char_t *html, size_t size);
 
-LXB_API const lxb_css_rule_declaration_t *
-lxb_html_element_style_by_name(lxb_html_element_t *element,
-                               const lxb_char_t *name, size_t size);
-
-LXB_API const lxb_css_rule_declaration_t *
-lxb_html_element_style_by_id(lxb_html_element_t *element, uintptr_t id);
-
-LXB_API const lxb_html_style_node_t *
-lxb_html_element_style_node_by_id(lxb_html_element_t *element, uintptr_t id);
-
-LXB_API const lxb_html_style_node_t *
-lxb_html_element_style_node_by_name(lxb_html_element_t *element,
-                                    const lxb_char_t *name, size_t size);
-
-LXB_API const void *
-lxb_html_element_css_property_by_id(lxb_html_element_t *element, uintptr_t id);
+/*
+ * Unknown Element steps.
+ */
+LXB_API lxb_status_t
+lxb_html_element_inserted_unknown_steps(lxb_dom_node_t *inserted_node);
 
 LXB_API lxb_status_t
-lxb_html_element_style_walk(lxb_html_element_t *element,
-                            lxb_html_element_style_cb_f cb, void *ctx,
-                            bool with_weak);
+lxb_html_element_removed_unknown_steps(lxb_dom_node_t *removed_node,
+                                       lxb_dom_node_t *old_parent);
+LXB_API lxb_status_t
+lxb_html_element_moved_unknown_steps(lxb_dom_node_t *moved_node,
+                                     lxb_dom_node_t *old_parent);
+LXB_API lxb_status_t
+lxb_html_element_destroy_unknown_steps(lxb_dom_node_t *node);
 
 LXB_API lxb_status_t
-lxb_html_element_style_parse(lxb_html_element_t *element,
-                             const lxb_char_t *style, size_t size);
+lxb_html_element_children_changed_unknown_steps(lxb_dom_node_t *parent);
 
 LXB_API lxb_status_t
-lxb_html_element_style_append(lxb_html_element_t *element,
-                              lxb_css_rule_declaration_t *declr,
-                              lxb_css_selector_specificity_t spec);
+lxb_html_element_connected_unknown_steps(lxb_dom_node_t *connected_node);
 
 LXB_API lxb_status_t
-lxb_html_element_style_list_append(lxb_html_element_t *element,
-                                   lxb_css_rule_declaration_list_t *list,
-                                   lxb_css_selector_specificity_t spec);
-
-LXB_API void
-lxb_html_element_style_remove_by_id(lxb_html_element_t *element, uintptr_t id);
-
-LXB_API void
-lxb_html_element_style_remove_by_name(lxb_html_element_t *element,
-                                      const lxb_char_t *name, size_t size);
-
-LXB_API lxb_html_style_node_t *
-lxb_html_element_style_remove_all_not(lxb_html_document_t *doc,
-                                      lexbor_avl_node_t **root,
-                                      lxb_html_style_node_t *style, bool bs);
-
-LXB_API lxb_html_style_node_t *
-lxb_html_element_style_remove_all(lxb_html_document_t *doc,
-                                  lexbor_avl_node_t **root,
-                                  lxb_html_style_node_t *style);
-
-LXB_API lxb_html_style_node_t *
-lxb_html_element_style_remove_by_list(lxb_html_document_t *doc,
-                                      lexbor_avl_node_t **root,
-                                      lxb_html_style_node_t *style,
-                                      lxb_css_rule_declaration_list_t *list);
+lxb_html_element_attr_change(lxb_dom_element_t *element,
+                             lxb_dom_attr_id_t local_name,
+                             const lxb_char_t *old_value, size_t old_len,
+                             const lxb_char_t *value, size_t value_len,
+                             lxb_ns_id_t ns);
 
 LXB_API lxb_status_t
-lxb_html_element_style_serialize(lxb_html_element_t *element,
-                                 lxb_html_element_style_opt_t opt,
-                                 lexbor_serialize_cb_f cb, void *ctx);
+lxb_html_element_attr_append(lxb_dom_element_t *element,
+                             lxb_dom_attr_id_t local_name,
+                             const lxb_char_t *old_value, size_t old_len,
+                             const lxb_char_t *value, size_t value_len,
+                             lxb_ns_id_t ns);
 
 LXB_API lxb_status_t
-lxb_html_element_style_serialize_str(lxb_html_element_t *element,
-                                     lexbor_str_t *str,
-                                     lxb_html_element_style_opt_t opt);
+lxb_html_element_attr_remove(lxb_dom_element_t *element,
+                             lxb_dom_attr_id_t local_name,
+                             const lxb_char_t *old_value, size_t old_len,
+                             const lxb_char_t *value, size_t value_len,
+                             lxb_ns_id_t ns);
+
+LXB_API lxb_status_t
+lxb_html_element_attr_replace(lxb_dom_element_t *element,
+                              lxb_dom_attr_id_t local_name,
+                              const lxb_char_t *old_value, size_t old_len,
+                              const lxb_char_t *value, size_t value_len,
+                              lxb_ns_id_t ns);
 
 
 /*

@@ -167,7 +167,7 @@ MACRO(INCLUDE_MODULE_CONFIG pname module module_dir)
 
         IF(EXISTS "${conf_path}")
             set(CURRENT_LIB_NAME "${PROJECT_NAME}-${module}")
-            set(CURRENT_LIB_NAME_STATIC "${PROJECT_NAME}-${module}-static")
+            set(CURRENT_LIB_NAME_STATIC "${PROJECT_NAME}-${module}_static")
 
             include("${conf_path}")
         ENDIF()
@@ -216,6 +216,31 @@ MACRO(GET_MODULE_DEPENDENCIES pname module result)
     unset(module_upper)
     unset(pname_upper)
 ENDMACRO()
+
+FUNCTION(GET_MODULE_DEPENDENCIES_RECURSIVE pname module)
+    INCLUDE_MODULE_CONFIG("${pname}" "${module}" "${LEXBOR_SOURCE_LEXBOR}/${module}")
+    GET_MODULE_DEPENDENCIES("${pname}" "${module}" deps)
+
+    IF(deps)
+        string(REPLACE " " ";" deps ${deps})
+
+        FOREACH(dep ${deps})
+            set(TEMP_LIST ${RESULT})
+            list(FIND TEMP_LIST "${dep}" out_var)
+
+            IF(out_var EQUAL -1)
+                list(APPEND TEMP_LIST "${dep}")
+                set(RESULT "${TEMP_LIST}" PARENT_SCOPE)
+
+                set(RESULT "${TEMP_LIST}")
+
+                GET_MODULE_DEPENDENCIES_RECURSIVE("${pname}" "${dep}" result)
+
+                set(RESULT "${RESULT}" PARENT_SCOPE)
+            ENDIF()
+        ENDFOREACH()
+    ENDIF()
+ENDFUNCTION()
 
 MACRO(GET_MODULE_INCLUDED pname module result)
     string(TOUPPER ${module} module_upper)
@@ -291,18 +316,31 @@ MACRO(GET_LEXBOR_VERSION major minor patch vstr)
     set(${vstr} "${AV}.${BV}.${CV}")
 ENDMACRO()
 
-MACRO(SET_MODULE_LIB_DEPENDENCIES libname deps postfix)
+function(SET_MODULE_LIB_DEPENDENCIES libname deps postfix)
     IF(NOT ${deps} EQUAL "")
         string(REGEX REPLACE " +" ";" dep_list ${deps})
 
         FOREACH(dep ${dep_list})
             set(dep_libname "${PROJECT_NAME}-${dep}${postfix}")
 
-            add_dependencies(${libname} "${dep_libname}")
-            target_link_libraries(${libname} "${dep_libname}")
+            list(FIND duplicates "${dep}" out_var)
+            IF(out_var EQUAL -1)
+                list(APPEND duplicates "${dep}")
+
+                GET_MODULE_DEPENDENCIES(${PROJECT_NAME} ${dep} module_deps)
+                SET_MODULE_LIB_DEPENDENCIES(${libname} "${module_deps}" "${postfix}")
+            ENDIF()
+
+            get_target_property(link_result ${libname} LINK_LIBRARIES)
+            list(FIND link_result "${dep_libname}" out_var)
+
+            IF(out_var EQUAL -1)
+                add_dependencies(${libname} "${dep_libname}")
+                target_link_libraries(${libname} "${dep_libname}")
+            ENDIF()
         ENDFOREACH()
     ENDIF()
-ENDMACRO()
+endfunction()
 
 MACRO(ADD_MODULE_LIBRARY type libname version_string major)
     target_link_libraries(${libname} ${CMAKE_THREAD_LIBS_INIT})
@@ -310,7 +348,8 @@ MACRO(ADD_MODULE_LIBRARY type libname version_string major)
     set_target_properties(${libname} PROPERTIES VERSION ${version_string} SOVERSION ${major})
 
     install(TARGETS ${libname}
-            RUNTIME DESTINATION "${LEXBOR_INSTALL_DLL_EXE_DIR}"
+            EXPORT "${PROJECT_NAME}-export"
+            RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
             ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
             LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}")
 ENDMACRO()
@@ -322,14 +361,14 @@ MACRO(INSTALL_MODULE_HEADERS header_path pname module)
         message(FATAL_ERROR "Install headers: \"${dir_search}\" in not a directory.")
     ENDIF()
 
-    install(DIRECTORY "${dir_search}" DESTINATION "include/${pname}"
+    install(DIRECTORY "${dir_search}" DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/${pname}"
             FILES_MATCHING PATTERN "*.h")
 
     file(GLOB header_dirs "${dir_search}/*")
 
     FOREACH(item ${header_dirs})
         IF(IS_DIRECTORY "${item}")
-            install(DIRECTORY "${item}" DESTINATION "include/${pname}/${module}"
+            install(DIRECTORY "${item}" DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/${pname}/${module}"
                     FILES_MATCHING PATTERN "*.h")
         ENDIF()
     ENDFOREACH()
@@ -362,19 +401,32 @@ MACRO(EXECUTABLE_LIST name_prefix sources)
                               OUTPUT_NAME "${barename}")
 
         IF(WIN32 AND LEXBOR_BUILD_SHARED)
-            add_custom_command(TARGET "${exe_name}"
-                POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:${LEXBOR_LIB_NAME}> $<TARGET_FILE_DIR:${exe_name}>
-                COMMENT "Copy dll file to ${CMAKE_CURRENT_BINARY_DIR} directory" VERBATIM
-            )
+            set(copy_dll_target "copy_dll_${build_exe}")
 
-            IF(TEST_UNIT_LIB_NAME)
-                add_custom_command(TARGET "${exe_name}"
-                    POST_BUILD
-                    COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:${TEST_UNIT_LIB_NAME}> $<TARGET_FILE_DIR:${exe_name}>
-                    COMMENT "Copy dll file to ${CMAKE_CURRENT_BINARY_DIR} directory" VERBATIM
+            IF(NOT TARGET "${copy_dll_target}")
+                set(copy_dll_libs ${LEXBOR_LIB_NAME})
+
+                IF(TEST_UNIT_LIB_NAME)
+                    list(APPEND copy_dll_libs ${TEST_UNIT_LIB_NAME})
+                ENDIF()
+
+                set(copy_dll_commands "")
+
+                FOREACH(copy_dll_lib ${copy_dll_libs})
+                    list(APPEND copy_dll_commands
+                         COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                                 $<TARGET_FILE:${copy_dll_lib}>
+                                 $<TARGET_FILE_DIR:${exe_name}>)
+                ENDFOREACH()
+
+                add_custom_target("${copy_dll_target}" ${copy_dll_commands}
+                    COMMENT "Copy dll files to ${CMAKE_BINARY_DIR}/${build_dir} directory" VERBATIM
                 )
+
+                add_dependencies("${copy_dll_target}" ${copy_dll_libs})
             ENDIF()
+
+            add_dependencies("${exe_name}" "${copy_dll_target}")
         ENDIF()
 
         add_dependencies("${exe_name}" ${ARGN})
@@ -400,7 +452,7 @@ MACRO(APPEND_TESTS name_prefix sources)
 
         IF (NOT "${${arg_name}_arg}" STREQUAL "")
             add_test("${name_prefix}${arg_name}" "${CMAKE_BINARY_DIR}/${build_dir}/${barename}"
-                     "${${arg_name}_arg}")
+                     ${${arg_name}_arg})
         ELSE()
             add_test("${name_prefix}${arg_name}" "${CMAKE_BINARY_DIR}/${build_dir}/${barename}")
         ENDIF()
@@ -413,6 +465,72 @@ MACRO(APPEND_TESTS name_prefix sources)
             add_test("${name_prefix}${barename}_${i}" "${CMAKE_BINARY_DIR}/${build_dir}/${barename}"
                      "${${arg_name}_arg_${i}}")
         ENDFOREACH()
+    ENDFOREACH()
+ENDMACRO()
+
+MACRO(WASM_BUILD_LIST name_prefix sources)
+    FOREACH(src ${sources})
+        get_filename_component(barename ${src} NAME_WE)
+        get_filename_component(build_dir ${src} DIRECTORY)
+
+        STRING(REGEX REPLACE "^${LEXBOR_DIR_ROOT}" "" build_dir ${build_dir})
+        STRING(REGEX REPLACE "^/+" "" build_dir ${build_dir})
+        STRING(REGEX REPLACE "/+" "_" build_exe ${build_dir})
+
+        set(exe_name "${name_prefix}${build_exe}_${barename}")
+
+        add_executable(${exe_name} ${src})
+
+        set_target_properties(${exe_name} PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${build_dir}"
+            OUTPUT_NAME "${barename}"
+            SUFFIX ".js"
+        )
+
+        target_link_libraries(${exe_name} ${WASM_DEPS_LIB_NAMES})
+
+        target_link_options(${exe_name} PRIVATE
+            "SHELL:-s EXPORTED_FUNCTIONS=[_malloc,_free]"
+            "SHELL:-s EXPORTED_RUNTIME_METHODS=[ccall,cwrap,stringToUTF8,UTF8ToString,lengthBytesUTF8]"
+            "SHELL:-s ALLOW_MEMORY_GROWTH=1"
+            # "SHELL:-fsanitize=address"
+            # "SHELL:-s ASSERTIONS=2"
+            # "SHELL:-s SAFE_HEAP=1"
+            # "SHELL:-s STACK_OVERFLOW_CHECK=2"
+            # "SHELL:-g"
+        )
+
+        IF(Python3_FOUND AND WASM_CONSTANTS_HEADERS)
+            set(_wasm_const_args
+                "lexbor/core/base.h:lexbor_status_t:STATUS"
+                ${WASM_CONSTANTS_HEADERS}
+            )
+
+            set(_wasm_const_js
+                "${CMAKE_BINARY_DIR}/${build_dir}/${barename}_constants.js")
+            set(_wasm_const_target "${exe_name}_constants")
+
+            add_custom_command(
+                OUTPUT "${_wasm_const_js}"
+                COMMAND ${Python3_EXECUTABLE} "${WASM_GEN_SCRIPT}"
+                        "${CMAKE_SOURCE_DIR}/source" "${_wasm_const_js}"
+                        ${_wasm_const_args}
+                DEPENDS "${WASM_GEN_SCRIPT}"
+                COMMENT "Generating WASM constants for ${exe_name}"
+            )
+
+            add_custom_target(${_wasm_const_target}
+                              DEPENDS "${_wasm_const_js}")
+            add_dependencies(${exe_name} ${_wasm_const_target})
+
+            target_link_options(${exe_name} PRIVATE
+                "SHELL:--pre-js ${_wasm_const_js}"
+            )
+        ENDIF()
+
+        install(FILES "${CMAKE_BINARY_DIR}/${build_dir}/${barename}.js"
+                      "${CMAKE_BINARY_DIR}/${build_dir}/${barename}.wasm"
+                DESTINATION "${LEXBOR_WASM_INSTALL_DIR}/${build_dir}")
     ENDFOREACH()
 ENDMACRO()
 
@@ -446,14 +564,13 @@ MACRO(MAKE_RPM_SPEC module libname out_result)
 
     GET_MODULE_VERSION(major minor patch version_string
                        "${LEXBOR_SOURCE}" "${PROJECT_NAME}" ${module})
-    GET_MODULE_DEPENDENCIES(${PROJECT_NAME} ${module} deps)
+    set(RESULT "")
+    GET_MODULE_DEPENDENCIES_RECURSIVE(${PROJECT_NAME} ${module})
+    set(deps "${RESULT}")
+    unset(RESULT)
 
     set(requires "")
     set(requires_devel "")
-
-    IF(NOT ${deps} STREQUAL "")
-        string(REPLACE " " ";" deps ${deps})
-    ENDIF()
 
     FOREACH(dep ${deps})
         IF(${dep} STREQUAL "")
@@ -484,8 +601,6 @@ ENDMACRO()
 
 MACRO(CREATE_RPM_SPEC_FILE)
     set(modules_specs "")
-    set(req_modules "")
-    set(req_modules_devel "")
 
     FOREACH(module ${LEXBOR_MODULES})
         set(libname "${PROJECT_NAME}-${module}")
@@ -493,12 +608,6 @@ MACRO(CREATE_RPM_SPEC_FILE)
         MAKE_RPM_SPEC(${module} ${libname} module_spec)
 
         set(modules_specs "${modules_specs}${module_spec}\n")
-
-        GET_MODULE_VERSION(major minor patch version_string
-                        "${LEXBOR_SOURCE}" "${PROJECT_NAME}" ${module})
-
-        set(req_modules "${req_modules}Requires: lib${libname} = %{epoch}:${version_string}-%{release}\n")
-        set(req_modules_devel "${req_modules_devel}Requires: lib${libname}-devel = %{epoch}:${version_string}-%{release}\n")
     ENDFOREACH()
 
     STRING(STRIP ${modules_specs} modules_specs)
@@ -511,20 +620,21 @@ MACRO(CREATE_RPM_SPEC_FILE)
     file(READ "${CMAKE_CURRENT_SOURCE_DIR}/packaging/rpm/liblexbor.spec.in"
         rpm_spec_in)
 
-    STRING(REGEX REPLACE "%%REQUIRES%%" "${req_modules}" rpm_spec_in ${rpm_spec_in})
-    STRING(REGEX REPLACE "%%REQUIRES_DEVEL%%" "${req_modules_devel}" rpm_spec_in ${rpm_spec_in})
     STRING(REGEX REPLACE "%%MODULES_SPECS%%" "${modules_specs}" rpm_spec_in ${rpm_spec_in})
     STRING(REGEX REPLACE "%%MODULES_NAMES%%" "${modules_names}" rpm_spec_in ${rpm_spec_in})
+
+    # Generate changelog entry from version
+    string(TIMESTAMP rpm_date "%a %b %d %Y")
+    set(rpm_changelog "* ${rpm_date} Alexander Borisov <borisov@lexbor.com> - ${LEXBOR_VERSION_STRING}-1\n- Release ${LEXBOR_VERSION_STRING}. See https://github.com/lexbor/lexbor/blob/master/CHANGELOG.md")
+    STRING(REGEX REPLACE "%%CHANGELOG%%" "${rpm_changelog}" rpm_spec_in ${rpm_spec_in})
 
     file(WRITE "${CMAKE_CURRENT_SOURCE_DIR}/packaging/rpm/liblexbor.spec"
         "${rpm_spec_in}")
 
     unset(modules_specs)
-    unset(req_modules)
-    unset(req_modules_devel)
 ENDMACRO()
 
-MACRO(CREATE_DEB_DIRS with_inc module libname arch debian_in_dir debian_dir)
+MACRO(CREATE_DEB_DIRS with_inc module libname soversion arch debian_in_dir debian_dir)
     file(READ "${debian_in_dir}/dirs" dirs)
     file(READ "${debian_in_dir}/dev.dirs" dev_dirs)
     file(READ "${debian_in_dir}/install" inst)
@@ -550,9 +660,9 @@ MACRO(CREATE_DEB_DIRS with_inc module libname arch debian_in_dir debian_dir)
         STRING(REGEX REPLACE "%%INCLUDES%%" "" dev_inst "${dev_inst}")
     ENDIF()
 
-    file(WRITE "${debian_dir}/lib${libname}.dirs" "${dirs}")
+    file(WRITE "${debian_dir}/lib${libname}${soversion}.dirs" "${dirs}")
     file(WRITE "${debian_dir}/lib${libname}-dev.dirs" "${dev_dirs}")
-    file(WRITE "${debian_dir}/lib${libname}.install" "${inst}")
+    file(WRITE "${debian_dir}/lib${libname}${soversion}.install" "${inst}")
     file(WRITE "${debian_dir}/lib${libname}-dev.install" "${dev_inst}")
 
     unset(dirs)
@@ -577,7 +687,10 @@ MACRO(PACKAGE_DEB_CREATE_MAKEFILES)
 
         GET_MODULE_VERSION(major minor patch version_string
                            "${LEXBOR_SOURCE}" ${PROJECT_NAME} ${module})
-        GET_MODULE_DEPENDENCIES(${PROJECT_NAME} ${module} deps)
+        set(RESULT "")
+        GET_MODULE_DEPENDENCIES_RECURSIVE(${PROJECT_NAME} ${module})
+        set(deps "${RESULT}")
+        unset(RESULT)
 
         LIST(APPEND mkdeps "lib${libname}")
         LIST(APPEND deps_cp "source/${PROJECT_NAME}/${module}")
@@ -589,9 +702,7 @@ MACRO(PACKAGE_DEB_CREATE_MAKEFILES)
             LIST(APPEND deps_cp "${port_path}")
         ENDIF()
 
-        IF(NOT ${deps} STREQUAL "")
-            string(REPLACE " " ";" deps ${deps})
-
+        IF(deps)
             FOREACH(dep ${deps})
                 LIST(APPEND deps_cp "source/${PROJECT_NAME}/${dep}")
 
@@ -644,15 +755,11 @@ MACRO(PACKAGE_DEB_CREATE_DEBIAN_MAIN arch codename curdate)
 
     # changelog
     file(READ "${debian_in_dir}/changelog" data)
-    STRING(REGEX REPLACE "%%LIBNAME%%" "${PROJECT_NAME}" data "${data}")
     STRING(REGEX REPLACE "%%VERSION%%" "${LEXBOR_VERSION_STRING}" data "${data}")
     STRING(REGEX REPLACE "%%DISTRO%%" "${LEXBOR_MAKE_DISTRO_NUM}" data "${data}")
     STRING(REGEX REPLACE "%%CODENAME%%" "${codename}" data "${data}")
     STRING(REGEX REPLACE "%%DATE%%" "${curdate}" data "${data}")
     file(WRITE "${debian_dir}/changelog" "${data}")
-
-    # compat
-    file(COPY "${debian_in_dir}/compat" DESTINATION "${debian_dir}")
 
     # docs
     file(COPY "${debian_in_dir}/docs" DESTINATION "${debian_dir}")
@@ -665,6 +772,7 @@ MACRO(PACKAGE_DEB_CREATE_DEBIAN_MAIN arch codename curdate)
 
     # control
     file(READ "${debian_in_dir}/control" data)
+    STRING(REGEX REPLACE "%%SOVERSION%%" "${LEXBOR_VERSION_MAJOR}" data "${data}")
     STRING(REGEX REPLACE "%%VERSION_DISTRO%%" "${LEXBOR_VERSION_STRING}-${LEXBOR_MAKE_DISTRO_NUM}~${codename}" data "${data}")
 
     # control -- sort modules
@@ -679,8 +787,6 @@ MACRO(PACKAGE_DEB_CREATE_DEBIAN_MAIN arch codename curdate)
     ENDIF()
 
     # control -- replace and save
-    STRING(REGEX REPLACE "%%NAME%%" "${module}" data "${data}")
-    STRING(REGEX REPLACE "%%LIBNAME%%" "${PROJECT_NAME}" data "${data}")
     STRING(REGEX REPLACE "%%MODULES_NAMES%%" "${modules_names}" data ${data})
 
     file(WRITE "${debian_dir}/control" "${data}")
@@ -702,7 +808,7 @@ MACRO(PACKAGE_DEB_CREATE_DEBIAN_MAIN arch codename curdate)
     file(WRITE "${debian_dir}/copyright" "${data}")
 
     # dirs and install
-    CREATE_DEB_DIRS(TRUE "" ${PROJECT_NAME} "${arch}" "${debian_in_dir}" "${debian_dir}")
+    CREATE_DEB_DIRS(TRUE "" ${PROJECT_NAME} "${LEXBOR_VERSION_MAJOR}" "${arch}" "${debian_in_dir}" "${debian_dir}")
 ENDMACRO()
 
 MACRO(PACKAGE_DEB_CREATE_DEBIAN arch codename curdate)
@@ -736,9 +842,6 @@ MACRO(PACKAGE_DEB_CREATE_DEBIAN arch codename curdate)
         STRING(REGEX REPLACE "%%DATE%%" "${curdate}" data "${data}")
         file(WRITE "${debian_dir}/changelog" "${data}")
 
-        # compat
-        file(COPY "${debian_in_dir}/compat" DESTINATION "${debian_dir}")
-
         # docs
         file(COPY "${debian_in_dir}/docs" DESTINATION "${debian_dir}")
 
@@ -755,8 +858,7 @@ MACRO(PACKAGE_DEB_CREATE_DEBIAN arch codename curdate)
         set(version_distro "${version_string}-${LEXBOR_MAKE_DISTRO_NUM}~${codename}")
     
         set(requires "\${misc:Depends}, \${shlibs:Depends}")
-        set(requires_devel "\${misc:Depends}")
-        set(requires_devel "lib${libname} (= ${version_distro})")
+        set(requires_devel "\${misc:Depends}, lib${libname}${major} (= ${version_distro})")
 
         FOREACH(dep ${deps})
             IF("${dep}" STREQUAL "")
@@ -769,7 +871,7 @@ MACRO(PACKAGE_DEB_CREATE_DEBIAN arch codename curdate)
             set(dep_version_distro "${dep_version_string}-${LEXBOR_MAKE_DISTRO_NUM}~${codename}")
 
             set(dep_libname "${PROJECT_NAME}-${dep}")
-            LIST(APPEND requires "lib${dep_libname} (= ${dep_version_distro})")
+            LIST(APPEND requires "lib${dep_libname}${dep_major} (= ${dep_version_distro})")
             LIST(APPEND requires_devel "lib${dep_libname}-dev (= ${dep_version_distro})")
         ENDFOREACH()
 
@@ -793,6 +895,7 @@ MACRO(PACKAGE_DEB_CREATE_DEBIAN arch codename curdate)
         ENDIF()
 
         # control -- replace and save
+        STRING(REGEX REPLACE "%%SOVERSION%%" "${major}" data "${data}")
         STRING(REGEX REPLACE "%%NAME%%" "${module}" data "${data}")
         STRING(REGEX REPLACE "%%LIBNAME%%" "${libname}" data "${data}")
         STRING(REGEX REPLACE "%%DEPENDS%%" "${requires}" data ${data})
@@ -828,8 +931,11 @@ MACRO(PACKAGE_DEB_CREATE_DEBIAN arch codename curdate)
         file(WRITE "${debian_dir}/copyright" "${data}")
 
         # dirs and install
-        CREATE_DEB_DIRS(TRUE ${module} ${libname} "${arch}" "${debian_in_dir}"
+        CREATE_DEB_DIRS(TRUE ${module} ${libname} "${major}" "${arch}" "${debian_in_dir}"
                         "${debian_dir}")
+
+        # not-installed: ignore dependency artifacts left in debian/tmp
+        file(COPY "${debian_in_dir}/not-installed" DESTINATION "${debian_dir}")
     ENDFOREACH()
 
     unset(requires)

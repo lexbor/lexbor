@@ -40,7 +40,8 @@ pseudo_class_functions_dict = {
     "nth-of-type": [lxb_css_selectors_state_function_end, False, "CLOSE", False, False],
     "nth-last-of-type": [lxb_css_selectors_state_function_end, False, "CLOSE", False, False],
     "nth-col": [lxb_css_selectors_state_function_end, False, "CLOSE", False, False],
-    "nth-last-col": [lxb_css_selectors_state_function_end, False, "CLOSE", False, False]
+    "nth-last-col": [lxb_css_selectors_state_function_end, False, "CLOSE", False, False],
+    "lexbor-contains": [lxb_css_selectors_state_function_end, False, "CLOSE", False, False]
 }
 
 pseudo_class_functions = list(pseudo_class_functions_dict.keys())
@@ -122,13 +123,13 @@ class Pseudo:
 
                 if name == "_undef":
                     res.append("{{(lxb_char_t *) \"#undef\", 6, {},\n     {}, {},\n     "
-                               "{{.state = {}, .block = NULL,\n      .failed = {}, .end = {}}}, {}, {}}}".format(enum_name, str(can_empty).lower(),
+                               "{{.value = {},\n      .cb.failed = {}, .cb.end = {}}}, {}, {}}}".format(enum_name, str(can_empty).lower(),
                                         self.make_combinator_name(combinator),
                                         state, "lxb_css_state_failed", success, "false", "false"))
                     continue
                 else:
                     res.append("{{(lxb_char_t *) \"{}\", {}, {},\n     {}, {},\n     "
-                               "{{.state = {}, .block = NULL,\n      .failed = {}, .end = {}}}, {}, {}}}".format(name, len(name),
+                               "{{.value = {},\n      .cb.failed = {}, .cb.end = {}}}, {}, {}}}".format(name, len(name),
                                         enum_name, str(can_empty).lower(), self.make_combinator_name(combinator),
                                         state, "lxb_css_state_failed", success, forgiving, comma))
             else:

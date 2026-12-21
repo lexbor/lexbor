@@ -24,7 +24,7 @@ typedef struct {
 lxb_unicode_test_cp_t;
 
 
-#include "unicode_test_res.h"
+#include "unicode_normalization_test_res.h"
 
 
 static lxb_status_t
@@ -126,7 +126,8 @@ test_unicode_nf(lxb_unicode_form_t form)
             || memcmp(buffer, res.data, nf_len * sizeof(lxb_codepoint_t)) != 0)
         {
             printf("Length not match: in buffer = "LEXBOR_FORMAT_Z"; "
-                   "in %s test = %ld\n", res.length, name, nf_len);
+                   "in %s test = "LEXBOR_FORMAT_Z"\n",
+                   res.length, name, nf_len);
 
             printf("Sorc codepoints: ");
             printf_cps(test->source);

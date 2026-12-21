@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2019 Alexander Borisov
+ * Copyright (C) %%YEAR%% Alexander Borisov
  *
  * Author: Alexander Borisov <borisov@lexbor.com>
  */
@@ -25,8 +25,9 @@ extern "C" {
 
 %%SIZES%%
 
-
+#ifndef LEXBOR_DISABLE_INTERNAL_EXTERN
 %%EXTERNS%%
+#endif /* !LEXBOR_DISABLE_INTERNAL_EXTERN */
 
 
 #ifdef __cplusplus

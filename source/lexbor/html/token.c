@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2018-2020 Alexander Borisov
+ * Copyright (C) 2018-2026 Alexander Borisov
  *
  * Author: Alexander Borisov <borisov@lexbor.com>
  */
@@ -7,11 +7,13 @@
 #include "lexbor/html/token.h"
 #include "lexbor/html/tokenizer.h"
 
-#define LEXBOR_STR_RES_MAP_LOWERCASE
-#define LEXBOR_STR_RES_ANSI_REPLACEMENT_CHARACTER
-#define LEXBOR_STR_RES_MAP_HEX
-#define LEXBOR_STR_RES_MAP_NUM
-#include "lexbor/core/str_res.h"
+#ifndef LEXBOR_DISABLE_INTERNAL_EXTERN
+    LXB_EXTERN const lxb_char_t lexbor_tokenizer_chars_map[256];
+    LXB_EXTERN const lxb_char_t lexbor_str_res_map_lowercase[256];
+    LXB_EXTERN const lxb_char_t lexbor_str_res_ansi_replacement_character[4];
+    LXB_EXTERN const lxb_char_t lexbor_str_res_map_num[256];
+    LXB_EXTERN const lxb_char_t lexbor_str_res_map_hex[256];
+#endif
 
 #include "lexbor/dom/interfaces/document_type.h"
 
@@ -51,6 +53,24 @@ lxb_html_token_attr_append(lxb_html_token_t *token, lexbor_dobject_t *dobj)
     token->attr_last->next = attr;
     attr->prev = token->attr_last;
 
+    token->attr_last = attr;
+
+    return attr;
+}
+
+lxb_html_token_attr_t *
+lxb_html_token_attr_first(lxb_html_token_t *token, lexbor_dobject_t *dobj)
+{
+    lxb_html_token_attr_t *attr;
+
+    attr = lexbor_dobject_rewind_alloc(dobj);
+    if (attr == NULL) {
+        return NULL;
+    }
+
+    memset(attr, 0, sizeof(lxb_html_token_attr_t));
+
+    token->attr_first = attr;
     token->attr_last = attr;
 
     return attr;
@@ -176,6 +196,37 @@ lxb_html_token_make_text_replace_null(lxb_html_token_t *token,
 }
 
 lxb_status_t
+lxb_html_token_make_text_ws(lxb_html_token_t *token, lexbor_str_t *str,
+                            lexbor_mraw_t *mraw)
+{
+    lxb_char_t *p, c;
+    const lxb_char_t *data = token->text_start;
+    const lxb_char_t *end = token->text_end;
+
+    (void) lexbor_str_init(str, mraw, end - data);
+    if (str->data == NULL) {
+        return LXB_STATUS_ERROR_MEMORY_ALLOCATION;
+    }
+
+    p = str->data;
+
+    while (data < end) {
+        c = *data++;
+
+        if (lexbor_tokenizer_chars_map[c]
+            == LEXBOR_STR_RES_MAP_CHAR_WHITESPACE)
+        {
+            *p++ = c;
+        }
+    }
+
+    *p = 0x00;
+    str->length = p - str->data;
+
+    return LXB_STATUS_OK;
+}
+
+lxb_status_t
 lxb_html_token_data_skip_ws_begin(lxb_html_token_t *token)
 {
     const lxb_char_t *data = token->text_start;
@@ -191,6 +242,7 @@ lxb_html_token_data_skip_ws_begin(lxb_html_token_t *token)
              */
             case 0x09:
             case 0x0A:
+            case 0x0C:
             case 0x0D:
             case 0x20:
                 break;

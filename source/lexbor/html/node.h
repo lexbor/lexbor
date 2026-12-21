@@ -19,7 +19,7 @@ extern "C" {
  * Inline functions
  */
 lxb_inline bool
-lxb_html_node_is_void(lxb_dom_node_t *node)
+lxb_html_node_is_void(const lxb_dom_node_t *node)
 {
     if (node->ns != LXB_NS_HTML) {
         return false;
@@ -51,6 +51,12 @@ lxb_html_node_is_void(lxb_dom_node_t *node)
     }
 
     return false;
+}
+
+lxb_inline bool
+lxb_html_node_is(const lxb_dom_node_t *node, lxb_tag_id_t tag_id)
+{
+    return node->local_name == tag_id && node->ns == LXB_NS_HTML;
 }
 
 /*

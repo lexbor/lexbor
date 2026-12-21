@@ -1,5 +1,5 @@
 [
-    /* Test count: 28 */
+    /* Test count: 29 */
     /* 1 */
     {
         "data": "url(http://lexbor.com/)",
@@ -126,21 +126,21 @@
     {
         "data": "url(http://lexbor\".com/)",
         "tokens": [
-            {"type": "bad-url", "value": "url(http://lexbor)", "length": 24}
+            {"type": "bad-url", "value": "url(http://lexbor\".com/)", "length": 24}
         ]
     },
     /* 17 */
     {
         "data": "url(http://lexbor'.com/)",
         "tokens": [
-            {"type": "bad-url", "value": "url(http://lexbor)", "length": 24}
+            {"type": "bad-url", "value": "url(http://lexbor'.com/)", "length": 24}
         ]
     },
     /* 18 */
     {
         "data": "url(http://lexbor(.com/)",
         "tokens": [
-            {"type": "bad-url", "value": "url(http://lexbor)", "length": 24}
+            {"type": "bad-url", "value": "url(http://lexbor(.com/)", "length": 24}
         ]
     },
     /* 19 */
@@ -154,7 +154,7 @@
     {
         "data": "url(http://lexbor	.com/)",
         "tokens": [
-            {"type": "bad-url", "value": "url(http://lexbor)", "length": 24}
+            {"type": "bad-url", "value": "url(http://lexbor.com/)", "length": 24}
         ]
     },
     /* 21 */
@@ -217,6 +217,20 @@
         "tokens": [
             {"type": "function", "value": "url(", "length": 4},
             {"type": "whitespace", "value": "\t", "length": 1}
+        ]
+    },
+    /* 29 */
+    {
+        "data": "url(1\f",
+        "tokens": [
+            {"type": "url", "value": "url(1)", "length": 6}
+        ]
+    },
+    /* 30 */
+    {
+        "data": "url(a\\é)",
+        "tokens": [
+            {"type": "url", "value": "url(aé)", "length": 9}
         ]
     }
 ]
