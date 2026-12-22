@@ -22,6 +22,12 @@ typedef struct {
 }
 bom_entry_t;
 
+typedef struct {
+    lexbor_str_t   label;
+    lxb_encoding_t encoding;
+}
+label_entry_t;
+
 
 TEST_BEGIN(skip_bom)
 {
@@ -84,6 +90,41 @@ TEST_BEGIN(skip_bom)
 }
 TEST_END
 
+TEST_BEGIN(unicode_labels)
+{
+    const label_entry_t *entry;
+    const lxb_encoding_data_t *data;
+
+    static const label_entry_t entries[] = {
+        {lexbor_str("unicode-1-1-utf-8"), LXB_ENCODING_UTF_8},
+        {lexbor_str("unicode11utf8"), LXB_ENCODING_UTF_8},
+        {lexbor_str("unicode20utf8"), LXB_ENCODING_UTF_8},
+        {lexbor_str("utf-8"), LXB_ENCODING_UTF_8},
+        {lexbor_str("utf8"), LXB_ENCODING_UTF_8},
+        {lexbor_str("x-unicode20utf8"), LXB_ENCODING_UTF_8},
+        {lexbor_str("unicodefffe"), LXB_ENCODING_UTF_16BE},
+        {lexbor_str("utf-16be"), LXB_ENCODING_UTF_16BE},
+        {lexbor_str("csunicode"), LXB_ENCODING_UTF_16LE},
+        {lexbor_str("iso-10646-ucs-2"), LXB_ENCODING_UTF_16LE},
+        {lexbor_str("ucs-2"), LXB_ENCODING_UTF_16LE},
+        {lexbor_str("unicode"), LXB_ENCODING_UTF_16LE},
+        {lexbor_str("unicodefeff"), LXB_ENCODING_UTF_16LE},
+        {lexbor_str("utf-16"), LXB_ENCODING_UTF_16LE},
+        {lexbor_str("utf-16le"), LXB_ENCODING_UTF_16LE},
+        {lexbor_str("UniCode"), LXB_ENCODING_UTF_16LE}
+    };
+
+    for (size_t i = 0; i < sizeof(entries) / sizeof(label_entry_t); i++) {
+        entry = &entries[i];
+
+        data = lxb_encoding_data_by_pre_name(entry->label.data,
+                                             entry->label.length);
+        test_ne(data, NULL);
+        test_eq(data->encoding, entry->encoding);
+    }
+}
+TEST_END
+
 
 int
 main(int argc, const char * argv[])
@@ -91,6 +132,7 @@ main(int argc, const char * argv[])
     TEST_INIT();
 
     TEST_ADD(skip_bom);
+    TEST_ADD(unicode_labels);
 
     TEST_RUN("lexbor/encoding/encoding");
     TEST_RELEASE();
