@@ -99,9 +99,7 @@ TEST_BEGIN(decode_single_empty)
         p = &dummy;
         cp = enc_data->decode_single(&ctx, &p, p);
 
-        if (id == LXB_ENCODING_AUTO || id == LXB_ENCODING_UNDEFINED
-            || id == LXB_ENCODING_REPLACEMENT)
-        {
+        if (id == LXB_ENCODING_AUTO || id == LXB_ENCODING_UNDEFINED) {
             test_eq(cp, LXB_ENCODING_DECODE_ERROR);
         }
         else {
