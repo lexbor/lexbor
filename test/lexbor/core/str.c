@@ -431,6 +431,52 @@ TEST_BEGIN(data_ncmp_first)
 }
 TEST_END
 
+TEST_BEGIN(strip_collapse_whitespace)
+{
+    size_t i;
+    lexbor_str_t str;
+    lexbor_mraw_t *mraw;
+
+    static const struct {
+        const char *in;
+        const char *out;
+    }
+    cases[] = {
+        {"", ""},
+        {"a", "a"},
+        {"a ", "a"},
+        {"a\n", "a"},
+        {"a\t\f\r", "a"},
+        {" a", "a"},
+        {" a ", "a"},
+        {"a b", "a b"},
+        {"a b ", "a b"},
+        {"a  b ", "a b"},
+        {"  a \n b  ", "a b"},
+        {" ", ""},
+        {" \n\t", ""},
+        {"ab\ncd", "ab cd"}
+    };
+
+    TEST_CALL_ARGS(test_make_mraw, &mraw);
+
+    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        test_ne(lexbor_str_init(&str, mraw, strlen(cases[i].in)), NULL);
+        test_ne(lexbor_str_append(&str, mraw,
+                                  (const lxb_char_t *) cases[i].in,
+                                  strlen(cases[i].in)), NULL);
+
+        lexbor_str_strip_collapse_whitespace(&str);
+
+        test_eq_str_n(str.data, str.length,
+                      cases[i].out, strlen(cases[i].out));
+        test_eq(str.data[str.length], 0x00);
+    }
+
+    TEST_CALL_ARGS(test_destroy_mraw, &mraw);
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -452,6 +498,7 @@ main(int argc, const char * argv[])
     TEST_ADD(destroy);
     TEST_ADD(destroy_stack);
     TEST_ADD(data_ncmp_first);
+    TEST_ADD(strip_collapse_whitespace);
 
     TEST_RUN("lexbor/core/str");
     TEST_RELEASE();
