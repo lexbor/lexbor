@@ -555,7 +555,7 @@ sub idna_entries {
         $type = $entry->[0];
         $pos = scalar @map;
 
-        if ($type !~ /_MAPPED$/) {
+        if ($entry->[1] == 0) {
             if (exists $index->{$type}) {
                 $pos = $index->{$type};
             } else {

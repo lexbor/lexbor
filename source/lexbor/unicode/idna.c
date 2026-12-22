@@ -267,6 +267,12 @@ lxb_unicode_idna_processing_body(lxb_unicode_idna_t *idna, const void *data,
                 break;
 
             case LXB_UNICODE_IDNA_MAPPED:
+                if (cp == 0x1E9E
+                    && (flags & LXB_UNICODE_IDNA_FLAG_TRANSITIONAL_PROCESSING))
+                {
+                    cp = 0x00DF;
+                }
+
                 udata = lxb_unicode_idna_entry_by_cp(cp);
                 maps = lxb_unicode_idna_map(udata, &length);
 
@@ -418,6 +424,7 @@ lxb_unicode_idna_punycode_cb(const lxb_codepoint_t *cps, size_t len, void *ctx)
 {
     bool cr;
     const lxb_codepoint_t *p, *end;
+    lxb_unicode_idna_flag_t flags;
     lxb_unicode_idna_ctx_t *context = ctx;
 
     /* The decoded label must contain at least one non-ASCII code point. */
@@ -433,7 +440,9 @@ lxb_unicode_idna_punycode_cb(const lxb_codepoint_t *cps, size_t len, void *ctx)
         return LXB_STATUS_ERROR_UNEXPECTED_RESULT;
     }
 
-    cr = lxb_unicode_idna_validity_criteria_cp(cps, len, context->flags);
+    flags = context->flags & ~LXB_UNICODE_IDNA_FLAG_TRANSITIONAL_PROCESSING;
+
+    cr = lxb_unicode_idna_validity_criteria_cp(cps, len, flags);
     if (!cr) {
         return LXB_STATUS_ERROR_UNEXPECTED_RESULT;
     }

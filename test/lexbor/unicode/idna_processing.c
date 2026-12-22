@@ -400,6 +400,52 @@ TEST_BEGIN(convert_verify_dns_length)
 }
 TEST_END
 
+TEST_BEGIN(convert_transitional)
+{
+    size_t length;
+
+    static const lxb_unicode_idna_flag_t transitional
+                               = LXB_UNICODE_IDNA_FLAG_TRANSITIONAL_PROCESSING;
+
+    static const struct {
+        lexbor_str_t source;
+        lexbor_str_t transitional;
+        lexbor_str_t nontransitional;
+    }
+    entries[] = {
+        {lexbor_str("fa\xC3\x9F.de"),
+         lexbor_str("fass.de"), lexbor_str("xn--fa-hia.de")},
+        {lexbor_str("FA\xE1\xBA\x9E.de"),
+         lexbor_str("fass.de"), lexbor_str("xn--fa-hia.de")},
+        {lexbor_str("\xCF\x82"),
+         lexbor_str("xn--4xa"), lexbor_str("xn--3xa")},
+        {lexbor_str("a\xE2\x80\x8D" "b.de"),
+         lexbor_str("ab.de"), lexbor_str("xn--ab-m1t.de")},
+        {lexbor_str("a\xE2\x80\x8C" "b.de"),
+         lexbor_str("ab.de"), lexbor_str("xn--ab-j1t.de")},
+        {lexbor_str("xn--fa-hia.de"),
+         lexbor_str("xn--fa-hia.de"), lexbor_str("xn--fa-hia.de")},
+        {lexbor_str("xn--3xa.fa\xC3\x9F"),
+         lexbor_str("xn--3xa.fass"), lexbor_str("xn--3xa.xn--fa-hia")}
+    };
+
+    static const lexbor_str_t unicode = lexbor_str("\xCF\x82.fass");
+
+    length = sizeof(entries) / sizeof(entries[0]);
+
+    for (size_t i = 0; i < length; i++) {
+        TEST_CALL_ARGS(test_convert, &entries[i].source, transitional, true,
+                       LXB_STATUS_OK, &entries[i].transitional);
+        TEST_CALL_ARGS(test_convert, &entries[i].source,
+                       LXB_UNICODE_IDNA_FLAG_UNDEF, true,
+                       LXB_STATUS_OK, &entries[i].nontransitional);
+    }
+
+    TEST_CALL_ARGS(test_convert, &entries[length - 1].source, transitional,
+                   false, LXB_STATUS_OK, &unicode);
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -411,6 +457,7 @@ main(int argc, const char * argv[])
     TEST_ADD(convert_punycode_flags);
     TEST_ADD(convert_std3_ascii_rules);
     TEST_ADD(convert_verify_dns_length);
+    TEST_ADD(convert_transitional);
 
     TEST_RUN("lexbor/unicode/idna_processing");
     TEST_RELEASE();
