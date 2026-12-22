@@ -432,7 +432,7 @@ sub decomposition_entries {
 
     push @map, [0, lxb_quick("_UNDEF"), 0, 0, 0, 0];
 
-    foreach my $key (keys %$res) {
+    foreach my $key (sort {$a <=> $b} keys %$res) {
         $entry = $res->{$key};
         $pos = scalar @map;
         $qtype = lxb_quick("_UNDEF");
@@ -461,7 +461,7 @@ sub decomposition_entries {
     # Normalization Props Quick
     $count = 0;
 
-    foreach my $cp (keys %$quick) {
+    foreach my $cp (sort {$a <=> $b} keys %$quick) {
         next if exists $result->{$cp};
 
         $type = $quick->{$cp};
@@ -488,7 +488,7 @@ sub decomposition_entries {
     # CCC
     $count = 0;
 
-    foreach my $cp (keys %$CCC) {
+    foreach my $cp (sort {$a <=> $b} keys %$CCC) {
         next if exists $result->{$cp};
 
         $pos = scalar @map;
@@ -513,7 +513,7 @@ sub decomposition_entries {
     # Composition
     $count = 0;
 
-    foreach my $cp (keys %$comps) {
+    foreach my $cp (sort {$a <=> $b} keys %$comps) {
         next if exists $result->{$cp};
 
         $pos = scalar @map;
@@ -550,7 +550,7 @@ sub idna_entries {
 
     push @map, [0, 0, 0];
 
-    foreach my $key (keys %$res) {
+    foreach my $key (sort {$a <=> $b} keys %$res) {
         $entry = $res->{$key};
         $type = $entry->[0];
         $pos = scalar @map;
@@ -759,7 +759,9 @@ sub composition_test {
 
     $comps = $self->{composition};
 
-    foreach my $cp (sort {$comps->{$a}->[0] <=> $comps->{$b}->[0]} keys %$comps) {
+    foreach my $cp (sort {$comps->{$a}->[0] <=> $comps->{$b}->[0]
+                          || $a <=> $b} keys %$comps)
+    {
         $entry = $comps->{$cp};
 
         push @result, sprintf("    {0x%04X, 0x%04X, 0x%04X},", $entry->[0], $entry->[1], $cp);
@@ -935,19 +937,14 @@ sub resolve_decomposition_entry {
 
 sub function {
     my ($self, $range) = @_;
-    my ($max, @result);
+    my @result;
 
     my $entry = $self->{entries};
     my $declr = "const lxb_unicode_entry_t *\n".
                 "lxb_unicode_entry(lxb_codepoint_t cp)";
 
-    $max = $range->[-1]->[1];
-
     push @result, $declr;
     push @result, "{";
-    push @result, sprintf("    if (cp > 0x%04X) {", $max);
-    push @result, sprintf("        return &$entry\[0];");
-    push @result, sprintf("    }\n");
     push @result, $self->branching($range);
     push @result, "\n    return &$entry\[0];";
     push @result, "}";
@@ -957,7 +954,22 @@ sub function {
 
 sub branching {
     my ($self, $range) = @_;
-    return join "\n", @{$self->branch($range, 0, $#$range, 1)};
+    my ($first, $table, @result);
+
+    $first = $range->[0];
+    $table = table_name($first->[0], $first->[1]);
+
+    push @result, "    if (cp < $first->[1]) {";
+    push @result, "        return &$self->{entries}\[$table\[cp - $first->[0]]];";
+    push @result, "    }";
+
+    if ($#$range > 0) {
+        push @result, "    else if (cp >= $first->[2]) {";
+        push @result, @{$self->branch($range, 1, $#$range, 2)};
+        push @result, "    }";
+    }
+
+    return join "\n", @result;
 }
 
 sub branch {

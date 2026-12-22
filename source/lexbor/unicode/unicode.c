@@ -1108,44 +1108,45 @@ lxb_unicode_idna_type(lxb_codepoint_t cp)
 const lxb_unicode_entry_t *
 lxb_unicode_entry(lxb_codepoint_t cp)
 {
-    if (cp > 0x10FFFE) {
-        return &lxb_unicode_entries[0];
+    if (cp < 57345) {
+        return &lxb_unicode_entries[lxb_unicode_table_map_0_57345[cp - 0]];
     }
-
-    if (cp < 210042) {
-        if (cp < 83527) {
-            if (cp < 57345) {
-                return &lxb_unicode_entries[lxb_unicode_table_map_0_57345[cp - 0]];
-            }
-            else if (cp >= 63743) {
-                return &lxb_unicode_entries[lxb_unicode_table_map_63743_83527[cp - 63743]];
-            }
-        }
-        else if (cp >= 90368) {
-            if (cp < 101875) {
-                return &lxb_unicode_entries[lxb_unicode_table_map_90368_101875[cp - 90368]];
+    else if (cp >= 63743) {
+        if (cp < 261184) {
+            if (cp < 102867) {
+                if (cp < 83527) {
+                    return &lxb_unicode_entries[lxb_unicode_table_map_63743_83527[cp - 63743]];
+                }
+                else if (cp >= 90368) {
+                    return &lxb_unicode_entries[lxb_unicode_table_map_90368_102867[cp - 90368]];
+                }
             }
             else if (cp >= 110576) {
-                return &lxb_unicode_entries[lxb_unicode_table_map_110576_210042[cp - 110576]];
+                if (cp < 210042) {
+                    return &lxb_unicode_entries[lxb_unicode_table_map_110576_210042[cp - 110576]];
+                }
+                else if (cp >= 249856) {
+                    return &lxb_unicode_entries[lxb_unicode_table_map_249856_261184[cp - 249856]];
+                }
             }
         }
-    }
-    else if (cp >= 917505) {
-        if (cp < 983041) {
-            if (cp < 918000) {
-                return &lxb_unicode_entries[lxb_unicode_table_map_917505_918000[cp - 917505]];
+        else if (cp >= 917505) {
+            if (cp < 983041) {
+                if (cp < 918000) {
+                    return &lxb_unicode_entries[lxb_unicode_table_map_917505_918000[cp - 917505]];
+                }
+                else if (cp >= 983040) {
+                    return &lxb_unicode_entries[lxb_unicode_table_map_983040_983041[cp - 983040]];
+                }
             }
-            else if (cp >= 983040) {
-                return &lxb_unicode_entries[lxb_unicode_table_map_983040_983041[cp - 983040]];
-            }
-        }
-        else if (cp >= 1048573) {
-            if (cp < 1048577) {
-                return &lxb_unicode_entries[lxb_unicode_table_map_1048573_1048577[cp - 1048573]];
-            }
-            else if (cp >= 1114109) {
-                if (cp < 1114110) {
-                    return &lxb_unicode_entries[lxb_unicode_table_map_1114109_1114110[cp - 1114109]];
+            else if (cp >= 1048573) {
+                if (cp < 1048577) {
+                    return &lxb_unicode_entries[lxb_unicode_table_map_1048573_1048577[cp - 1048573]];
+                }
+                else if (cp >= 1114109) {
+                    if (cp < 1114110) {
+                        return &lxb_unicode_entries[lxb_unicode_table_map_1114109_1114110[cp - 1114109]];
+                    }
                 }
             }
         }
