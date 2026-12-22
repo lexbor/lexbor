@@ -403,6 +403,10 @@ TEST_BEGIN(content_length)
     TEST_CALL_ARGS(parse_splits,
                    "WARC/1.0\r\nContent-Length: 2x\r\n\r\nab\r\n\r\n", "",
                    value);
+
+    TEST_CALL_ARGS(parse_splits,
+                   "WARC/1.0\r\nContent-Length: 46116860184273879040\r\n"
+                   "\r\nab\r\n\r\n", "", value);
 }
 TEST_END
 

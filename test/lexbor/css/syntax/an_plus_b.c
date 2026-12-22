@@ -205,6 +205,18 @@ static const lxb_test_entry_t selectors_list[] =
     {"100000n+100000",
      "100000n+100000",
      ""},
+
+    {"n-36893488147419103240",
+     "",
+     "Syntax error. An+B. Unexpected token: n-36893488147419103240"},
+
+    {"-n-36893488147419103240",
+     "",
+     "Syntax error. An+B. Unexpected token: -n-36893488147419103240"},
+
+    {"2n-36893488147419103240",
+     "",
+     "Syntax error. An+B. Unexpected token: 2n-36893488147419103240"},
 };
 
 

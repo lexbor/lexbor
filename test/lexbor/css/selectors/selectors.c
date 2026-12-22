@@ -764,6 +764,12 @@ static const lxb_test_entry_t selectors_list[] =
      "Syntax error. Selectors. Pseudo function can't be empty: nth-child()",
      lxb_css_selectors_parse},
 
+    {":nth-child(n-36893488147419103240)",
+     "",
+     "Syntax error. Selectors. Unexpected token: n-36893488147419103240\n"
+     "Syntax error. Selectors. Pseudo function can't be empty: nth-child()",
+     lxb_css_selectors_parse},
+
     {":nth-child(2n x)",
      "",
      "Syntax error. Selectors. Unexpected token: x\n"

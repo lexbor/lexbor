@@ -32,18 +32,18 @@ lexbor_conv_int64_to_data(int64_t num, lxb_char_t *buf, size_t len)
 
     static const lxb_char_t *digits = (const lxb_char_t *) "0123456789";
 
+    if (len == 0) {
+        return 0;
+    }
+
     if (num == 0) {
-        if (len > 0) {
-            buf[0] = '0';
+        buf[0] = '0';
 
-            if (len > 1) {
-                buf[1] = '\0';
-            }
-
-            return 1;
+        if (len > 1) {
+            buf[1] = '\0';
         }
 
-        return 0;
+        return 1;
     }
 
     if (num < 0) {
@@ -236,23 +236,25 @@ lexbor_conv_data_to_double(const lxb_char_t **start, size_t len)
 unsigned long
 lexbor_conv_data_to_ulong(const lxb_char_t **data, size_t length)
 {
+    lxb_char_t c;
     const lxb_char_t *p = *data;
     const lxb_char_t *end = p + length;
-    unsigned long last_number = 0, number = 0;
+    unsigned long number = 0;
 
     for (; p < end; p++) {
-        if (*p < '0' || *p > '9') {
+        c = *p - '0';
+
+        if (c > 9) {
             goto done;
         }
 
-        number = (*p - '0') + number * 10;
-
-        if (last_number > number) {
-            *data = p - 1;
-            return last_number;
+        if (number >= ULONG_MAX / 10
+            && (number > ULONG_MAX / 10 || c > ULONG_MAX % 10))
+        {
+            goto done;
         }
 
-        last_number = number;
+        number = c + number * 10;
     }
 
 done:
@@ -266,38 +268,42 @@ long
 lexbor_conv_data_to_long(const lxb_char_t **data, size_t length)
 {
     bool minus;
+    lxb_char_t c;
     const lxb_char_t *p;
     const lxb_char_t *end;
-    unsigned long n = 0, number = 0;
+    long number = 0;
 
     minus = false;
     p = *data;
     end = p + length;
 
-    switch (*p) {
-        case '-':
-            minus = true;
-            /* fall through */
-        case '+':
-            p++;
-            /* fall through */
-        default:
-            break;
+    if (p < end) {
+        switch (*p) {
+            case '-':
+                minus = true;
+                /* fall through */
+            case '+':
+                p++;
+                /* fall through */
+            default:
+                break;
+        }
     }
 
     for (; p < end; p++) {
-        if (*p < '0' || *p > '9') {
+        c = *p - '0';
+
+        if (c > 9) {
             break;
         }
 
-        n = (*p - '0') + number * 10;
-
-        if (n > LONG_MAX) {
-            p -= 1;
+        if (number >= LONG_MAX / 10
+            && (number > LONG_MAX / 10 || c > LONG_MAX % 10))
+        {
             break;
         }
 
-        number = n;
+        number = c + number * 10;
     }
 
     *data = p;
@@ -308,23 +314,25 @@ lexbor_conv_data_to_long(const lxb_char_t **data, size_t length)
 unsigned
 lexbor_conv_data_to_uint(const lxb_char_t **data, size_t length)
 {
+    lxb_char_t c;
     const lxb_char_t *p = *data;
     const lxb_char_t *end = p + length;
-    unsigned last_number = 0, number = 0;
+    unsigned number = 0;
 
     for (; p < end; p++) {
-        if (*p < '0' || *p > '9') {
+        c = *p - '0';
+
+        if (c > 9) {
             goto done;
         }
 
-        number = (*p - '0') + number * 10;
-
-        if (last_number > number) {
-            *data = p - 1;
-            return last_number;
+        if (number >= UINT_MAX / 10
+            && (number > UINT_MAX / 10 || c > UINT_MAX % 10))
+        {
+            goto done;
         }
 
-        last_number = number;
+        number = c + number * 10;
     }
 
 done:

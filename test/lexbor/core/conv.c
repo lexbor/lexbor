@@ -124,6 +124,31 @@ TEST_BEGIN(int64_terminator)
 }
 TEST_END
 
+TEST_BEGIN(int64_empty)
+{
+    size_t i, n;
+    lxb_char_t buf[8];
+
+    memset(buf, 0xAA, sizeof(buf));
+
+    n = lexbor_conv_int64_to_data(5, &buf[4], 0);
+    test_eq(n, 0);
+
+    n = lexbor_conv_int64_to_data(0, &buf[4], 0);
+    test_eq(n, 0);
+
+    n = lexbor_conv_int64_to_data(-5, &buf[4], 0);
+    test_eq(n, 0);
+
+    n = lexbor_conv_int64_to_data(INT64_MIN, &buf[4], 0);
+    test_eq(n, 0);
+
+    for (i = 0; i < sizeof(buf); i++) {
+        test_eq(buf[i], 0xAA);
+    }
+}
+TEST_END
+
 TEST_BEGIN(hex_fits)
 {
     size_t n;
@@ -322,6 +347,178 @@ TEST_BEGIN(data_to_double_rounding)
 }
 TEST_END
 
+static uint64_t
+conv_uint(const char *str, size_t *read)
+{
+    unsigned num;
+    const lxb_char_t *p = (const lxb_char_t *) str;
+
+    num = lexbor_conv_data_to_uint(&p, strlen(str));
+    *read = p - (const lxb_char_t *) str;
+
+    return num;
+}
+
+static uint64_t
+conv_ulong(const char *str, size_t *read)
+{
+    unsigned long num;
+    const lxb_char_t *p = (const lxb_char_t *) str;
+
+    num = lexbor_conv_data_to_ulong(&p, strlen(str));
+    *read = p - (const lxb_char_t *) str;
+
+    return num;
+}
+
+static int64_t
+conv_long(const char *str, size_t *read)
+{
+    long num;
+    const lxb_char_t *p = (const lxb_char_t *) str;
+
+    num = lexbor_conv_data_to_long(&p, strlen(str));
+    *read = p - (const lxb_char_t *) str;
+
+    return num;
+}
+
+TEST_BEGIN(data_to_uint)
+{
+    size_t read;
+
+    test_eq(conv_uint("", &read), 0);
+    test_eq_size(read, 0);
+    test_eq(conv_uint("+1", &read), 0);
+    test_eq_size(read, 0);
+    test_eq(conv_uint("123x", &read), 123);
+    test_eq_size(read, 3);
+
+    test_eq(conv_uint("4294967295", &read), UINT_MAX);
+    test_eq_size(read, 10);
+    test_eq(conv_uint("004294967295", &read), UINT_MAX);
+    test_eq_size(read, 12);
+    test_eq(conv_uint("4294967296", &read), UINT_MAX / 10);
+    test_eq_size(read, 9);
+    test_eq(conv_uint("4294967300", &read), UINT_MAX / 10 + 1);
+    test_eq_size(read, 9);
+    test_eq(conv_uint("42949672950", &read), UINT_MAX);
+    test_eq_size(read, 10);
+    test_eq(conv_uint("10000000000", &read), 1000000000);
+    test_eq_size(read, 10);
+}
+TEST_END
+
+TEST_BEGIN(data_to_ulong)
+{
+    size_t read;
+
+    test_eq(conv_ulong("", &read), 0);
+    test_eq_size(read, 0);
+    test_eq(conv_ulong("+1", &read), 0);
+    test_eq_size(read, 0);
+    test_eq(conv_ulong("123x", &read), 123);
+    test_eq_size(read, 3);
+
+    if (ULONG_MAX == UINT64_MAX) {
+        test_eq(conv_ulong("18446744073709551615", &read), ULONG_MAX);
+        test_eq_size(read, 20);
+        test_eq(conv_ulong("0018446744073709551615", &read), ULONG_MAX);
+        test_eq_size(read, 22);
+        test_eq(conv_ulong("18446744073709551616", &read), ULONG_MAX / 10);
+        test_eq_size(read, 19);
+        test_eq(conv_ulong("184467440737095516150", &read), ULONG_MAX);
+        test_eq_size(read, 20);
+        test_eq(conv_ulong("46116860184273879040", &read),
+                4611686018427387904);
+        test_eq_size(read, 19);
+    }
+    else {
+        test_eq(conv_ulong("4294967295", &read), ULONG_MAX);
+        test_eq_size(read, 10);
+        test_eq(conv_ulong("004294967295", &read), ULONG_MAX);
+        test_eq_size(read, 12);
+        test_eq(conv_ulong("4294967296", &read), ULONG_MAX / 10);
+        test_eq_size(read, 9);
+        test_eq(conv_ulong("42949672950", &read), ULONG_MAX);
+        test_eq_size(read, 10);
+        test_eq(conv_ulong("10000000000", &read), 1000000000);
+        test_eq_size(read, 10);
+    }
+}
+TEST_END
+
+TEST_BEGIN(data_to_long)
+{
+    size_t read;
+    lxb_char_t *one;
+    const lxb_char_t *p;
+
+    test_eq(conv_long("", &read), 0);
+    test_eq_size(read, 0);
+    test_eq(conv_long("-", &read), 0);
+    test_eq_size(read, 1);
+    test_eq(conv_long("-0", &read), 0);
+    test_eq_size(read, 2);
+    test_eq(conv_long("+123x", &read), 123);
+    test_eq_size(read, 4);
+    test_eq(conv_long("-123x", &read), -123);
+    test_eq_size(read, 4);
+
+    if (LONG_MAX == INT64_MAX) {
+        test_eq(conv_long("9223372036854775807", &read), LONG_MAX);
+        test_eq_size(read, 19);
+        test_eq(conv_long("-9223372036854775807", &read), -LONG_MAX);
+        test_eq_size(read, 20);
+        test_eq(conv_long("+009223372036854775807", &read), LONG_MAX);
+        test_eq_size(read, 22);
+        test_eq(conv_long("9223372036854775808", &read), LONG_MAX / 10);
+        test_eq_size(read, 18);
+        test_eq(conv_long("-9223372036854775808", &read), -(LONG_MAX / 10));
+        test_eq_size(read, 19);
+        test_eq(conv_long("92233720368547758070", &read), LONG_MAX);
+        test_eq_size(read, 19);
+        test_eq(conv_long("36893488147419103240", &read),
+                3689348814741910324);
+        test_eq_size(read, 19);
+        test_eq(conv_long("-36893488147419103240", &read),
+                -3689348814741910324);
+        test_eq_size(read, 20);
+    }
+    else {
+        test_eq(conv_long("2147483647", &read), LONG_MAX);
+        test_eq_size(read, 10);
+        test_eq(conv_long("-2147483647", &read), -LONG_MAX);
+        test_eq_size(read, 11);
+        test_eq(conv_long("+002147483647", &read), LONG_MAX);
+        test_eq_size(read, 13);
+        test_eq(conv_long("2147483648", &read), LONG_MAX / 10);
+        test_eq_size(read, 9);
+        test_eq(conv_long("-2147483648", &read), -(LONG_MAX / 10));
+        test_eq_size(read, 10);
+        test_eq(conv_long("21474836470", &read), LONG_MAX);
+        test_eq_size(read, 10);
+        test_eq(conv_long("4294967300", &read), 429496730);
+        test_eq_size(read, 9);
+    }
+
+    one = lexbor_malloc(1);
+    test_ne(one, NULL);
+
+    one[0] = '-';
+
+    p = one;
+    test_eq(lexbor_conv_data_to_long(&p, 0), 0);
+    test_eq(p, one);
+
+    p = one + 1;
+    test_eq(lexbor_conv_data_to_long(&p, 0), 0);
+    test_eq(p, one + 1);
+
+    lexbor_free(one);
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -334,11 +531,15 @@ main(int argc, const char * argv[])
     TEST_ADD(int64_truncates);
     TEST_ADD(int64_limits);
     TEST_ADD(int64_terminator);
+    TEST_ADD(int64_empty);
     TEST_ADD(hex_fits);
     TEST_ADD(hex_capacity);
     TEST_ADD(double_to_long);
     TEST_ADD(data_to_double);
     TEST_ADD(data_to_double_rounding);
+    TEST_ADD(data_to_uint);
+    TEST_ADD(data_to_ulong);
+    TEST_ADD(data_to_long);
 
     TEST_RUN("lexbor/core/conv");
     TEST_RELEASE();
