@@ -31,6 +31,7 @@ lxb_dom_document_type_interface_create(lxb_dom_document_t *document)
     lxb_dom_node_t *node = lxb_dom_interface_node(element);
 
     node->owner_document = lxb_dom_document_owner(document);
+    node->local_name = LXB_TAG__EM_DOCTYPE;
     node->type = LXB_DOM_NODE_TYPE_DOCUMENT_TYPE;
 
     element->name = LXB_DOM_ATTR_HTML;
