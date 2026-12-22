@@ -62,7 +62,6 @@ lxb_dom_document_interface_clone(lxb_dom_document_t *document,
         return NULL;
     }
 
-    new->doctype = doc->doctype;
     new->compat_mode = doc->compat_mode;
     new->type = doc->type;
     new->user = doc->user;

@@ -374,6 +374,66 @@ lxb_dom_node_name(lxb_dom_node_t *node, size_t *len)
     return NULL;
 }
 
+lxb_inline void
+lxb_dom_node_document_child_inserted(lxb_dom_node_t *parent,
+                                     lxb_dom_node_t *node)
+{
+    lxb_dom_document_t *document;
+
+    if (parent == NULL || parent->type != LXB_DOM_NODE_TYPE_DOCUMENT) {
+        return;
+    }
+
+    document = lxb_dom_interface_document(parent);
+
+    if (node->type == LXB_DOM_NODE_TYPE_ELEMENT) {
+        if (document->element == NULL) {
+            document->element = lxb_dom_interface_element(node);
+        }
+    }
+    else if (node->type == LXB_DOM_NODE_TYPE_DOCUMENT_TYPE) {
+        if (document->doctype == NULL) {
+            document->doctype = lxb_dom_interface_document_type(node);
+        }
+    }
+}
+
+static lxb_dom_node_t *
+lxb_dom_node_document_child_same(lxb_dom_node_t *parent, lxb_dom_node_t *node)
+{
+    lxb_dom_node_t *child;
+
+    for (child = parent->first_child; child != NULL; child = child->next) {
+        if (child != node && child->type == node->type) {
+            return child;
+        }
+    }
+
+    return NULL;
+}
+
+lxb_inline void
+lxb_dom_node_document_child_removed(lxb_dom_node_t *parent,
+                                    lxb_dom_node_t *node)
+{
+    lxb_dom_document_t *document;
+
+    if (parent->type != LXB_DOM_NODE_TYPE_DOCUMENT) {
+        return;
+    }
+
+    document = lxb_dom_interface_document(parent);
+
+    if (lxb_dom_interface_node(document->element) == node) {
+        node = lxb_dom_node_document_child_same(parent, node);
+        document->element = lxb_dom_interface_element(node);
+    }
+    else if (lxb_dom_interface_node(document->doctype) == node) {
+        node = lxb_dom_node_document_child_same(parent, node);
+        document->doctype = lxb_dom_interface_document_type(node);
+    }
+}
+
 void
 lxb_dom_node_insert_child_wo_events(lxb_dom_node_t *to, lxb_dom_node_t *node)
 {
@@ -389,6 +449,8 @@ lxb_dom_node_insert_child_wo_events(lxb_dom_node_t *to, lxb_dom_node_t *node)
     node->prev = to->last_child;
 
     to->last_child = node;
+
+    lxb_dom_node_document_child_inserted(to, node);
 }
 
 void
@@ -423,6 +485,8 @@ lxb_dom_node_insert_before_wo_events(lxb_dom_node_t *to, lxb_dom_node_t *node)
     node->prev = to->prev;
 
     to->prev = node;
+
+    lxb_dom_node_document_child_inserted(node->parent, node);
 }
 
 void
@@ -456,6 +520,8 @@ lxb_dom_node_insert_after_wo_events(lxb_dom_node_t *to, lxb_dom_node_t *node)
     node->next = to->next;
     node->prev = to;
     to->next = node;
+
+    lxb_dom_node_document_child_inserted(node->parent, node);
 }
 
 void
@@ -877,6 +943,8 @@ lxb_dom_node_remove_wo_events(lxb_dom_node_t *node)
         if (node->parent->last_child == node) {
             node->parent->last_child = node->prev;
         }
+
+        lxb_dom_node_document_child_removed(node->parent, node);
     }
 
     if (node->next != NULL) {
