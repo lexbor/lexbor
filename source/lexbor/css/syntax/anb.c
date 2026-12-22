@@ -276,7 +276,6 @@ lxb_css_syntax_anb_state_ident_data(lxb_css_parser_t *parser,
 {
     unsigned sign;
     lxb_char_t c;
-    const lxb_char_t *p;
 
     sign = 0;
 
@@ -334,10 +333,13 @@ lxb_css_syntax_anb_state_ident_data(lxb_css_parser_t *parser,
     }
 
     if (data < end) {
-        p = data;
+        if (*data < '0' || *data > '9') {
+            return LXB_STATUS_ERROR_UNEXPECTED_DATA;
+        }
+
         anb->b = -lexbor_conv_data_to_long(&data, end - data);
 
-        if (anb->b > 0 || data == p || data < end) {
+        if (data < end) {
             return LXB_STATUS_ERROR_UNEXPECTED_DATA;
         }
 
@@ -394,7 +396,7 @@ lxb_css_syntax_anb_serialize(lxb_css_syntax_anb_t *anb,
             p++;
         }
         else if (anb->a != 1) {
-            p += lexbor_conv_float_to_data((double) anb->a, p, end - p);
+            p += lexbor_conv_long_to_data(anb->a, p, end - p);
             if (p >= end) {
                 return LXB_STATUS_ERROR_SMALL_BUFFER;
             }
@@ -421,7 +423,7 @@ lxb_css_syntax_anb_serialize(lxb_css_syntax_anb_t *anb,
         }
     }
 
-    p += lexbor_conv_float_to_data((double) anb->b, p, end - p);
+    p += lexbor_conv_long_to_data(anb->b, p, end - p);
 
     return cb(buf, p - buf, ctx);
 }

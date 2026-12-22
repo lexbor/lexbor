@@ -130,6 +130,18 @@ static const lxb_test_entry_t selectors_list[] =
      "",
      "Syntax error. An+B. Unexpected token: 1n--1"},
 
+    {"n--0",
+     "",
+     "Syntax error. An+B. Unexpected token: n--0"},
+
+    {"-n--0",
+     "",
+     "Syntax error. An+B. Unexpected token: -n--0"},
+
+    {"1n--0",
+     "",
+     "Syntax error. An+B. Unexpected token: 1n--0"},
+
     {"1n+-1",
      "",
      "Syntax error. An+B. Unexpected token: -1"},
@@ -219,15 +231,68 @@ static const lxb_test_entry_t selectors_list[] =
      "Syntax error. An+B. Unexpected token: 2n-36893488147419103240"},
 };
 
+static const lxb_test_entry_t long_64_list[] =
+{
+    {"36893488147419103240",
+     "9223372036854775807",
+     ""},
 
-TEST_BEGIN(lexbor_an_plus_b)
+    {"-36893488147419103240",
+     "-9223372036854775808",
+     ""},
+
+    {"36893488147419103240n+36893488147419103240",
+     "9223372036854775807n+9223372036854775807",
+     ""},
+
+    {"-36893488147419103240n- 36893488147419103240",
+     "-9223372036854775808n-9223372036854775807",
+     ""},
+
+    {"1152921504606846976n+1152921504606846976",
+     "1152921504606846976n+1152921504606846976",
+     ""},
+
+    {"-1152921504606846976n-1",
+     "-1152921504606846976n-1",
+     ""},
+};
+
+static const lxb_test_entry_t long_32_list[] =
+{
+    {"36893488147419103240",
+     "2147483647",
+     ""},
+
+    {"-36893488147419103240",
+     "-2147483648",
+     ""},
+
+    {"36893488147419103240n+36893488147419103240",
+     "2147483647n+2147483647",
+     ""},
+
+    {"-36893488147419103240n- 36893488147419103240",
+     "-2147483648n-2147483647",
+     ""},
+
+    {"1152921504606846976n+1152921504606846976",
+     "2147483647n+2147483647",
+     ""},
+
+    {"-1152921504606846976n-1",
+     "-2147483648n-1",
+     ""},
+};
+
+
+TEST_BEGIN_ARGS(an_plus_b_list, const lxb_test_entry_t *list,
+                size_t entries_length)
 {
     char *test, *have, *need, *erro, *log;
     lxb_status_t status;
     lxb_css_parser_t *parser;
     lxb_css_syntax_anb_t anb;
-
-    size_t entries_length = sizeof(selectors_list) / sizeof(lxb_test_entry_t);
 
     parser = lxb_css_parser_create();
     status = lxb_css_parser_init(parser, NULL);
@@ -237,9 +302,9 @@ TEST_BEGIN(lexbor_an_plus_b)
     TEST_PRINT("\n");
 
     for (unsigned i = 0; i < entries_length; i++) {
-        test = selectors_list[i].test;
-        need = selectors_list[i].result;
-        erro = selectors_list[i].errors;
+        test = list[i].test;
+        need = list[i].result;
+        erro = list[i].errors;
 
         TEST_PRINTLN("%u. %s", i, test);
         TEST_PRINTLN("Need Result: %s", need);
@@ -273,12 +338,33 @@ TEST_BEGIN(lexbor_an_plus_b)
 }
 TEST_END
 
+TEST_BEGIN(lexbor_an_plus_b)
+{
+    TEST_CALL_ARGS(an_plus_b_list, selectors_list,
+                   sizeof(selectors_list) / sizeof(lxb_test_entry_t));
+}
+TEST_END
+
+TEST_BEGIN(lexbor_an_plus_b_long)
+{
+    if (LONG_MAX == INT64_MAX) {
+        TEST_CALL_ARGS(an_plus_b_list, long_64_list,
+                       sizeof(long_64_list) / sizeof(lxb_test_entry_t));
+    }
+    else {
+        TEST_CALL_ARGS(an_plus_b_list, long_32_list,
+                       sizeof(long_32_list) / sizeof(lxb_test_entry_t));
+    }
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
     TEST_INIT();
 
     TEST_ADD(lexbor_an_plus_b);
+    TEST_ADD(lexbor_an_plus_b_long);
 
     TEST_RUN("lexbor/css/syntax/an_plus_b");
     TEST_RELEASE();
