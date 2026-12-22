@@ -185,6 +185,114 @@ TEST_BEGIN(select_size_selectedness)
 }
 TEST_END
 
+TEST_BEGIN_ARGS(select_size_first_option, const char *html, bool need)
+{
+    lxb_status_t status;
+    lxb_dom_node_t *select, *node;
+    lxb_html_document_t *document;
+
+    document = lxb_html_document_create();
+    test_ne(document, NULL);
+
+    status = lxb_html_document_parse(document, (const lxb_char_t *) html,
+                                     strlen(html));
+    test_eq(status, LXB_STATUS_OK);
+
+    select = lxb_dom_interface_node(document->body)->first_child;
+    test_ne(select, NULL);
+    test_eq(select->local_name, LXB_TAG_SELECT);
+
+    node = select->first_child;
+    test_ne(node, NULL);
+    test_eq(node->local_name, LXB_TAG_OPTION);
+
+    test_eq(lxb_html_option_element_selectedness(lxb_html_interface_option(node)),
+            need);
+
+    lxb_html_document_destroy(document);
+}
+TEST_END
+
+TEST_BEGIN(select_size_overflow)
+{
+    TEST_CALL_ARGS(select_size_first_option,
+                   "<select size=1><option>a<option>b</select>", true);
+
+    TEST_CALL_ARGS(select_size_first_option,
+                   "<select size=2><option>a<option>b</select>", false);
+
+    TEST_CALL_ARGS(select_size_first_option,
+                   "<select size=4294967297><option>a<option>b</select>",
+                   false);
+
+    TEST_CALL_ARGS(select_size_first_option,
+                   "<select size=18446744073709551617>"
+                   "<option>a<option>b</select>", false);
+
+    TEST_CALL_ARGS(select_size_first_option,
+                   "<select size=-9223372036854775808>"
+                   "<option>a<option>b</select>", true);
+
+    TEST_CALL_ARGS(select_size_first_option,
+                   "<select size=-9223372036854775809>"
+                   "<option>a<option>b</select>", true);
+
+    TEST_CALL_ARGS(select_size_first_option,
+                   "<select size=-99999999999999999999>"
+                   "<option>a<option>b</select>", true);
+}
+TEST_END
+
+static lxb_status_t
+parsing_integer(const char *str, int64_t *result)
+{
+    return lxb_html_common_parsing_integer((const lxb_char_t *) str,
+                                           strlen(str), result);
+}
+
+static lxb_status_t
+parsing_nonneg_integer(const char *str, int64_t *result)
+{
+    return lxb_html_common_parsing_nonneg_integer((const lxb_char_t *) str,
+                                                  strlen(str), result);
+}
+
+TEST_BEGIN(parsing_integer_limits)
+{
+    int64_t num;
+
+    test_eq(parsing_integer(" +12x", &num), LXB_STATUS_OK);
+    test_eq(num, 12);
+    test_eq(parsing_integer("-0", &num), LXB_STATUS_OK);
+    test_eq(num, 0);
+    test_eq(parsing_integer("-", &num), LXB_STATUS_ERROR);
+
+    test_eq(parsing_integer("9223372036854775807", &num), LXB_STATUS_OK);
+    test_eq(num, INT64_MAX);
+    test_eq(parsing_integer("9223372036854775808", &num), LXB_STATUS_OK);
+    test_eq(num, INT64_MAX);
+    test_eq(parsing_integer("+92233720368547758070", &num), LXB_STATUS_OK);
+    test_eq(num, INT64_MAX);
+    test_eq(parsing_integer("18446744073709551617", &num), LXB_STATUS_OK);
+    test_eq(num, INT64_MAX);
+
+    test_eq(parsing_integer("-9223372036854775807", &num), LXB_STATUS_OK);
+    test_eq(num, -INT64_MAX);
+    test_eq(parsing_integer("-9223372036854775808", &num), LXB_STATUS_OK);
+    test_eq(num, INT64_MIN);
+    test_eq(parsing_integer("-9223372036854775809", &num), LXB_STATUS_OK);
+    test_eq(num, INT64_MIN);
+    test_eq(parsing_integer("-99999999999999999999", &num), LXB_STATUS_OK);
+    test_eq(num, INT64_MIN);
+
+    test_eq(parsing_nonneg_integer("18446744073709551617", &num),
+            LXB_STATUS_OK);
+    test_eq(num, INT64_MAX);
+    test_eq(parsing_nonneg_integer("-9223372036854775809", &num),
+            LXB_STATUS_ERROR);
+}
+TEST_END
+
 TEST_BEGIN(ruby_rp_rt)
 {
     lxb_status_t status;
@@ -369,6 +477,8 @@ main(int argc, const char * argv[])
     TEST_ADD(duplicate_attributes_svg_namespace);
     TEST_ADD(select_size_value_attribute_is_null);
     TEST_ADD(select_size_selectedness);
+    TEST_ADD(select_size_overflow);
+    TEST_ADD(parsing_integer_limits);
     TEST_ADD(ruby_rp_rt);
     TEST_ADD(rp_rt);
     TEST_ADD(in_table_anything_else);
