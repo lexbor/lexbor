@@ -7,6 +7,7 @@
 #include <unit/test.h>
 
 #include <lexbor/html/html.h>
+#include <lexbor/dom/dom.h>
 
 
 static const lexbor_str_t html = lexbor_str("<p>x");
@@ -432,6 +433,144 @@ TEST_BEGIN(title_set_not_html)
 }
 TEST_END
 
+TEST_BEGIN(title_text_nodes)
+{
+    size_t len;
+    lxb_status_t status;
+    lxb_dom_node_t *title_node, *node;
+    const lxb_char_t *title;
+    lxb_dom_document_t *dom;
+    lxb_html_document_t *document;
+
+    static const lexbor_str_t data = lexbor_str("<title>a </title>");
+
+    document = lxb_html_document_create();
+    test_ne(document, NULL);
+
+    status = lxb_html_document_parse(document, data.data, data.length);
+    test_eq(status, LXB_STATUS_OK);
+
+    dom = lxb_dom_interface_document(document);
+    node = lxb_dom_interface_node(lxb_html_document_head_element(document));
+    title_node = node->first_child;
+
+    test_eq(title_node->local_name, LXB_TAG_TITLE);
+
+    node = lxb_dom_interface_node(lxb_dom_document_create_text_node(dom,
+                                                (const lxb_char_t *) " b", 2));
+    test_ne(node, NULL);
+
+    lxb_dom_node_insert_child(title_node, node);
+
+    title = lxb_html_document_title(document, &len);
+    test_ne(title, NULL);
+    test_eq_str_n(title, len, "a b", 3);
+
+    node = lxb_dom_interface_node(lxb_dom_document_create_comment(dom,
+                                                 (const lxb_char_t *) "c", 1));
+    test_ne(node, NULL);
+
+    lxb_dom_node_insert_before(title_node->first_child, node);
+
+    title = lxb_html_document_title(document, &len);
+    test_ne(title, NULL);
+    test_eq_str_n(title, len, "a b", 3);
+
+    node = lxb_dom_interface_node(lxb_dom_document_create_text_node(dom,
+                                           (const lxb_char_t *) "cdef\n", 5));
+    test_ne(node, NULL);
+
+    lxb_dom_node_insert_child(title_node, node);
+
+    title = lxb_html_document_title(document, &len);
+    test_ne(title, NULL);
+    test_eq_str_n(title, len, "a bcdef", 7);
+
+    while (title_node->last_child != title_node->first_child) {
+        lxb_dom_node_destroy(title_node->last_child);
+    }
+
+    test_eq(title_node->first_child->type, LXB_DOM_NODE_TYPE_COMMENT);
+
+    title = lxb_html_document_title(document, &len);
+    test_eq(len, 0);
+
+    lxb_html_document_destroy(document);
+}
+TEST_END
+
+TEST_BEGIN(title_raw_text_nodes)
+{
+    size_t len, strict_len;
+    lxb_status_t status;
+    lxb_dom_node_t *title_node, *node, *clone;
+    const lxb_char_t *raw, *strict;
+    lxb_dom_document_t *dom;
+    lxb_html_document_t *document;
+
+    static const lexbor_str_t data = lexbor_str("<title> a </title>");
+
+    document = lxb_html_document_create();
+    test_ne(document, NULL);
+
+    status = lxb_html_document_parse(document, data.data, data.length);
+    test_eq(status, LXB_STATUS_OK);
+
+    dom = lxb_dom_interface_document(document);
+    node = lxb_dom_interface_node(lxb_html_document_head_element(document));
+    title_node = node->first_child;
+
+    test_eq(title_node->local_name, LXB_TAG_TITLE);
+
+    raw = lxb_html_document_title_raw(document, &len);
+    test_eq(raw, lxb_dom_interface_character_data(title_node->first_child)->data.data);
+    test_eq_str_n(raw, len, " a ", 3);
+
+    node = lxb_dom_interface_node(lxb_dom_document_create_comment(dom,
+                                                 (const lxb_char_t *) "c", 1));
+    test_ne(node, NULL);
+
+    lxb_dom_node_insert_before(title_node->first_child, node);
+
+    node = lxb_dom_interface_node(lxb_dom_document_create_text_node(dom,
+                                              (const lxb_char_t *) " b\n", 3));
+    test_ne(node, NULL);
+
+    lxb_dom_node_insert_child(title_node, node);
+
+    strict = lxb_html_document_title(document, &strict_len);
+    test_ne(strict, NULL);
+    test_eq_str_n(strict, strict_len, "a b", 3);
+
+    raw = lxb_html_document_title_raw(document, &len);
+    test_ne(raw, NULL);
+    test_eq_str_n(raw, len, " a  b\n", 6);
+    test_eq_str_n(strict, strict_len, "a b", 3);
+
+    node = lxb_dom_interface_node(lxb_dom_document_create_text_node(dom,
+                                                (const lxb_char_t *) "cd", 2));
+    test_ne(node, NULL);
+
+    lxb_dom_node_insert_child(title_node, node);
+
+    raw = lxb_html_document_title_raw(document, &len);
+    test_ne(raw, NULL);
+    test_eq_str_n(raw, len, " a  b\ncd", 8);
+
+    clone = lxb_dom_node_clone(title_node, true);
+    test_ne(clone, NULL);
+
+    strict = lxb_html_title_element_text(lxb_html_interface_title(clone),
+                                         &strict_len);
+    test_ne(strict, NULL);
+    test_ne(strict, raw);
+    test_eq_str_n(strict, strict_len, " a  b\ncd", 8);
+    test_eq_str_n(raw, len, " a  b\ncd", 8);
+
+    lxb_html_document_destroy(document);
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -446,6 +585,8 @@ main(int argc, const char * argv[])
     TEST_ADD(title_set_head_removed);
     TEST_ADD(title_set_without_head);
     TEST_ADD(title_set_not_html);
+    TEST_ADD(title_text_nodes);
+    TEST_ADD(title_raw_text_nodes);
 
     TEST_RUN("lexbor/html/document");
     TEST_RELEASE();
