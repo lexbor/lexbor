@@ -11,6 +11,9 @@
 #include <lexbor/html/encoding.h>
 
 
+#define ATTRIBUTES 2048
+
+
 static const lxb_char_t *
 full_check(const char *data, const lxb_char_t **out_end, size_t idx)
 {
@@ -140,6 +143,29 @@ check(const char *data, const char *need, size_t idx)
     return LXB_STATUS_OK;
 }
 
+static lxb_char_t *
+attributes_append(lxb_char_t *p, size_t from, size_t count)
+{
+    size_t i, n;
+
+    for (i = from; i < from + count; i++) {
+        memcpy(p, " charset-", 9);
+        p += 9;
+
+        n = i;
+
+        p[2] = 'a' + n % 26;
+        n /= 26;
+        p[1] = 'a' + n % 26;
+        n /= 26;
+        p[0] = 'a' + n % 26;
+
+        p += 3;
+    }
+
+    return p;
+}
+
 TEST_BEGIN(by_meta)
 {
     lxb_status_t status;
@@ -235,12 +261,74 @@ TEST_BEGIN(by_meta)
 }
 TEST_END
 
+TEST_BEGIN(duplicate_attributes)
+{
+    lxb_status_t status;
+    lxb_char_t *data, *p;
+    const lxb_char_t *name, *end;
+
+    status = check("<meta charset=koi8-r charset=utf-8>", "koi8-r", 0);
+    test_eq(status, LXB_STATUS_OK);
+
+    status = check("<meta CHARSET=koi8-r Charset=utf-8>", "koi8-r", 0);
+    test_eq(status, LXB_STATUS_OK);
+
+    status = check("<meta http-equiv=content-type "
+                   "content=\"text/html; charset=koi8-r\" "
+                   "CONTENT=\"text/html; charset=utf-8\">", "koi8-r", 0);
+    test_eq(status, LXB_STATUS_OK);
+
+    status = check("<meta content=\"text/html\" "
+                   "content=\"text/html; charset=koi8-r\" "
+                   "http-equiv=content-type>", NULL, 0);
+    test_eq(status, LXB_STATUS_OK);
+
+    status = check("<meta http-equiv=refresh HTTP-EQUIV=content-type "
+                   "content=\"text/html; charset=koi8-r\">", NULL, 0);
+    test_eq(status, LXB_STATUS_OK);
+
+    status = check("<meta http-equal=content-type http-equivs=content-type "
+                   "content=\"text/html; charset=koi8-r\">", NULL, 0);
+    test_eq(status, LXB_STATUS_OK);
+
+    status = check("<meta charsat=utf-8 contenu=utf-8 charsets=utf-8 "
+                   "contents=utf-8 charset=koi8-r>", "koi8-r", 0);
+    test_eq(status, LXB_STATUS_OK);
+
+    data = lexbor_malloc(sizeof("<meta charset=koi8-r charset=utf-8>")
+                         + 2 * ATTRIBUTES * (sizeof(" charset-aaa") - 1));
+    test_ne(data, NULL);
+
+    p = data;
+
+    memcpy(p, "<meta", 5);
+    p = attributes_append(p + 5, 0, ATTRIBUTES);
+
+    memcpy(p, " charset=koi8-r", 15);
+    p = attributes_append(p + 15, ATTRIBUTES, ATTRIBUTES);
+
+    memcpy(p, " charset=utf-8>", 15);
+    p[15] = 0x00;
+
+    name = full_check((const char *) data, &end, 0);
+    test_ne(name, NULL);
+    test_eq((size_t) (end - name), 6);
+    test_eq(memcmp(name, "koi8-r", 6), 0);
+
+    name = full_check((const char *) data, &end, 1);
+    test_eq(name, NULL);
+
+    lexbor_free(data);
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
     TEST_INIT();
 
     TEST_ADD(by_meta);
+    TEST_ADD(duplicate_attributes);
 
     TEST_RUN("lexbor/html/encoding");
     TEST_RELEASE();
