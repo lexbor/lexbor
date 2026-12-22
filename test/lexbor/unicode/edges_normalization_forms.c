@@ -665,6 +665,88 @@ TEST_BEGIN(quick_check_ill_formed)
 }
 TEST_END
 
+static bool
+quick_check(lxb_unicode_form_t form, const lxb_char_t *data, size_t length)
+{
+    bool need;
+    lxb_unicode_normalizer_t *uc;
+
+    uc = lxb_unicode_normalizer_create();
+
+    if (lxb_unicode_normalizer_init(uc, form) != LXB_STATUS_OK) {
+        (void) lxb_unicode_normalizer_destroy(uc, true);
+        return true;
+    }
+
+    need = lxb_unicode_quick_check(uc, data, length, true);
+
+    (void) lxb_unicode_normalizer_destroy(uc, true);
+
+    return need;
+}
+
+static bool
+quick_check_cp(lxb_unicode_form_t form, const lxb_codepoint_t *cps,
+               size_t length)
+{
+    bool need;
+    lxb_unicode_normalizer_t *uc;
+
+    uc = lxb_unicode_normalizer_create();
+
+    if (lxb_unicode_normalizer_init(uc, form) != LXB_STATUS_OK) {
+        (void) lxb_unicode_normalizer_destroy(uc, true);
+        return true;
+    }
+
+    need = lxb_unicode_quick_check_cp(uc, cps, length, true);
+
+    (void) lxb_unicode_normalizer_destroy(uc, true);
+
+    return need;
+}
+
+TEST_BEGIN(quick_check_starters)
+{
+    size_t f;
+
+    static const lxb_unicode_form_t forms[] = {
+        LXB_UNICODE_NFC, LXB_UNICODE_NFD, LXB_UNICODE_NFKC, LXB_UNICODE_NFKD
+    };
+
+    static const lxb_codepoint_t mark_starter[] = {0x0316, 0x0061};
+    static const lxb_codepoint_t mark_q_mark[] = {0x0301, 0x0071, 0x0316};
+    static const lxb_codepoint_t unordered[] = {0x0061, 0x0301, 0x0316};
+    static const lxb_codepoint_t mark_hangul_mark[] = {0x0315, 0xAC00, 0x0316};
+
+    for (f = 0; f < sizeof(forms) / sizeof(forms[0]); f++) {
+        test_eq(quick_check(forms[f], (const lxb_char_t *) "\xCC\x96" "a", 3),
+                false);
+        test_eq(quick_check_cp(forms[f], mark_starter, 2), false);
+
+        test_eq(quick_check(forms[f], (const lxb_char_t *) "\xCC\x96" "a"
+                            "\xCC\x96", 5), false);
+
+        test_eq(quick_check(forms[f], (const lxb_char_t *) "\xCC\x95" "q"
+                            "\xCC\x96", 5), false);
+
+        test_eq(quick_check(forms[f], (const lxb_char_t *) "a\xCC\x81"
+                            "\xCC\x96", 5), true);
+        test_eq(quick_check_cp(forms[f], unordered, 3), true);
+    }
+
+    test_eq(quick_check_cp(LXB_UNICODE_NFC, mark_hangul_mark, 3), false);
+    test_eq(quick_check_cp(LXB_UNICODE_NFKC, mark_hangul_mark, 3), false);
+    test_eq(quick_check_cp(LXB_UNICODE_NFD, mark_hangul_mark, 3), true);
+    test_eq(quick_check_cp(LXB_UNICODE_NFKD, mark_hangul_mark, 3), true);
+
+    test_eq(quick_check(LXB_UNICODE_NFD, (const lxb_char_t *) "\xCC\x81"
+                        "q\xCC\x96", 5), false);
+    test_eq(quick_check_cp(LXB_UNICODE_NFD, mark_q_mark, 3), false);
+    test_eq(quick_check_cp(LXB_UNICODE_NFKD, mark_q_mark, 3), false);
+}
+TEST_END
+
 static lxb_status_t
 normalize_flush(lxb_unicode_form_t form, const lxb_char_t *data,
                 size_t length, size_t flush_count,
@@ -1003,6 +1085,7 @@ main(int argc, const char * argv[])
     TEST_ADD(quick_check_incomplete_end);
     TEST_ADD(utf_8_ill_formed);
     TEST_ADD(quick_check_ill_formed);
+    TEST_ADD(quick_check_starters);
     TEST_ADD(flush_decomposition);
     TEST_ADD(flush_mid_stream);
 

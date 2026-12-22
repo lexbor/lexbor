@@ -717,6 +717,44 @@ lxb_unicode_normalize_cp_end(lxb_unicode_normalizer_t *uc,
     return lxb_unicode_normalize_cp(uc, NULL, 0, cb, ctx, true);
 }
 
+lxb_inline bool
+lxb_unicode_quick_check_need(lxb_unicode_normalizer_t *uc, lxb_codepoint_t cp)
+{
+    const lxb_unicode_normalization_entry_t *entry;
+
+    if (cp < 0x80) {
+        uc->quick_ccc = 0;
+
+        return false;
+    }
+
+    entry = lxb_unicode_normalization_entry_by_cp(cp);
+
+    if (!lxb_unicode_normalization_is_null(entry)) {
+        if (entry->quick & uc->quick_type) {
+            return true;
+        }
+
+        if (entry->ccc != 0 && entry->ccc < uc->quick_ccc) {
+            return true;
+        }
+
+        uc->quick_ccc = entry->ccc;
+
+        return false;
+    }
+
+    if (uc->quick_type & (LXB_UNICODE_QUICK_NFD_NO|LXB_UNICODE_QUICK_NFKD_NO)
+        && cp >= lxb_unicode_sb && cp <= lxb_unicode_sl)
+    {
+        return true;
+    }
+
+    uc->quick_ccc = 0;
+
+    return false;
+}
+
 bool
 lxb_unicode_quick_check(lxb_unicode_normalizer_t *uc, const lxb_char_t *data,
                         size_t length, bool is_last)
@@ -725,7 +763,6 @@ lxb_unicode_quick_check(lxb_unicode_normalizer_t *uc, const lxb_char_t *data,
     lxb_codepoint_t cp;
     const lxb_char_t *end, *tp;
     lxb_encoding_decode_t decode;
-    const lxb_unicode_normalization_entry_t *entry;
 
     end = data + length;
 
@@ -782,22 +819,7 @@ lxb_unicode_quick_check(lxb_unicode_normalizer_t *uc, const lxb_char_t *data,
 
     restore:
 
-        entry = lxb_unicode_normalization_entry_by_cp(cp);
-
-        if (!lxb_unicode_normalization_is_null(entry)) {
-            if (entry->quick & uc->quick_type) {
-                goto ok_true;
-            }
-
-            if (entry->ccc < uc->quick_ccc) {
-                goto ok_true;
-            }
-
-            uc->quick_ccc = entry->ccc;
-        }
-        else if (uc->quick_type & (LXB_UNICODE_QUICK_NFD_NO|LXB_UNICODE_QUICK_NFKD_NO)
-                 && cp >= lxb_unicode_sb && cp <= lxb_unicode_sl)
-        {
+        if (lxb_unicode_quick_check_need(uc, cp)) {
             goto ok_true;
         }
     }
@@ -828,29 +850,13 @@ lxb_unicode_quick_check_cp(lxb_unicode_normalizer_t *uc,
 {
     lxb_codepoint_t cp;
     const lxb_codepoint_t *end;
-    const lxb_unicode_normalization_entry_t *entry;
 
     end = cps + length;
 
     while (cps < end) {
         cp = *cps++;
 
-        entry = lxb_unicode_normalization_entry_by_cp(cp);
-
-        if (!lxb_unicode_normalization_is_null(entry)) {
-            if (entry->quick & uc->quick_type) {
-                goto ok_true;
-            }
-
-            if (entry->ccc < uc->quick_ccc) {
-                goto ok_true;
-            }
-
-            uc->quick_ccc = entry->ccc;
-        }
-        else if (uc->quick_type & (LXB_UNICODE_QUICK_NFD_NO|LXB_UNICODE_QUICK_NFKD_NO)
-                 && cp >= lxb_unicode_sb && cp <= lxb_unicode_sl)
-        {
+        if (lxb_unicode_quick_check_need(uc, cp)) {
             goto ok_true;
         }
     }
