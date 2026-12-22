@@ -33,6 +33,9 @@ static const lexbor_str_t unicode_label = lexbor_str(
 
 static const lexbor_str_t ascii_label = lexbor_str("xn--4caaaaaaaaaa");
 
+static const lexbor_str_t decomposed_label = lexbor_str(
+    "ääääääääää");
+
 
 static void *
 test_malloc(size_t size)
@@ -85,6 +88,30 @@ callback_cp(const lxb_codepoint_t *data, size_t len, void *ctx,
     memcpy(buf->data + buf->length, data, len * sizeof(lxb_codepoint_t));
 
     buf->length += len;
+
+    return LXB_STATUS_OK;
+}
+
+static lxb_status_t
+callback_label(const lxb_codepoint_t *data, size_t len, void *ctx,
+               lxb_status_t status)
+{
+    test_idna_cp_ctx_t *buf = ctx;
+
+    if (status != LXB_STATUS_OK) {
+        return status;
+    }
+
+    buf->calls++;
+
+    if (len >= buf->size - buf->length) {
+        return LXB_STATUS_ERROR_SMALL_BUFFER;
+    }
+
+    memcpy(buf->data + buf->length, data, len * sizeof(lxb_codepoint_t));
+
+    buf->length += len;
+    buf->data[buf->length++] = '.';
 
     return LXB_STATUS_OK;
 }
@@ -285,6 +312,89 @@ TEST_BEGIN_ARGS(test_process_domain, size_t prefix, bool mapped)
 }
 TEST_END
 
+TEST_BEGIN_ARGS(test_normalize_domain, size_t first, size_t second)
+{
+    size_t i, j, length, cp_len;
+    lxb_status_t status;
+    lxb_char_t *source;
+    lxb_codepoint_t *cps, *expected, *result;
+    lxb_unicode_idna_t idna;
+    test_idna_cp_ctx_t buf;
+
+    cp_len = first + ((second != 0) ? second + 1 : 0) + 1;
+    length = cp_len + 1;
+
+    source = lexbor_malloc(length);
+    test_ne(source, NULL);
+
+    cps = lexbor_malloc(cp_len * sizeof(lxb_codepoint_t));
+    test_ne(cps, NULL);
+
+    expected = lexbor_malloc(cp_len * sizeof(lxb_codepoint_t));
+    test_ne(expected, NULL);
+
+    result = lexbor_malloc(cp_len * sizeof(lxb_codepoint_t));
+    test_ne(result, NULL);
+
+    memset(source, 'a', length - 2);
+    memcpy(source + length - 2, "\xCC\x83", 2);
+
+    for (i = 0; i < cp_len; i++) {
+        cps[i] = 'a';
+        expected[i] = 'a';
+    }
+
+    cps[cp_len - 1] = 0x0303;
+
+    expected[cp_len - 2] = 0x00E3;
+    expected[cp_len - 1] = '.';
+
+    if (second != 0) {
+        source[first] = '.';
+        cps[first] = '.';
+        expected[first] = '.';
+    }
+
+    buf.data = result;
+    buf.size = cp_len;
+
+    for (i = 0; i < 2; i++) {
+        TEST_PRINTLN("Labels: "LEXBOR_FORMAT_Z", "LEXBOR_FORMAT_Z"; "
+                     "codepoint_input: "LEXBOR_FORMAT_Z, first, second, i);
+
+        buf.length = 0;
+        buf.calls = 0;
+
+        status = lxb_unicode_idna_init(&idna);
+        test_eq(status, LXB_STATUS_OK);
+
+        if (i == 0) {
+            status = lxb_unicode_idna_processing(&idna, source, length,
+                                                 callback_label, &buf, 0);
+        }
+        else {
+            status = lxb_unicode_idna_processing_cp(&idna, cps, cp_len,
+                                                    callback_label, &buf, 0);
+        }
+
+        test_eq(status, LXB_STATUS_OK);
+        test_eq_size(buf.calls, ((second != 0) ? 2 : 1));
+        test_eq_size(buf.length, cp_len);
+
+        for (j = 0; j < cp_len; j++) {
+            test_eq(result[j], expected[j]);
+        }
+
+        (void) lxb_unicode_idna_destroy(&idna, false);
+    }
+
+    lexbor_free(result);
+    lexbor_free(expected);
+    lexbor_free(cps);
+    lexbor_free(source);
+}
+TEST_END
+
 TEST_BEGIN(processing_buffer_boundary)
 {
     TEST_CALL_ARGS(test_process_domain, 4095, false);
@@ -339,6 +449,34 @@ TEST_BEGIN(to_unicode_over_buffer)
 }
 TEST_END
 
+TEST_BEGIN(normalized_buffer_boundary)
+{
+    TEST_CALL_ARGS(test_normalize_domain, 4095, 0);
+    TEST_CALL_ARGS(test_normalize_domain, 4096, 0);
+    TEST_CALL_ARGS(test_normalize_domain, 4097, 0);
+    TEST_CALL_ARGS(test_normalize_domain, 5000, 0);
+    TEST_CALL_ARGS(test_normalize_domain, 12289, 0);
+    TEST_CALL_ARGS(test_normalize_domain, 4094, 10);
+    TEST_CALL_ARGS(test_normalize_domain, 4095, 10);
+    TEST_CALL_ARGS(test_normalize_domain, 4096, 10);
+    TEST_CALL_ARGS(test_normalize_domain, 4097, 10);
+    TEST_CALL_ARGS(test_normalize_domain, 8191, 8192);
+}
+TEST_END
+
+TEST_BEGIN(normalized_labels)
+{
+    TEST_CALL_ARGS(test_convert_domain, &decomposed_label, &ascii_label,
+                   300, true);
+    TEST_CALL_ARGS(test_convert_domain, &decomposed_label, &ascii_label,
+                   400, true);
+    TEST_CALL_ARGS(test_convert_domain, &decomposed_label, &unicode_label,
+                   400, false);
+    TEST_CALL_ARGS(test_convert_domain, &decomposed_label, &unicode_label,
+                   1600, false);
+}
+TEST_END
+
 TEST_BEGIN(repeated_buffer_growth)
 {
     /* Exercise heap realloc after the initial stack-to-heap copy. */
@@ -369,6 +507,8 @@ main(int argc, const char * argv[])
     TEST_ADD(to_ascii_over_buffer);
     TEST_ADD(to_unicode_over_buffer);
     TEST_ADD(repeated_buffer_growth);
+    TEST_ADD(normalized_buffer_boundary);
+    TEST_ADD(normalized_labels);
 
     TEST_RUN("lexbor/unicode/idna_large");
 

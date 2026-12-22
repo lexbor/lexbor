@@ -126,6 +126,45 @@ TEST_BEGIN(url_idna_large_zero_memory)
 }
 TEST_END
 
+TEST_BEGIN(url_idna_long_normalized_label)
+{
+    lxb_status_t status;
+    lxb_url_t *url, *composed;
+    lxb_url_parser_t parser;
+    lxb_char_t input[8 + 5000 + 2];
+    lxb_char_t input_composed[8 + 4999 + 2];
+
+    memcpy(input, "https://", 8);
+    memset(input + 8, 'a', 5000);
+    memcpy(input + 8 + 5000, "\xCC\x83", 2);
+
+    memcpy(input_composed, "https://", 8);
+    memset(input_composed + 8, 'a', 4999);
+    memcpy(input_composed + 8 + 4999, "\xC3\xA3", 2);
+
+    status = lxb_url_parser_init(&parser, NULL);
+    test_eq(status, LXB_STATUS_OK);
+
+    url = lxb_url_parse(&parser, NULL, input, sizeof(input));
+    test_ne(url, NULL);
+
+    lxb_url_parser_clean(&parser);
+
+    composed = lxb_url_parse(&parser, NULL, input_composed,
+                             sizeof(input_composed));
+    test_ne(composed, NULL);
+
+    test_eq(url->host.type, LXB_URL_HOST_TYPE_DOMAIN);
+    test_eq(composed->host.type, LXB_URL_HOST_TYPE_DOMAIN);
+    test_eq_str_n(url->host.u.domain.data, url->host.u.domain.length,
+                  composed->host.u.domain.data,
+                  composed->host.u.domain.length);
+
+    lxb_url_parser_memory_destroy(&parser);
+    lxb_url_parser_destroy(&parser, false);
+}
+TEST_END
+
 int
 main(int argc, const char *argv[])
 {
@@ -133,6 +172,7 @@ main(int argc, const char *argv[])
 
     TEST_ADD(url_idna_large_ascii_memory);
     TEST_ADD(url_idna_large_zero_memory);
+    TEST_ADD(url_idna_long_normalized_label);
 
     TEST_RUN("lexbor/url/idna_large");
     TEST_RELEASE();

@@ -26,6 +26,11 @@ typedef struct {
     lxb_unicode_idna_cb_f   cb;
     void                    *context;
     lxb_unicode_idna_flag_t flags;
+
+    lxb_codepoint_t         *buf;
+    lxb_codepoint_t         *p;
+    lxb_codepoint_t         *end;
+    lxb_codepoint_t         buffer[256];
 }
 lxb_unicode_idna_ctx_t;
 
@@ -46,6 +51,10 @@ lxb_unicode_idna_processing_body(lxb_unicode_idna_t *idna, const void *data,
 
 static lxb_status_t
 lxb_unicode_idna_norm_c_cb(const lxb_codepoint_t *cps, size_t len, void *ctx);
+
+static lxb_status_t
+lxb_unicode_idna_labels(const lxb_codepoint_t *cps, size_t len,
+                        lxb_unicode_idna_ctx_t *context);
 
 static lxb_status_t
 lxb_unicode_idna_norm_c_send(const lxb_codepoint_t *cps,
@@ -320,18 +329,30 @@ lxb_unicode_idna_processing_body(lxb_unicode_idna_t *idna, const void *data,
     context.context = ctx;
     context.flags = flags;
 
-
     need = lxb_unicode_quick_check_cp(&idna->normalizer, buf, buf_p - buf,
                                       true);
     if (need) {
+        context.buf = context.buffer;
+        context.p = context.buffer;
+        context.end = context.buffer + (sizeof(context.buffer)
+                                        / sizeof(lxb_codepoint_t));
+
         lxb_unicode_flush_count_set(&idna->normalizer, UINT32_MAX);
 
         status = lxb_unicode_normalize_cp(&idna->normalizer, buf, buf_p - buf,
                                           lxb_unicode_idna_norm_c_cb,
                                           &context, true);
+        if (status == LXB_STATUS_OK) {
+            status = lxb_unicode_idna_labels(context.buf,
+                                             context.p - context.buf, &context);
+        }
+
+        if (context.buf != context.buffer) {
+            (void) lexbor_free(context.buf);
+        }
     }
     else {
-        status = lxb_unicode_idna_norm_c_cb(buf, buf_p - buf, &context);
+        status = lxb_unicode_idna_labels(buf, buf_p - buf, &context);
     }
 
     if (buf != buffer) {
@@ -344,8 +365,29 @@ lxb_unicode_idna_processing_body(lxb_unicode_idna_t *idna, const void *data,
 static lxb_status_t
 lxb_unicode_idna_norm_c_cb(const lxb_codepoint_t *cps, size_t len, void *ctx)
 {
-    lxb_status_t status;
     lxb_unicode_idna_ctx_t *context = ctx;
+
+    if (len > lxb_size(context->end - context->p)) {
+        context->buf = lxb_unicode_idna_realloc(context->buf, context->buffer,
+                                                &context->p, &context->end,
+                                                len);
+        if (context->buf == NULL) {
+            return LXB_STATUS_ERROR_MEMORY_ALLOCATION;
+        }
+    }
+
+    memcpy(context->p, cps, len * sizeof(lxb_codepoint_t));
+
+    context->p += len;
+
+    return LXB_STATUS_OK;
+}
+
+static lxb_status_t
+lxb_unicode_idna_labels(const lxb_codepoint_t *cps, size_t len,
+                        lxb_unicode_idna_ctx_t *context)
+{
+    lxb_status_t status;
     const lxb_codepoint_t *p, *end;
 
     p = cps;
