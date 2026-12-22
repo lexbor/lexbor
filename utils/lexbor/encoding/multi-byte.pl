@@ -18,9 +18,19 @@ my ($tables_decls, $tables, $map_declr, $map, $declr, $func);
 my $output = "$FindBin::RealBin/../../../source/lexbor/encoding";
 my $output_test = "$FindBin::RealBin/../../../test/lexbor/unicode";
 my $source = "$FindBin::RealBin/multi-byte";
+
+# https://encoding.spec.whatwg.org/#gb18030-encoder
+my %gb18030_2005 = (
+    0xE78D => 0xA6D9, 0xE78E => 0xA6DA, 0xE78F => 0xA6DB, 0xE790 => 0xA6DC,
+    0xE791 => 0xA6DD, 0xE792 => 0xA6DE, 0xE793 => 0xA6DF, 0xE794 => 0xA6EC,
+    0xE795 => 0xA6ED, 0xE796 => 0xA6F3, 0xE81E => 0xFE59, 0xE826 => 0xFE61,
+    0xE82B => 0xFE66, 0xE82C => 0xFE67, 0xE832 => 0xFE6D, 0xE843 => 0xFE7E,
+    0xE854 => 0xFE90, 0xE864 => 0xFEA0
+);
+
 my @files = (
     ["index-euc-kr.txt", "multi_euc_kr"],
-    ["index-gb18030.txt", "multi_gb18030"],
+    ["index-gb18030.txt", "multi_gb18030", gb18030_pointers(\%gb18030_2005)],
     ["index-iso-2022-jp-katakana.txt", "multi_iso_2022_jp_katakana"],
     ["index-jis0212.txt", "multi_jis0212"],
     ["index-jis0208.txt", "multi_jis0208"],
@@ -67,7 +77,7 @@ foreach my $entry (@files) {
         my ($cp, $cps, $parts) = @_;
 
         return exists $cps->{$cp} ? 0 : 1;
-    });
+    }, $entry->[2]);
 
     push @milti_declr_tables, $tables_decls;
     push @multi_tables, $tables;
@@ -84,6 +94,21 @@ $multi->save_to("$output/multi.h", $data);
 
 $data = $multi->template_source(join "\n\n", @multi_maps, @multi_tables);
 $multi->save_to("$output/multi_res.c", $data);
+
+sub gb18030_pointers {
+    my ($bytes) = @_;
+    my ($lead, $trail, %pointers);
+
+    foreach my $cp (keys %$bytes) {
+        $lead = $bytes->{$cp} >> 8;
+        $trail = $bytes->{$cp} & 0xFF;
+
+        $pointers{$cp} = ($lead - 0x81) * 190
+                         + $trail - ($trail < 0x7F ? 0x40 : 0x41);
+    }
+
+    return \%pointers;
+}
 
 
 package MultiByte;
@@ -105,7 +130,7 @@ sub new {
 }
 
 sub parse {
-    my ($self, $filepath, $name, $sub) = @_;
+    my ($self, $filepath, $name, $sub, $extra) = @_;
     my ($cp, $cps, $index, $desc, $range, @parts, @cps);
     my ($declr, $func, $map, $map_declr, $tables, $tables_decls, $callback);
 
@@ -138,6 +163,8 @@ sub parse {
     }
 
     close($fh);
+
+    $cps->{$_} = $extra->{$_} foreach keys %{$extra || {}};
 
     @cps = sort {$a <=> $b} keys %$cps;
     $range = to_range(\@cps, 5000, $cps[0]);

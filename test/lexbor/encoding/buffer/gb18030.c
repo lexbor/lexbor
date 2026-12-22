@@ -11,6 +11,21 @@
 
 static const char *lxb_filepath_test;
 
+typedef struct {
+    lxb_codepoint_t cp;
+    lxb_char_t      bytes[2];
+}
+gb18030_2005_entry_t;
+
+static const gb18030_2005_entry_t gb18030_2005_entries[] = {
+    {0xE78D, {0xA6, 0xD9}}, {0xE78E, {0xA6, 0xDA}}, {0xE78F, {0xA6, 0xDB}},
+    {0xE790, {0xA6, 0xDC}}, {0xE791, {0xA6, 0xDD}}, {0xE792, {0xA6, 0xDE}},
+    {0xE793, {0xA6, 0xDF}}, {0xE794, {0xA6, 0xEC}}, {0xE795, {0xA6, 0xED}},
+    {0xE796, {0xA6, 0xF3}}, {0xE81E, {0xFE, 0x59}}, {0xE826, {0xFE, 0x61}},
+    {0xE82B, {0xFE, 0x66}}, {0xE82C, {0xFE, 0x67}}, {0xE832, {0xFE, 0x6D}},
+    {0xE843, {0xFE, 0x7E}}, {0xE854, {0xFE, 0x90}}, {0xE864, {0xFE, 0xA0}}
+};
+
 
 TEST_BEGIN(decode)
 {
@@ -563,6 +578,40 @@ TEST_BEGIN(encode_not_scalar_value)
 }
 TEST_END
 
+TEST_BEGIN(encode_gb18030_2005)
+{
+    size_t i, k;
+    lxb_status_t status;
+    lxb_encoding_encode_t enctx;
+    const lxb_codepoint_t *ref;
+    const lxb_encoding_data_t *enc_data;
+    const gb18030_2005_entry_t *entry;
+    lxb_char_t buf[4];
+
+    static const lxb_encoding_t encodings[] = {
+        LXB_ENCODING_GB18030, LXB_ENCODING_GBK
+    };
+
+    for (i = 0; i < sizeof(encodings) / sizeof(lxb_encoding_t); i++) {
+        enc_data = lxb_encoding_data(encodings[i]);
+
+        for (k = 0; k < sizeof(gb18030_2005_entries)
+                        / sizeof(gb18030_2005_entry_t); k++)
+        {
+            entry = &gb18030_2005_entries[k];
+            ref = &entry->cp;
+
+            lxb_encoding_encode_init(&enctx, enc_data, buf, sizeof(buf));
+
+            status = enc_data->encode(&enctx, &ref, ref + 1);
+            test_eq(status, LXB_STATUS_OK);
+            test_eq_u_str_n(buf, lxb_encoding_encode_buf_used(&enctx),
+                            entry->bytes, 2);
+        }
+    }
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -586,6 +635,7 @@ main(int argc, const char * argv[])
     TEST_ADD(encode_map);
     TEST_ADD(encode_buffer_check);
     TEST_ADD(encode_not_scalar_value);
+    TEST_ADD(encode_gb18030_2005);
 
     TEST_RUN("lexbor/encoding/gb18030");
     TEST_RELEASE();
