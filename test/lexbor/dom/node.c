@@ -7,6 +7,7 @@
 #include <unit/test.h>
 
 #include <lexbor/html/html.h>
+#include <lexbor/dom/dom.h>
 #include <lexbor/dom/interfaces/cdata_section.h>
 
 
@@ -1121,6 +1122,72 @@ TEST_BEGIN(by_qualified_name)
 }
 TEST_END
 
+TEST_BEGIN(clone_empty_strings)
+{
+    size_t len;
+    const lxb_char_t *name;
+    lxb_dom_node_t *node, *clone;
+    lxb_dom_document_t *dom;
+    lxb_dom_document_type_t *doctype;
+    lxb_dom_exception_code_t code;
+    lxb_html_document_t *document;
+
+    document = lxb_html_document_create();
+    test_ne(document, NULL);
+
+    dom = lxb_dom_interface_document(document);
+
+    doctype = lxb_dom_document_type_create(dom, (const lxb_char_t *) "html", 4,
+                                           NULL, 0, NULL, 0, NULL);
+    test_ne(doctype, NULL);
+
+    clone = lxb_dom_node_clone(lxb_dom_interface_node(doctype), false);
+    test_ne(clone, NULL);
+    test_eq(clone->type, LXB_DOM_NODE_TYPE_DOCUMENT_TYPE);
+
+    name = lxb_dom_document_type_name(lxb_dom_interface_document_type(clone),
+                                      &len);
+    test_eq_str_n(name, len, "html", 4);
+    test_eq(lxb_dom_interface_document_type(clone)->public_id.length, 0);
+    test_eq(lxb_dom_interface_document_type(clone)->system_id.length, 0);
+
+    code = lxb_dom_node_append_child(lxb_dom_interface_node(dom),
+                                     lxb_dom_interface_node(doctype));
+    test_eq(code, LXB_DOM_EXCEPTION_OK);
+
+    clone = lxb_dom_node_clone(lxb_dom_interface_node(dom), true);
+    test_ne(clone, NULL);
+    test_ne(clone->first_child, NULL);
+    test_eq(clone->first_child->type, LXB_DOM_NODE_TYPE_DOCUMENT_TYPE);
+
+    node = lxb_dom_interface_node(lxb_dom_text_interface_create(dom));
+    test_ne(node, NULL);
+
+    clone = lxb_dom_node_clone(node, false);
+    test_ne(clone, NULL);
+    test_eq(clone->type, LXB_DOM_NODE_TYPE_TEXT);
+    test_eq(lxb_dom_interface_character_data(clone)->data.length, 0);
+
+    node = lxb_dom_interface_node(lxb_dom_comment_interface_create(dom));
+    test_ne(node, NULL);
+
+    clone = lxb_dom_node_clone(node, false);
+    test_ne(clone, NULL);
+    test_eq(clone->type, LXB_DOM_NODE_TYPE_COMMENT);
+    test_eq(lxb_dom_interface_character_data(clone)->data.length, 0);
+
+    node = lxb_dom_interface_node(lxb_dom_processing_instruction_interface_create(dom));
+    test_ne(node, NULL);
+
+    clone = lxb_dom_node_clone(node, false);
+    test_ne(clone, NULL);
+    test_eq(clone->type, LXB_DOM_NODE_TYPE_PROCESSING_INSTRUCTION);
+    test_eq(lxb_dom_interface_processing_instruction(clone)->target.length, 0);
+
+    lxb_html_document_destroy(document);
+}
+TEST_END
+
 int
 main(int argc, const char * argv[])
 {
@@ -1149,6 +1216,7 @@ main(int argc, const char * argv[])
     TEST_ADD(insertion_steps);
     TEST_ADD(get_by_id);
     TEST_ADD(by_qualified_name);
+    TEST_ADD(clone_empty_strings);
 
     TEST_RUN("lexbor/dom/node");
     TEST_RELEASE();
