@@ -454,6 +454,64 @@ TEST_BEGIN(url_search_hash_set_own_value)
 }
 TEST_END
 
+TEST_BEGIN(url_set_own_value)
+{
+    lxb_url_t *url;
+    lxb_status_t status;
+    const lexbor_str_t *str;
+    lxb_url_parser_t parser;
+
+    static const lexbor_str_t input = lexbor_str("https://user-name:pass-word"
+                                                 "@host.example.org/path/to%5E/"
+                                                 "file?query#fragment");
+
+    status = lxb_url_parser_init(&parser, NULL);
+    test_eq(status, LXB_STATUS_OK);
+
+    url = lxb_url_parse(&parser, NULL, input.data, input.length);
+    test_ne(url, NULL);
+
+    str = &url->username;
+    status = lxb_url_api_username_set(url, str->data + 5, str->length - 5);
+    test_eq(status, LXB_STATUS_OK);
+    test_eq_str(url->username.data, "name");
+
+    str = &url->password;
+    status = lxb_url_api_password_set(url, str->data + 5, str->length - 5);
+    test_eq(status, LXB_STATUS_OK);
+    test_eq_str(url->password.data, "word");
+
+    str = &url->host.u.domain;
+    status = lxb_url_api_hostname_set(url, NULL, str->data + 5,
+                                      str->length - 5);
+    test_eq(status, LXB_STATUS_OK);
+    test_eq_str(url->host.u.domain.data, "example.org");
+
+    str = &url->path.str;
+    status = lxb_url_api_pathname_set(url, NULL, str->data + 5,
+                                      str->length - 5);
+    test_eq(status, LXB_STATUS_OK);
+    test_eq_str(url->path.str.data, "/to%5E/file");
+    test_eq_size(url->path.length, 2UL);
+
+    str = &url->query;
+    status = lxb_url_api_hash_set(url, NULL, str->data, str->length);
+    test_eq(status, LXB_STATUS_OK);
+    test_eq_str(url->fragment.data, "query");
+
+    str = &url->path.str;
+    status = lxb_url_api_search_set(url, NULL, str->data, str->length);
+    test_eq(status, LXB_STATUS_OK);
+    test_eq_str(url->query.data, "/to%5E/file");
+    test_eq_str(url->path.str.data, "/to%5E/file");
+
+    lxb_url_destroy(url);
+
+    lxb_url_parser_memory_destroy(&parser);
+    lxb_url_parser_destroy(&parser, false);
+}
+TEST_END
+
 TEST_BEGIN(url_host_ill_formed_utf_8)
 {
     size_t i;
@@ -632,6 +690,7 @@ main(int argc, const char * argv[])
     TEST_ADD(url_path_length);
     TEST_ADD(url_pathname_invalid_percent);
     TEST_ADD(url_search_hash_set_own_value);
+    TEST_ADD(url_set_own_value);
     TEST_ADD(url_host_ill_formed_utf_8);
     TEST_ADD(url_ill_formed_utf_8);
     TEST_ADD(url_parse_basic_used_url);
