@@ -5,6 +5,7 @@
  */
 
 #include "lexbor/unicode/idna.h"
+#include "lexbor/unicode/idna_res.h"
 #include "lexbor/unicode/unicode.h"
 #include "lexbor/punycode/punycode.h"
 #include "lexbor/encoding/encoding.h"
@@ -26,6 +27,7 @@ typedef struct {
     lxb_unicode_idna_cb_f   cb;
     void                    *context;
     lxb_unicode_idna_flag_t flags;
+    lxb_unicode_idna_bidi_t bidi;
 
     lxb_codepoint_t         *buf;
     lxb_codepoint_t         *p;
@@ -42,6 +44,18 @@ typedef struct {
     lxb_unicode_idna_flag_t flags;
 }
 lxb_unicode_idna_ascii_ctx_t;
+
+typedef struct {
+    lxb_unicode_idna_flag_t flags;
+    lxb_unicode_idna_bidi_t *bidi;
+}
+lxb_unicode_idna_ace_ctx_t;
+
+typedef struct {
+    const lxb_codepoint_t *p;
+    const lxb_codepoint_t *end;
+}
+lxb_unicode_idna_nfc_ctx_t;
 
 
 static lxb_status_t
@@ -87,9 +101,34 @@ lxb_unicode_idna_to_unicode_body(lxb_unicode_idna_t *idna, const void *data,
                                  void *ctx, lxb_unicode_idna_flag_t flags,
                                  bool is_cp);
 
+static lxb_status_t
+lxb_unicode_idna_ace_label_cb(const lxb_codepoint_t *cps, size_t len, void *ctx);
+
+static lxb_status_t
+lxb_unicode_idna_validity_decoded(const lxb_codepoint_t *cps, size_t len,
+                                  lxb_unicode_idna_flag_t flags,
+                                  lxb_unicode_idna_bidi_t *bidi);
+
 static bool
-lxb_unicode_idna_validity_criteria_h(const void *data, size_t length,
-                                     lxb_unicode_idna_flag_t flags, bool is_cp);
+lxb_unicode_idna_validity(const lxb_codepoint_t *cps, size_t length,
+                          lxb_unicode_idna_flag_t flags,
+                          lxb_unicode_idna_bidi_t *bidi, unsigned *props);
+
+static bool
+lxb_unicode_idna_hyphens(const lxb_codepoint_t *cps, size_t length,
+                         lxb_unicode_idna_flag_t flags);
+
+static bool
+lxb_unicode_idna_joiners(const lxb_codepoint_t *cps, size_t length);
+
+static bool
+lxb_unicode_idna_bidi_rule(unsigned first, unsigned last, unsigned seen);
+
+static lxb_status_t
+lxb_unicode_idna_nfc(const lxb_codepoint_t *cps, size_t length);
+
+static lxb_status_t
+lxb_unicode_idna_nfc_cb(const lxb_codepoint_t *cps, size_t len, void *ctx);
 
 
 static lxb_codepoint_t
@@ -141,6 +180,21 @@ lxb_unicode_idna_decode(lxb_encoding_decode_t *decode, const lxb_char_t **data,
     }
 
     return lxb_unicode_idna_decode_utf_8(decode, data, end);
+}
+
+lxb_inline unsigned
+lxb_unicode_idna_props_by_cp(lxb_codepoint_t cp)
+{
+    unsigned page;
+
+    if (cp >= LXB_UNICODE_IDNA_PROPS_END) {
+        return LXB_UNICODE_IDNA_PROP_INVALID;
+    }
+
+    page = lxb_unicode_idna_props_map[cp >> LXB_UNICODE_IDNA_PROPS_SHIFT];
+    cp &= (1 << LXB_UNICODE_IDNA_PROPS_SHIFT) - 1;
+
+    return lxb_unicode_idna_props[page][cp];
 }
 
 lxb_unicode_idna_t *
@@ -267,6 +321,21 @@ lxb_unicode_idna_processing_body(lxb_unicode_idna_t *idna, const void *data,
             cp = lxb_unicode_idna_decode(&decode, &p, end);
         }
 
+        if (buf_p < buf_end) {
+            if (cp < 0x80) {
+                *buf_p++ = (cp >= 0x41 && cp <= 0x5A) ? cp + 0x20 : cp;
+                continue;
+            }
+
+            if (!(lxb_unicode_idna_props_by_cp(cp)
+                  & (LXB_UNICODE_IDNA_PROP_INVALID
+                     | LXB_UNICODE_IDNA_PROP_DEVIATION)))
+            {
+                *buf_p++ = cp;
+                continue;
+            }
+        }
+
         type = lxb_unicode_idna_type(cp);
 
     again:
@@ -328,6 +397,8 @@ lxb_unicode_idna_processing_body(lxb_unicode_idna_t *idna, const void *data,
     context.cb = cb;
     context.context = ctx;
     context.flags = flags;
+    context.bidi.rtl = false;
+    context.bidi.failed = false;
 
     need = lxb_unicode_quick_check_cp(&idna->normalizer, buf, buf_p - buf,
                                       true);
@@ -430,6 +501,7 @@ lxb_unicode_idna_norm_c_send(const lxb_codepoint_t *cps,
                              lxb_unicode_idna_ctx_t *context)
 {
     bool cr;
+    unsigned props;
     lxb_status_t status;
 
     /* xn-- or Xn-- or xN-- or XN-- */
@@ -453,7 +525,8 @@ lxb_unicode_idna_norm_c_send(const lxb_codepoint_t *cps,
         status = LXB_STATUS_OK;
     }
 
-    cr = lxb_unicode_idna_validity_criteria_cp(cps, p - cps, context->flags);
+    cr = lxb_unicode_idna_validity(cps, p - cps, context->flags,
+                                   &context->bidi, &props);
     if (!cr) {
         return LXB_STATUS_ERROR_UNEXPECTED_RESULT;
     }
@@ -464,10 +537,48 @@ lxb_unicode_idna_norm_c_send(const lxb_codepoint_t *cps,
 static lxb_status_t
 lxb_unicode_idna_punycode_cb(const lxb_codepoint_t *cps, size_t len, void *ctx)
 {
-    bool cr;
-    const lxb_codepoint_t *p, *end;
-    lxb_unicode_idna_flag_t flags;
+    lxb_status_t status;
     lxb_unicode_idna_ctx_t *context = ctx;
+
+    status = lxb_unicode_idna_validity_decoded(cps, len, context->flags,
+                                               &context->bidi);
+    if (status != LXB_STATUS_OK) {
+        return status;
+    }
+
+    return context->cb(cps, len, context->context, LXB_STATUS_OK);
+}
+
+lxb_status_t
+lxb_unicode_idna_ace_label(const lxb_char_t *data, size_t length,
+                           lxb_unicode_idna_flag_t flags,
+                           lxb_unicode_idna_bidi_t *bidi)
+{
+    lxb_unicode_idna_ace_ctx_t context;
+
+    context.flags = flags;
+    context.bidi = bidi;
+
+    return lxb_punycode_decode_cb_cp(data, length,
+                                     lxb_unicode_idna_ace_label_cb, &context);
+}
+
+static lxb_status_t
+lxb_unicode_idna_ace_label_cb(const lxb_codepoint_t *cps, size_t len, void *ctx)
+{
+    lxb_unicode_idna_ace_ctx_t *context = ctx;
+
+    return lxb_unicode_idna_validity_decoded(cps, len, context->flags,
+                                             context->bidi);
+}
+
+static lxb_status_t
+lxb_unicode_idna_validity_decoded(const lxb_codepoint_t *cps, size_t len,
+                                  lxb_unicode_idna_flag_t flags,
+                                  lxb_unicode_idna_bidi_t *bidi)
+{
+    unsigned props;
+    const lxb_codepoint_t *p, *end;
 
     /* The decoded label must contain at least one non-ASCII code point. */
 
@@ -482,14 +593,17 @@ lxb_unicode_idna_punycode_cb(const lxb_codepoint_t *cps, size_t len, void *ctx)
         return LXB_STATUS_ERROR_UNEXPECTED_RESULT;
     }
 
-    flags = context->flags & ~LXB_UNICODE_IDNA_FLAG_TRANSITIONAL_PROCESSING;
+    flags &= ~LXB_UNICODE_IDNA_FLAG_TRANSITIONAL_PROCESSING;
 
-    cr = lxb_unicode_idna_validity_criteria_cp(cps, len, flags);
-    if (!cr) {
+    if (!lxb_unicode_idna_validity(cps, len, flags, bidi, &props)) {
         return LXB_STATUS_ERROR_UNEXPECTED_RESULT;
     }
 
-    return context->cb(cps, len, context->context, LXB_STATUS_OK);
+    if (props & LXB_UNICODE_IDNA_PROP_NFC) {
+        return lxb_unicode_idna_nfc(cps, len);
+    }
+
+    return LXB_STATUS_OK;
 }
 
 lxb_status_t
@@ -636,141 +750,271 @@ bool
 lxb_unicode_idna_validity_criteria(const lxb_char_t *data, size_t length,
                                    lxb_unicode_idna_flag_t flags)
 {
-    return lxb_unicode_idna_validity_criteria_h(data, length, flags, false);
+    bool valid;
+    lxb_codepoint_t *cps, *p;
+    const lxb_char_t *end;
+    lxb_encoding_decode_t decode;
+    lxb_codepoint_t buffer[256];
+
+    cps = buffer;
+
+    if (length > sizeof(buffer) / sizeof(lxb_codepoint_t)) {
+        cps = lexbor_calloc(length, sizeof(lxb_codepoint_t));
+        if (cps == NULL) {
+            return false;
+        }
+    }
+
+    p = cps;
+    end = data + length;
+
+    decode.encoding_data = NULL;
+
+    while (data < end) {
+        *p++ = lxb_unicode_idna_decode(&decode, &data, end);
+    }
+
+    valid = lxb_unicode_idna_validity_criteria_cp(cps, p - cps, flags);
+
+    if (cps != buffer) {
+        (void) lexbor_free(cps);
+    }
+
+    return valid;
 }
 
 bool
 lxb_unicode_idna_validity_criteria_cp(const lxb_codepoint_t *data, size_t length,
                                       lxb_unicode_idna_flag_t flags)
 {
-    return lxb_unicode_idna_validity_criteria_h(data, length, flags, true);
+    unsigned props;
+    lxb_unicode_idna_bidi_t bidi = {false, false};
+
+    if (!lxb_unicode_idna_validity(data, length, flags, &bidi, &props)) {
+        return false;
+    }
+
+    return !(props & LXB_UNICODE_IDNA_PROP_NFC)
+           || lxb_unicode_idna_nfc(data, length) == LXB_STATUS_OK;
 }
 
 static bool
-lxb_unicode_idna_validity_criteria_h(const void *data, size_t length,
-                                     lxb_unicode_idna_flag_t flags, bool is_cp)
+lxb_unicode_idna_validity(const lxb_codepoint_t *cps, size_t length,
+                          lxb_unicode_idna_flag_t flags,
+                          lxb_unicode_idna_bidi_t *bidi, unsigned *props)
 {
-    size_t len;
-    lxb_codepoint_t cp;
-    const lxb_codepoint_t *cps;
-    const lxb_char_t *p, *end, *pos;
-    lxb_unicode_idna_type_t type;
-    lxb_encoding_decode_t decode;
+    unsigned prop, first, last, pairs, seen;
+    const lxb_codepoint_t *p, *end;
 
-    p = data;
-    len = length * ((is_cp) ? sizeof(lxb_codepoint_t) : 1);
-    end = (const lxb_char_t *) data + len;
+    *props = 0;
 
-    decode.encoding_data = NULL;
-
-    if (flags & LXB_UNICODE_IDNA_FLAG_CHECK_HYPHENS) {
-        /* U+002D HYPHEN-MINUS */
-
-        if (is_cp) {
-            cps = data;
-
-            /* Third and fourth positions: indices 2 and 3. */
-            if (length >= 4) {
-                if (cps[2] == 0x002D && cps[3] == 0x002D) {
-                    return false;
-                }
-            }
-
-            if (length >= 1) {
-                if (cps[0] == 0x002D || cps[length - 1] == 0x002D) {
-                    return false;
-                }
-            }
-        }
-        else {
-            if (length >= 4) {
-                pos = p;
-
-                (void) lxb_encoding_decode_valid_utf_8_single(&pos, end);
-                (void) lxb_encoding_decode_valid_utf_8_single(&pos, end);
-
-                if (end - pos >= 2 && pos[0] == 0x002D && pos[1] == 0x002D) {
-                    return false;
-                }
-            }
-
-            if (length >= 1) {
-                if (p[0] == 0x002D || p[length - 1] == 0x002D) {
-                    return false;
-                }
-            }
-        }
+    if (length == 0) {
+        return true;
     }
-    else if (length >= 4) {
-        if (is_cp) {
-            cps = data;
 
-            if (   (cps[0] == 0x0078 || cps[0] == 0x0058)
-                && (cps[1] == 0x006E || cps[1] == 0x004E)
-                &&  cps[2] == 0x002D && cps[3] == 0x002D)
-            {
-                return false;
-            }
-        }
-        else {
-            if (   (p[0] == 0x0078 || p[0] == 0x0058)
-                && (p[1] == 0x006E || p[1] == 0x004E)
-                &&  p[2] == 0x002D && p[3] == 0x002D)
-            {
-                return false;
-            }
-        }
+    if (!lxb_unicode_idna_hyphens(cps, length, flags)) {
+        return false;
     }
+
+    p = cps + 1;
+    end = cps + length;
+
+    first = lxb_unicode_idna_props_by_cp(*cps);
+    last = first;
+    seen = first;
+    pairs = 0;
 
     while (p < end) {
-        if (!is_cp) {
-            cp = lxb_unicode_idna_decode(&decode, &p, end);
-        }
-        else {
-            cp = *((const lxb_codepoint_t *) p);
-            p = (const lxb_char_t *) ((const lxb_codepoint_t *) p + 1);
-        }
+        prop = lxb_unicode_idna_props_by_cp(*p++);
 
-        /* U+002E ( . ) FULL STOP */
+        seen |= prop;
+        pairs |= prop & last;
+        last = prop;
+    }
 
-        if (cp == 0x002E) {
+    if ((seen & LXB_UNICODE_IDNA_PROP_INVALID)
+        || (first & LXB_UNICODE_IDNA_PROP_MARK))
+    {
+        return false;
+    }
+
+    if ((seen & LXB_UNICODE_IDNA_PROP_STD3)
+        && (flags & LXB_UNICODE_IDNA_FLAG_USE_STD3ASCII_RULES))
+    {
+        return false;
+    }
+
+    if (seen & LXB_UNICODE_IDNA_PROP_DEVIATION) {
+        if (flags & LXB_UNICODE_IDNA_FLAG_TRANSITIONAL_PROCESSING) {
             return false;
         }
 
-        if (cp < 0x80) {
-            if ((cp >= 0x61 && cp <= 0x7A) || (cp >= 0x30 && cp <= 0x39)
-                || cp == 0x2D)
-            {
-                continue;
-            }
-
-            if (flags & LXB_UNICODE_IDNA_FLAG_USE_STD3ASCII_RULES) {
-                return false;
-            }
-        }
-
-        type = lxb_unicode_idna_type(cp);
-
-        switch (type) {
-            case LXB_UNICODE_IDNA_VALID:
-                break;
-
-            case LXB_UNICODE_IDNA_DEVIATION:
-                if (!(flags & LXB_UNICODE_IDNA_FLAG_TRANSITIONAL_PROCESSING)) {
-                    break;
-                }
-
-                /* Fall through. */
-
-            case LXB_UNICODE_IDNA_DISALLOWED:
-            case LXB_UNICODE_IDNA_IGNORED:
-            case LXB_UNICODE_IDNA_MAPPED:
-            default:
-                return false;
+        if ((flags & LXB_UNICODE_IDNA_FLAG_CHECK_JOINERS)
+            && !lxb_unicode_idna_joiners(cps, length))
+        {
+            return false;
         }
     }
 
+    if (pairs & LXB_UNICODE_IDNA_PROP_CCC) {
+        seen |= LXB_UNICODE_IDNA_PROP_NFC;
+    }
+
+    *props = seen;
+
+    if (flags & LXB_UNICODE_IDNA_FLAG_CHECK_BIDI) {
+        while ((last & LXB_UNICODE_IDNA_PROP_BIDI_NSM) && --p > cps) {
+            last = lxb_unicode_idna_props_by_cp(p[-1]);
+        }
+
+        if (seen & (LXB_UNICODE_IDNA_PROP_BIDI_R
+                    | LXB_UNICODE_IDNA_PROP_BIDI_AN))
+        {
+            bidi->rtl = true;
+        }
+
+        if (!lxb_unicode_idna_bidi_rule(first, last, seen)) {
+            bidi->failed = true;
+        }
+
+        return !(bidi->rtl && bidi->failed);
+    }
+
     return true;
+}
+
+static bool
+lxb_unicode_idna_hyphens(const lxb_codepoint_t *cps, size_t length,
+                         lxb_unicode_idna_flag_t flags)
+{
+    bool third_fourth;
+
+    /* U+002D HYPHEN-MINUS */
+
+    third_fourth = length >= 4 && cps[2] == 0x002D && cps[3] == 0x002D;
+
+    if (flags & LXB_UNICODE_IDNA_FLAG_CHECK_HYPHENS) {
+        return !third_fourth && cps[0] != 0x002D && cps[length - 1] != 0x002D;
+    }
+
+    return !(third_fourth && (cps[0] == 0x0078 || cps[0] == 0x0058)
+             && (cps[1] == 0x006E || cps[1] == 0x004E));
+}
+
+static bool
+lxb_unicode_idna_joiners(const lxb_codepoint_t *cps, size_t length)
+{
+    bool joining, zwnj;
+    unsigned prop, prev;
+    lxb_codepoint_t cp;
+    const lxb_codepoint_t *end;
+
+    prev = 0;
+    joining = false;
+    zwnj = false;
+
+    end = cps + length;
+
+    while (cps < end) {
+        cp = *cps++;
+        prop = lxb_unicode_idna_props_by_cp(cp);
+
+        if (zwnj && !(prop & LXB_UNICODE_IDNA_PROP_JOINING_T)) {
+            if (!(prop & LXB_UNICODE_IDNA_PROP_JOINING_RD)) {
+                return false;
+            }
+
+            zwnj = false;
+        }
+
+        /* U+200C ZERO WIDTH NON-JOINER, U+200D ZERO WIDTH JOINER */
+
+        if ((cp == 0x200C || cp == 0x200D)
+            && !(prev & LXB_UNICODE_IDNA_PROP_VIRAMA))
+        {
+            if (cp == 0x200D || !joining) {
+                return false;
+            }
+
+            zwnj = true;
+        }
+
+        if (!(prop & LXB_UNICODE_IDNA_PROP_JOINING_T)) {
+            joining = (prop & LXB_UNICODE_IDNA_PROP_JOINING_LD) != 0;
+        }
+
+        prev = prop;
+    }
+
+    return !zwnj;
+}
+
+static bool
+lxb_unicode_idna_bidi_rule(unsigned first, unsigned last, unsigned seen)
+{
+    static const unsigned numbers = LXB_UNICODE_IDNA_PROP_BIDI_AN
+                                    | LXB_UNICODE_IDNA_PROP_BIDI_EN;
+
+    if (seen & LXB_UNICODE_IDNA_PROP_BIDI_OTHER) {
+        return false;
+    }
+
+    if (first & LXB_UNICODE_IDNA_PROP_BIDI_R) {
+        return !(seen & LXB_UNICODE_IDNA_PROP_BIDI_L)
+               && (last & (LXB_UNICODE_IDNA_PROP_BIDI_R | numbers))
+               && (seen & numbers) != numbers;
+    }
+
+    return (first & LXB_UNICODE_IDNA_PROP_BIDI_L)
+           && !(seen & (LXB_UNICODE_IDNA_PROP_BIDI_R
+                        | LXB_UNICODE_IDNA_PROP_BIDI_AN))
+           && (last & (LXB_UNICODE_IDNA_PROP_BIDI_L
+                       | LXB_UNICODE_IDNA_PROP_BIDI_EN));
+}
+
+static lxb_status_t
+lxb_unicode_idna_nfc(const lxb_codepoint_t *cps, size_t length)
+{
+    lxb_status_t status;
+    lxb_unicode_normalizer_t uc;
+    lxb_unicode_idna_nfc_ctx_t nfc;
+
+    status = lxb_unicode_normalizer_init(&uc, LXB_UNICODE_NFC);
+    if (status != LXB_STATUS_OK) {
+        return status;
+    }
+
+    if (lxb_unicode_quick_check_cp(&uc, cps, length, true)) {
+        nfc.p = cps;
+        nfc.end = cps + length;
+
+        status = lxb_unicode_normalize_cp(&uc, cps, length,
+                                          lxb_unicode_idna_nfc_cb, &nfc, true);
+
+        if (status == LXB_STATUS_OK && nfc.p != nfc.end) {
+            status = LXB_STATUS_ERROR_UNEXPECTED_RESULT;
+        }
+    }
+
+    (void) lxb_unicode_normalizer_destroy(&uc, false);
+
+    return status;
+}
+
+static lxb_status_t
+lxb_unicode_idna_nfc_cb(const lxb_codepoint_t *cps, size_t len, void *ctx)
+{
+    lxb_unicode_idna_nfc_ctx_t *nfc = ctx;
+
+    if (len > lxb_size(nfc->end - nfc->p)
+        || memcmp(nfc->p, cps, len * sizeof(lxb_codepoint_t)) != 0)
+    {
+        return LXB_STATUS_ERROR_UNEXPECTED_RESULT;
+    }
+
+    nfc->p += len;
+
+    return LXB_STATUS_OK;
 }
 
 lxb_status_t

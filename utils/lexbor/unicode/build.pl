@@ -6,7 +6,7 @@
 # https://unicode.org/Public/idna/latest/
 
 # usage:
-# normalization.pl <path (directory) to UnicodeData.txt, CompositionExclusions.txt, DerivedNormalizationProps.txt, IdnaMappingTable.txt>
+# build.pl <path (directory) to UnicodeData.txt, CompositionExclusions.txt, DerivedNormalizationProps.txt, IdnaMappingTable.txt, DerivedJoiningType.txt>
 
 use utf8;
 use strict;
@@ -20,9 +20,11 @@ my $unicode = new Unicode $ARGV[0];
 $unicode->CompositionExclusions();
 $unicode->IdnaMappingTable();
 $unicode->DerivedNormalizationProps();
+$unicode->DerivedJoiningType();
 $unicode->UnicodeData();
 
 $unicode->make($output);
+$unicode->make_idna_props("$output/idna_res.h");
 $unicode->composition_test("$output_test/composition_test.c");
 
 
@@ -50,6 +52,25 @@ use constant {
     STITM => 14  # Titlecase mapping informative Similar to Uppercase mapping
 };
 
+use constant IDNA_PROPS => [
+    "INVALID", "DEVIATION", "STD3", "MARK", "NFC", "CCC", "VIRAMA",
+    "JOINING_LD", "JOINING_RD", "JOINING_T",
+    "BIDI_L", "BIDI_R", "BIDI_AN", "BIDI_EN", "BIDI_NSM", "BIDI_OTHER"
+];
+
+use constant IDNA_PROPS_SHIFT => 7;
+
+use constant IDNA_BIDI => {
+    L => ["BIDI_L"], R => ["BIDI_R"], AL => ["BIDI_R"], AN => ["BIDI_AN"],
+    EN => ["BIDI_EN"], ES => [], CS => [], ET => [], ON => [], BN => [],
+    NSM => ["BIDI_NSM"]
+};
+
+use constant IDNA_JOINING => {
+    L => ["JOINING_LD"], D => ["JOINING_LD", "JOINING_RD"],
+    R => ["JOINING_RD"], T => ["JOINING_T"], C => [], U => []
+};
+
 sub new {
     my ($class, $filepath) = @_;
     my ($self, %required);
@@ -60,7 +81,8 @@ sub new {
         UnicodeData => catfile($filepath, "UnicodeData.txt"),
         CompositionExclusions => catfile($filepath, "CompositionExclusions.txt"),
         IdnaMappingTable => catfile($filepath, "IdnaMappingTable.txt"),
-        DerivedNormalizationProps => catfile($filepath, "DerivedNormalizationProps.txt")
+        DerivedNormalizationProps => catfile($filepath, "DerivedNormalizationProps.txt"),
+        DerivedJoiningType => catfile($filepath, "DerivedJoiningType.txt")
     );
 
     $self = {
@@ -75,6 +97,7 @@ sub new {
         IDNA_type => {},
         normalization_props => {},
         normalization_quick_types => {},
+        joining => {},
         composition_entries => "lxb_unicode_composition_entries",
         composition_cps => "lxb_unicode_composition_cps",
         decomposition_cps => "lxb_unicode_decomposition_cps",
@@ -256,6 +279,37 @@ sub DerivedNormalizationProps {
     return $quick;
 }
 
+sub DerivedJoiningType {
+    my $self = shift;
+    my $joining = {};
+
+    open my $fh, $self->{DerivedJoiningType}
+        or die "Failed to open file: " . $self->{DerivedJoiningType};
+
+    foreach my $line (<$fh>) {
+        next if $line =~ /^\s*(#|$)/;
+
+        if ($line !~ /^([0-9a-fA-F]+)(?:\.\.([0-9a-fA-F]+))?\s*;\s*([A-Z])\s/
+            || !exists IDNA_JOINING->{$3})
+        {
+            die "Failed to get Joining Type for entry: $line";
+        }
+
+        $joining->{$_} = $3 foreach hex($1)..hex(defined $2 ? $2 : $1);
+    }
+
+    close($fh);
+
+    if (keys %$joining == 0) {
+        die "The DerivedJoiningType.txt file was submitted, ",
+            "but the data could not be extracted from it.";
+    }
+
+    $self->{joining} = $joining;
+
+    return $joining;
+}
+
 sub UnicodeData {
     my $self = shift;
     my ($cp, $type, $unicode, $dtypes, $exclude, @entry, @cps);
@@ -308,7 +362,7 @@ sub UnicodeData {
 
         $ccc->{$cp} = int($entry[CCC]) if int($entry[CCC]);
 
-        $unicode->{$cp} = \@entry;
+        $unicode->{$cp} = [@entry];
     }
 
     close($fh);
@@ -390,6 +444,115 @@ sub make {
 
     print "\nImportant!\nPlease, update function lxb_unicode_entry():\n";
     print $data_funct->[1], "\n";
+}
+
+sub make_idna_props {
+    my ($self, $save_to) = @_;
+    my ($props, $bits, $size, $last, $key, $uint, $header);
+    my ($index, @values, @page, @pages, @map);
+
+    $index = {};
+    $size = 1 << IDNA_PROPS_SHIFT;
+    $bits = {map {IDNA_PROPS->[$_] => 1 << $_} 0..$#{IDNA_PROPS()}};
+    $props = $self->idna_props($bits);
+    $last = (sort {$a <=> $b} keys %$props)[-1] | ($size - 1);
+
+    @values = map {exists $props->{$_} ? $props->{$_} : $bits->{INVALID}} 0..$last;
+
+    for (my $i = 0; $i <= $last; $i += $size) {
+        @page = map {sprintf("0x%04X", $_)} @values[$i..$i + $size - 1];
+        $key = join ",", @page;
+
+        unless (exists $index->{$key}) {
+            $index->{$key} = scalar @pages;
+            push @pages, "    {\n". array_lines("        ", 8, @page) ."\n    }";
+        }
+
+        push @map, $index->{$key};
+    }
+
+    $uint = (@pages <= 256) ? "uint8_t" : "uint16_t";
+
+    print "IDNA properties: ", scalar(@pages), " pages of $size, map: ",
+          scalar(@map), " ($uint)\n";
+
+    $key = 0;
+    $key = $_ > $key ? $_ : $key foreach map {length($_)} @{IDNA_PROPS()};
+
+    $header = "#include \"lexbor/unicode/base.h\"\n\n\nenum {\n"
+        . join(",\n", map {sprintf("    %-*s = 1 << %u",
+                                   length(lxb_idna("PROP_")) + $key,
+                                   lxb_idna("PROP", IDNA_PROPS->[$_]), $_)}
+                          0..$#{IDNA_PROPS()})
+        . "\n};\n\n\n"
+        . "#define LXB_UNICODE_IDNA_PROPS_SHIFT ". IDNA_PROPS_SHIFT ."\n"
+        . "#define LXB_UNICODE_IDNA_PROPS_END   ". sprintf("0x%04X", $last + 1)
+        . "\n\n\n"
+        . "static const $uint lxb_unicode_idna_props_map[". scalar(@map)
+        . "] =\n{\n". array_lines("    ", 16, @map) ."\n};\n\n"
+        . "static const uint16_t lxb_unicode_idna_props[". scalar(@pages)
+        . "][$size] =\n{\n". join(",\n", @pages) ."\n};";
+
+    $self->save_to($save_to, $self->template_header("UNICODE_IDNA_RES", $header));
+}
+
+sub idna_props {
+    my ($self, $bits) = @_;
+    my ($idna, $unicode, $ccc, $quick, $joining, $entry, $type, $prop, $first);
+    my ($props, $class, $data, @names);
+
+    $idna = $self->{IDNA};
+    $unicode = $self->{unicode};
+    $ccc = $self->{ccc};
+    $quick = $self->{normalization_props};
+    $joining = $self->{joining};
+    $props = {};
+    $data = {};
+
+    foreach my $cp (sort {$a <=> $b} keys %$unicode) {
+        $entry = $unicode->{$cp};
+
+        if ($entry->[NAME] =~ /, First>$/) {
+            $first = $cp;
+        }
+        elsif ($entry->[NAME] =~ /, Last>$/) {
+            $data->{$_} = $entry foreach $first..$cp;
+        }
+        else {
+            $data->{$cp} = $entry;
+        }
+    }
+
+    foreach my $cp (keys %$idna) {
+        $type = $idna->{$cp}->[0];
+
+        next if $type ne lxb_idna("VALID") && $type ne lxb_idna("DEVIATION");
+        next if $cp == 0x002E;
+
+        $entry = $data->{$cp};
+
+        die sprintf("No data for valid code point: %04X", $cp) unless $entry;
+
+        $class = $entry->[BC];
+        @names = exists IDNA_BIDI->{$class} ? @{IDNA_BIDI->{$class}}
+                                            : ("BIDI_OTHER");
+
+        push @names, "DEVIATION" if $type eq lxb_idna("DEVIATION");
+        push @names, "STD3" if $cp < 0x80 && chr($cp) !~ /[a-z0-9-]/;
+        push @names, "MARK" if $entry->[GC] =~ /^M/;
+        push @names, "CCC" if exists $ccc->{$cp};
+        push @names, "VIRAMA" if exists $ccc->{$cp} && $ccc->{$cp} == 9;
+        push @names, "NFC" if exists $quick->{$cp}
+            && grep {exists $quick->{$cp}->{lxb_quick("NFC", $_)}} "MAYBE", "NO";
+        push @names, @{IDNA_JOINING->{$joining->{$cp}}} if exists $joining->{$cp};
+
+        $prop = 0;
+        $prop |= $bits->{$_} foreach @names;
+
+        $props->{$cp} = $prop;
+    }
+
+    return $props;
 }
 
 sub general_entry {
@@ -1130,6 +1293,15 @@ sub to_range {
     }
 
     return \@range;
+}
+
+sub array_lines {
+    my ($indent, $count, @data) = @_;
+    my @lines;
+
+    push @lines, $indent . join(", ", splice(@data, 0, $count)) while @data;
+
+    return join ",\n", @lines;
 }
 
 sub array_compare {

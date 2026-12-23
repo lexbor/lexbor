@@ -71,11 +71,16 @@ sub new {
 
 		my $ref_toUnicode = (!defined $toUnicode) ? $source : $toUnicode;
 		my $ref_toAsciiN = (!defined $toAsciiN) ? $ref_toUnicode : $toAsciiN;
+		my $ref_toAsciiT = (!defined $toAsciiT) ? $ref_toAsciiN : $toAsciiT;
 
-		my $status = (defined $toUnicodeStatus) ? $toUnicodeStatus : $toAsciiNStatus;
-		$status = "" unless defined $status;
+		my $status_u = status_codes($toUnicodeStatus);
+		my $status_n = (defined $toAsciiNStatus)
+		               ? status_codes($toAsciiNStatus) : $status_u;
+		my $status_t = (defined $toAsciiTStatus)
+		               ? status_codes($toAsciiTStatus) : $status_n;
 
-		push @$data, [$source, $ref_toAsciiN, $status];
+		push @$data, [$source, $ref_toUnicode, $status_u,
+		              $ref_toAsciiN, $status_n, $ref_toAsciiT, $status_t];
 
 		$i = $nline + 1;
 	}
@@ -97,15 +102,14 @@ sub build {
 
 	foreach my $idx (0..@$data - 1) {
 		$entry = $data->[$idx];
-		$source = $entry->[0];
-		$ascii = $entry->[1];
-		$status = length $entry->[2];
 
-		push @$result, "    {.source = (const lxb_char_t *) \"$source\", .ascii = (const lxb_char_t *) \"" . $ascii . "\""
-		                    .", .status = $status} /* $idx */";
+		push @$result, sprintf("    {\"%s\", \"%s\", %s, \"%s\", %s, \"%s\", %s} /* %u */",
+		                       $entry->[0], $entry->[1], bool_c($entry->[2]),
+		                       $entry->[3], bool_c($entry->[4]),
+		                       $entry->[5], bool_c($entry->[6]), $idx);
 	}
 
-	push @$result, "    {.source = NULL, .ascii = NULL, .status = 0}";
+	push @$result, "    {NULL, NULL, false, NULL, false, NULL, false}";
 
 	my $name = $self->lxb_prefix("entries");
 	my $entries = "static const lxb_unicode_idna_test_t $name\[\] = {\n" . join(",\n", @$result) . "\n};";
@@ -376,6 +380,25 @@ sub parts_leading_trailing {
 
 		@$entry = @{$entry}[$begin..$end];
 	}
+}
+
+sub status_codes {
+	my ($status) = @_;
+	my @codes;
+
+	return [] unless defined $status;
+
+	$status =~ s/\\x([0-9A-F]{2})/chr(hex($1))/ge;
+
+	@codes = grep {$_ ne "" && $_ ne "X4_2"} split /[\[\],\s]+/, $status;
+
+	return \@codes;
+}
+
+sub bool_c {
+	my ($codes) = @_;
+
+	return (@$codes != 0) ? "true" : "false";
 }
 
 sub to_c_string {

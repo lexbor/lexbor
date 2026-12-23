@@ -11,17 +11,26 @@
 
 
 typedef struct {
-    const lxb_char_t *source;
-    const lxb_char_t *ascii;
-    size_t           status;
+    const char *source;
+    const char *unicode;
+    bool       unicode_error;
+    const char *ascii_n;
+    bool       ascii_n_error;
+    const char *ascii_t;
+    bool       ascii_t_error;
 }
 lxb_unicode_idna_test_t;
+
+typedef lxb_status_t
+(*test_idna_f)(lxb_unicode_idna_t *idna, const lxb_codepoint_t *cps,
+               size_t length, lexbor_serialize_cb_f cb, void *ctx,
+               lxb_unicode_idna_flag_t flags);
 
 
 #include "unicode_idna_test_res.h"
 
 
-lxb_status_t
+static lxb_status_t
 callback(const lxb_char_t *data, size_t len, void *ctx)
 {
     lexbor_str_t *str = ctx;
@@ -33,17 +42,59 @@ callback(const lxb_char_t *data, size_t len, void *ctx)
     return LXB_STATUS_OK;
 }
 
+static bool
+test_idna(lxb_unicode_idna_t *idna, test_idna_f func, const char *name,
+          size_t n, const lxb_codepoint_t *cps, size_t cps_length,
+          lxb_unicode_idna_flag_t flags, const char *expected, bool error)
+{
+    size_t length;
+    lxb_status_t status;
+    lexbor_str_t str;
+    lxb_char_t data[4096 * 6];
+
+    str.data = data;
+    str.length = 0;
+
+    status = func(idna, cps, cps_length, callback, &str, flags);
+
+    if (error) {
+        if (status == LXB_STATUS_OK) {
+            printf("Test #"LEXBOR_FORMAT_Z" %s: expected an error, have: %.*s\n",
+                   n, name, (int) str.length, (const char *) str.data);
+            return false;
+        }
+
+        return true;
+    }
+
+    if (status != LXB_STATUS_OK) {
+        printf("Test #"LEXBOR_FORMAT_Z" %s: unexpected error %d\n",
+               n, name, (int) status);
+        return false;
+    }
+
+    length = strlen(expected);
+
+    if (str.length != length || memcmp(str.data, expected, length) != 0) {
+        printf("Test #"LEXBOR_FORMAT_Z" %s: result does not match\n"
+               "Need: %s\nHave: %.*s\n", n, name, expected,
+               (int) str.length, (const char *) str.data);
+        return false;
+    }
+
+    return true;
+}
+
 int
 main(int argc, const char *argv[])
 {
-    size_t n, source_len, ascii_len;
+    size_t n, failed, length;
     lxb_status_t status;
-    lexbor_str_t str;
-    lxb_codepoint_t cp, *cps_p;
-    const lxb_char_t *src;
-    const lxb_unicode_idna_test_t *p;
     lxb_unicode_idna_t idna;
-    lxb_char_t data[4096 * 6];
+    lxb_unicode_idna_flag_t flags;
+    lxb_codepoint_t *cps_p;
+    const lxb_char_t *src, *end;
+    const lxb_unicode_idna_test_t *entry;
     lxb_codepoint_t cps[4096 * 6];
 
     status = lxb_unicode_idna_init(&idna);
@@ -52,59 +103,56 @@ main(int argc, const char *argv[])
         return EXIT_FAILURE;
     }
 
-    str.data = data;
+    flags = LXB_UNICODE_IDNA_FLAG_USE_STD3ASCII_RULES
+            | LXB_UNICODE_IDNA_FLAG_CHECK_HYPHENS
+            | LXB_UNICODE_IDNA_FLAG_CHECK_BIDI
+            | LXB_UNICODE_IDNA_FLAG_CHECK_JOINERS;
 
-    n = 1;
-    p = lxb_unicode_idna_test_entries;
+    n = 0;
+    failed = 0;
 
-    while (p->source != NULL) {
-        printf("Test #"LEXBOR_FORMAT_Z": ", n++);
-
-        source_len = strlen((const char *) p->source);
-        ascii_len = strlen((const char *) p->ascii);
-
-        src = p->source;
+    for (entry = lxb_unicode_idna_test_entries; entry->source != NULL; entry++) {
+        src = (const lxb_char_t *) entry->source;
+        end = src + strlen(entry->source);
         cps_p = cps;
 
-        str.length = 0;
-
-        while (src < p->source + source_len) {
-            cp = lxb_encoding_decode_valid_utf_8_single(&src,
-                                                        p->source + source_len);
-            *cps_p++ = cp;
+        while (src < end) {
+            *cps_p++ = lxb_encoding_decode_valid_utf_8_single(&src, end);
         }
 
-        status = lxb_unicode_idna_to_ascii_cp(&idna, cps, cps_p - cps, callback, &str,
-                                              LXB_UNICODE_IDNA_FLAG_USE_STD3ASCII_RULES);
-        if (status != LXB_STATUS_OK) {
-            if (p->status != 0) {
-                printf("expected bad status\n");
-                goto next;
-            }
+        length = cps_p - cps;
 
-            return EXIT_FAILURE;
-        }
-
-        if (str.length != ascii_len
-            || memcmp(str.data, p->ascii, ascii_len) != 0)
+        if (!test_idna(&idna, lxb_unicode_idna_to_unicode_cp, "toUnicode", n,
+                       cps, length, flags, entry->unicode,
+                       entry->unicode_error))
         {
-            printf("failed\n");
-
-            printf("Result not match:\n");
-            printf("Need: %.*s\n", (int) ascii_len, (const char *) p->ascii);
-            printf("Have: %.*s\n", (int) str.length, (const char *) str.data);
-
-            return EXIT_FAILURE;
+            failed += 1;
         }
 
-        printf("ok\n");
+        if (!test_idna(&idna, lxb_unicode_idna_to_ascii_cp, "toAsciiN", n,
+                       cps, length,
+                       flags | LXB_UNICODE_IDNA_FLAG_VERIFY_DNS_LENGTH,
+                       entry->ascii_n, entry->ascii_n_error))
+        {
+            failed += 1;
+        }
 
-    next:
+        if (!test_idna(&idna, lxb_unicode_idna_to_ascii_cp, "toAsciiT", n,
+                       cps, length,
+                       flags | LXB_UNICODE_IDNA_FLAG_VERIFY_DNS_LENGTH
+                       | LXB_UNICODE_IDNA_FLAG_TRANSITIONAL_PROCESSING,
+                       entry->ascii_t, entry->ascii_t_error))
+        {
+            failed += 1;
+        }
 
-        p += 1;
+        n += 1;
     }
 
     (void) lxb_unicode_idna_destroy(&idna, false);
 
-    return EXIT_SUCCESS;
+    printf("Tests: "LEXBOR_FORMAT_Z", failed: "LEXBOR_FORMAT_Z"\n",
+           n * 3, failed);
+
+    return (failed == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
