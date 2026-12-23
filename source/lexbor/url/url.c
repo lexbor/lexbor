@@ -13,7 +13,6 @@
 #include "lexbor/core/serialize.h"
 #include "lexbor/core/swar.h"
 #include "lexbor/unicode/idna.h"
-#include "lexbor/punycode/punycode.h"
 
 #ifndef LEXBOR_DISABLE_INTERNAL_EXTERN
     LXB_EXTERN const lxb_char_t lexbor_str_res_map_lowercase[256];
@@ -75,9 +74,10 @@ typedef struct {
 lxb_url_idna_ctx_t;
 
 typedef struct {
-    const lxb_char_t *label;
-    bool             valid;
-    bool             forbidden;
+    const lxb_char_t        *label;
+    bool                    valid;
+    bool                    forbidden;
+    lxb_unicode_idna_bidi_t bidi;
 }
 lxb_url_domain_t;
 
@@ -4162,35 +4162,6 @@ lxb_url_get_percent_encoding_map(void)
     return lxb_url_map;
 }
 
-static lxb_status_t
-lxb_url_ace_label_cb(const lxb_codepoint_t *cps, size_t len, void *ctx)
-{
-    const lxb_codepoint_t *p, *end;
-
-    p = cps;
-    end = cps + len;
-
-    while (p < end && *p < 0x80) {
-        p += 1;
-    }
-
-    if (p == end || !lxb_unicode_idna_validity_criteria_cp(cps, len,
-                                                   LXB_URL_IDNA_STRICT_FLAGS))
-    {
-        return LXB_STATUS_ERROR_UNEXPECTED_RESULT;
-    }
-
-    return LXB_STATUS_OK;
-}
-
-static bool
-lxb_url_ace_label_valid(const lxb_char_t *label, size_t length)
-{
-    return lxb_punycode_decode_cb_cp(label + 4, length - 4,
-                                     lxb_url_ace_label_cb, NULL)
-           == LXB_STATUS_OK;
-}
-
 lxb_inline void
 lxb_url_domain_label(lxb_url_domain_t *dm, const lxb_char_t *end)
 {
@@ -4208,8 +4179,17 @@ lxb_url_domain_label(lxb_url_domain_t *dm, const lxb_char_t *end)
     }
     else if (length > 3 && p[2] == '-' && p[3] == '-') {
         if (p[0] != 'x' || p[1] != 'n' || !dm->valid
-            || !lxb_url_ace_label_valid(p, length))
+            || lxb_unicode_idna_ace_label(p + 4, length - 4,
+                                          LXB_URL_IDNA_STRICT_FLAGS,
+                                          &dm->bidi) != LXB_STATUS_OK)
         {
+            dm->valid = false;
+        }
+    }
+    else if (p[0] <= '9') {
+        dm->bidi.failed = true;
+
+        if (dm->bidi.rtl) {
             dm->valid = false;
         }
     }
@@ -4410,6 +4390,8 @@ lxb_url_host_parse(lxb_url_parser_t *parser, const lxb_char_t *data,
 
     dm.valid = true;
     dm.forbidden = false;
+    dm.bidi.rtl = false;
+    dm.bidi.failed = false;
 
     if (opt & LXB_URL_HOST_OPT_DECODE) {
         status = lxb_url_percent_decode(data, end, domain, mraw, &opt, &dm);
