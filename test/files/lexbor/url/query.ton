@@ -1,5 +1,5 @@
 [
-    /* Test count: 15 */
+    /* Test count: 19 */
     /* 1 */
     {
         "url": "https://lexbor.com/?abc=xyz",
@@ -164,5 +164,53 @@
         "query": "abc=xyz",
         "failed": false,
         "encoding": "utf-8"
+    },
+    /* 16 */
+    {
+        "url": "?q=≡",
+        "base": "ws://lexbor.com/a",
+        "done": "ws://lexbor.com/a?q=%E2%89%A1",
+        "scheme": "ws",
+        "host": "lexbor.com",
+        "path": "/a",
+        "query": "q=%E2%89%A1",
+        "failed": false,
+        "encoding": "Shift_JIS"
+    },
+    /* 17 */
+    {
+        "url": "b?q=≡",
+        "base": "wss://lexbor.com/a",
+        "done": "wss://lexbor.com/b?q=%E2%89%A1",
+        "scheme": "wss",
+        "host": "lexbor.com",
+        "path": "/b",
+        "query": "q=%E2%89%A1",
+        "failed": false,
+        "encoding": "Shift_JIS"
+    },
+    /* 18 */
+    {
+        "url": "//lexbor.com/b?q=≡",
+        "base": "ws://example.com/",
+        "done": "ws://lexbor.com/b?q=%E2%89%A1",
+        "scheme": "ws",
+        "host": "lexbor.com",
+        "path": "/b",
+        "query": "q=%E2%89%A1",
+        "failed": false,
+        "encoding": "Shift_JIS"
+    },
+    /* 19 */
+    {
+        "url": "b?q=≡",
+        "base": "https://lexbor.com/a",
+        "done": "https://lexbor.com/b?q=%81%DF",
+        "scheme": "https",
+        "host": "lexbor.com",
+        "path": "/b",
+        "query": "q=%81%DF",
+        "failed": false,
+        "encoding": "Shift_JIS"
     }
 ]
