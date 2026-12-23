@@ -13,10 +13,45 @@
 #endif
 
 
+static size_t test_line_length;
+static size_t test_line[1024];
+
+
 static void *
 test_malloc_fail(size_t size)
 {
     return NULL;
+}
+
+static void *
+test_malloc_line(size_t size)
+{
+    void *data;
+
+    if (size < 1024) {
+        return malloc(size);
+    }
+
+    size = lexbor_mem_align(size);
+
+    if (size > sizeof(test_line) - test_line_length) {
+        return NULL;
+    }
+
+    data = (lxb_char_t *) test_line + test_line_length;
+    test_line_length += size;
+
+    return data;
+}
+
+static void
+test_free_line(void *data)
+{
+    if ((size_t *) data < test_line
+        || (size_t *) data >= test_line + sizeof(test_line) / sizeof(size_t))
+    {
+        free(data);
+    }
 }
 
 
@@ -792,6 +827,129 @@ TEST_BEGIN(mraw_calloc)
 }
 TEST_END
 
+TEST_BEGIN(mraw_join)
+{
+    uint8_t *one, *two, *three;
+    size_t size;
+    lexbor_mraw_t mraw = {0};
+
+    lexbor_mraw_init(&mraw, 1024);
+
+    one = lexbor_mraw_alloc(&mraw, 24);
+    test_ne(one, NULL);
+
+    two = lexbor_mraw_alloc(&mraw, 40);
+    test_ne(two, NULL);
+
+    three = lexbor_mraw_alloc(&mraw, 16);
+    test_ne(three, NULL);
+
+    memset(one, 'a', 24);
+    memset(two, 'b', 40);
+    memset(three, 'c', 16);
+
+    test_eq(lexbor_mraw_join(&mraw, one, three), false);
+    test_eq(lexbor_mraw_join(&mraw, two, one), false);
+    test_eq(lexbor_mraw_join(&mraw, one, one), false);
+
+    test_eq_size(lexbor_mraw_reference_count(&mraw), 3UL);
+    test_eq_size(lexbor_mraw_data_size(one), 24UL);
+    test_eq_size(lexbor_mraw_data_size(two), 40UL);
+
+    test_eq(lexbor_mraw_join(&mraw, one, two), true);
+
+    size = 24 + lexbor_mraw_meta_size() + 40;
+
+    test_eq_size(lexbor_mraw_reference_count(&mraw), 2UL);
+    test_eq_size(lexbor_mraw_data_size(one), size);
+    test_eq_size(lexbor_mraw_data_size(three), 16UL);
+
+    test_eq(lexbor_mraw_join(&mraw, one, three), true);
+
+    size += lexbor_mraw_meta_size() + 16;
+
+    test_eq_size(lexbor_mraw_reference_count(&mraw), 1UL);
+    test_eq_size(lexbor_mraw_data_size(one), size);
+
+    test_eq(one[23], 'a');
+    test_eq(two[39], 'b');
+    test_eq(three[15], 'c');
+
+    lexbor_mraw_free(&mraw, one);
+
+    test_eq_size(lexbor_mraw_reference_count(&mraw), 0UL);
+    test_eq(lexbor_mraw_alloc(&mraw, size), one);
+
+    lexbor_mraw_destroy(&mraw, false);
+}
+TEST_END
+
+TEST_BEGIN(mraw_join_chunks)
+{
+    uint8_t *one, *two;
+    size_t size;
+    lxb_status_t status;
+    lexbor_mraw_t mraw = {0};
+
+    test_line_length = 0;
+
+    status = lexbor_memory_setup(test_malloc_line, realloc, calloc,
+                                 test_free_line);
+    test_eq(status, LXB_STATUS_OK);
+
+    lexbor_mraw_init(&mraw, 1024);
+
+    size = mraw.mem->chunk->size - lexbor_mraw_meta_size();
+
+    one = lexbor_mraw_alloc(&mraw, size);
+    test_ne(one, NULL);
+
+    two = lexbor_mraw_alloc(&mraw, size);
+    test_ne(two, NULL);
+
+    test_eq_size(mraw.mem->chunk_length, 2UL);
+    test_eq(lexbor_mraw_join(&mraw, one, two), false);
+    test_eq_size(lexbor_mraw_data_size(one), size);
+
+    lexbor_mraw_destroy(&mraw, false);
+
+    status = lexbor_memory_setup(malloc, realloc, calloc, free);
+    test_eq(status, LXB_STATUS_OK);
+}
+TEST_END
+
+TEST_BEGIN(mraw_chunk_guard)
+{
+    uint8_t *data;
+    size_t size;
+    lexbor_mraw_t mraw = {0};
+
+    lexbor_mraw_init(&mraw, 1024);
+
+    size = mraw.mem->chunk->size - lexbor_mraw_meta_size();
+
+    data = lexbor_mraw_alloc(&mraw, size);
+    test_ne(data, NULL);
+
+#if defined(LEXBOR_HAVE_ADDRESS_SANITIZER)
+    test_eq(__asan_address_is_poisoned(data + size - 1), 0);
+    test_ne(__asan_address_is_poisoned(data + size), 0);
+#endif
+
+    data = lexbor_mraw_realloc(&mraw, data, size * 3);
+    test_ne(data, NULL);
+
+    memset(data, 'a', size * 3);
+
+#if defined(LEXBOR_HAVE_ADDRESS_SANITIZER)
+    test_ne(__asan_address_is_poisoned(mraw.mem->chunk->data
+                                       + mraw.mem->chunk->size), 0);
+#endif
+
+    lexbor_mraw_destroy(&mraw, false);
+}
+TEST_END
+
 TEST_BEGIN(clean)
 {
     lexbor_mraw_t mraw;
@@ -861,6 +1019,9 @@ main(int argc, const char * argv[])
     TEST_ADD(mraw_free_last_not_last);
     TEST_ADD(mraw_free_last_poison);
     TEST_ADD(mraw_free);
+    TEST_ADD(mraw_join);
+    TEST_ADD(mraw_join_chunks);
+    TEST_ADD(mraw_chunk_guard);
     TEST_ADD(clean);
     TEST_ADD(destroy);
     TEST_ADD(destroy_stack);

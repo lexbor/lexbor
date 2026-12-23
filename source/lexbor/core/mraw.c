@@ -290,10 +290,14 @@ lexbor_mraw_realloc_tail(lexbor_mraw_t *mraw, void *data, void *begin,
         length = lexbor_mem_align(new_size + lexbor_mraw_meta_size()
                                   + mraw->mem->chunk_min_size);
 
-        tmp = lexbor_realloc(chunk->data, length);
+        tmp = lexbor_realloc(chunk->data, length + LEXBOR_MEM_CHUNK_GUARD);
         if (tmp == NULL) {
             return NULL;
         }
+
+#if defined(LEXBOR_HAVE_ADDRESS_SANITIZER)
+        ASAN_POISON_MEMORY_REGION(tmp + length, LEXBOR_MEM_CHUNK_GUARD);
+#endif
 
         chunk->data = tmp;
         chunk->size = length;
@@ -455,4 +459,10 @@ void *
 lexbor_mraw_dup_noi(lexbor_mraw_t *mraw, const void *src, size_t size)
 {
     return lexbor_mraw_dup(mraw, src, size);
+}
+
+bool
+lexbor_mraw_join_noi(lexbor_mraw_t *mraw, void *data, void *next)
+{
+    return lexbor_mraw_join(mraw, data, next);
 }

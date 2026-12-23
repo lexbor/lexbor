@@ -137,7 +137,9 @@ exit 0 if scalar keys %OPTIONS;
 $single->reorder_headers_by_template(['core/def.h', 'core/types.h',
                                       'core/lexbor.h', 'core/base.h']);
 $single->remove_includes_by_template(['sanitizer/asan_interface.h',
-                                      'sys/sysctl.h', 'sys/stat.h', 'sys/types.h']);
+                                      'sys/sysctl.h', 'sys/stat.h',
+                                      'sys/types.h', 'arm_neon.h',
+                                      'emmintrin.h']);
 
 # Generate single files
 my $license = $single->read_license_file();
