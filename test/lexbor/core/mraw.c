@@ -13,6 +13,9 @@
 #endif
 
 
+#define TEST_SIZES 160
+
+
 static size_t test_line_length;
 static size_t test_line[1024];
 
@@ -479,8 +482,9 @@ TEST_BEGIN(mraw_realloc_n)
     test_eq_size(mraw.cache->tree_length, 1UL);
     test_eq(mraw.mem->chunk, mraw.mem->chunk_first);
 
-    test_ne(mraw.cache->root, NULL);
-    test_eq_size(mraw.cache->root->size, 128UL);
+    test_eq(lexbor_mraw_alloc(&mraw, 128), one);
+    test_eq_size(lexbor_mraw_data_size(one), 128UL);
+    test_eq_size(mraw.cache->tree_length, 0UL);
 
     lexbor_mraw_destroy(&mraw, false);
 }
@@ -512,8 +516,9 @@ TEST_BEGIN(mraw_realloc_n_0)
     test_eq_size(mraw.cache->tree_length, 1UL);
     test_eq(mraw.mem->chunk, mraw.mem->chunk_first);
 
-    test_ne(mraw.cache->root, NULL);
-    test_eq_size(mraw.cache->root->size, 128UL);
+    test_eq(lexbor_mraw_alloc(&mraw, 128), one);
+    test_eq_size(lexbor_mraw_data_size(one), 128UL);
+    test_eq_size(mraw.cache->tree_length, 0UL);
 
     lexbor_mraw_destroy(&mraw, false);
 }
@@ -539,13 +544,14 @@ TEST_BEGIN(mraw_realloc_n_less)
     test_eq(one, three);
 
     test_eq_size(mraw.cache->tree_length, 1UL);
-    test_ne(mraw.cache->root, NULL);
 
-    test_eq_size(mraw.cache->root->size, (128UL + lexbor_mraw_meta_size())
-                 - (lexbor_mem_align(51) + lexbor_mraw_meta_size())
-                 - lexbor_mraw_meta_size());
-    test_eq(mraw.cache->root->value,
-            one + lexbor_mem_align(51) + lexbor_mraw_meta_size());
+    size_t size = (128UL + lexbor_mraw_meta_size())
+    - (lexbor_mem_align(51) + lexbor_mraw_meta_size())
+    - lexbor_mraw_meta_size();
+
+    uint8_t *four = lexbor_mraw_alloc(&mraw, size);
+    test_eq(four, one + lexbor_mem_align(51) + lexbor_mraw_meta_size());
+    test_eq_size(lexbor_mraw_data_size(four), size);
 
     test_eq_size(mraw.mem->chunk_length, 1UL);
     test_eq_size(mraw.mem->chunk->size, 1024UL + lexbor_mraw_meta_size());
@@ -585,11 +591,11 @@ TEST_BEGIN(mraw_realloc_n_less_keep_data)
     }
 
     test_eq_size(mraw.cache->tree_length, 1UL);
-    test_eq_size(mraw.cache->root->size, 64UL - lexbor_mraw_meta_size());
-    test_eq(mraw.cache->root->value, one + 192 + lexbor_mraw_meta_size());
 
     four = lexbor_mraw_alloc(&mraw, 64UL - lexbor_mraw_meta_size());
     test_eq(four, one + 192 + lexbor_mraw_meta_size());
+    test_eq_size(lexbor_mraw_data_size(four),
+                 64UL - lexbor_mraw_meta_size());
 
     memset(four, 0xCC, 64UL - lexbor_mraw_meta_size());
 
@@ -635,8 +641,6 @@ TEST_BEGIN(mraw_realloc_n_less_keep_next)
     }
 
     test_eq_size(mraw.cache->tree_length, 1UL);
-    test_eq_size(mraw.cache->root->size, 120UL - lexbor_mraw_meta_size());
-    test_eq(mraw.cache->root->value, one + 8 + lexbor_mraw_meta_size());
 
     four = lexbor_mraw_alloc(&mraw, 120UL - lexbor_mraw_meta_size());
     test_eq(four, one + 8 + lexbor_mraw_meta_size());
@@ -663,7 +667,6 @@ TEST_END
 TEST_BEGIN(mraw_realloc_n_great)
 {
     lexbor_mraw_t mraw = {0};
-    lexbor_bst_entry_t *cache_entry;
 
     lexbor_mraw_init(&mraw, 1024);
 
@@ -682,18 +685,18 @@ TEST_BEGIN(mraw_realloc_n_great)
     test_ne(one, three);
 
     test_eq_size(mraw.cache->tree_length, 2UL);
-    test_ne(mraw.cache->root, NULL);
-
-    cache_entry = lexbor_bst_search(mraw.cache, mraw.cache->root, 128UL);
-    test_ne(cache_entry, NULL);
 
     size_t size = (1024 + lexbor_mraw_meta_size())
     - (128UL + lexbor_mraw_meta_size())
     - (256UL + lexbor_mraw_meta_size())
     - lexbor_mraw_meta_size();
 
-    cache_entry = lexbor_bst_search(mraw.cache, mraw.cache->root, size);
-    test_ne(cache_entry, NULL);
+    test_eq(lexbor_mraw_alloc(&mraw, 128), one);
+    test_eq_size(lexbor_mraw_data_size(one), 128UL);
+
+    uint8_t *four = lexbor_mraw_alloc(&mraw, size);
+    test_eq(four, two + 256 + lexbor_mraw_meta_size());
+    test_eq_size(lexbor_mraw_data_size(four), size);
 
     test_eq_size(mraw.mem->chunk_length, 2UL);
     test_eq_size(mraw.mem->chunk_first->size, 1024UL + lexbor_mraw_meta_size());
@@ -755,7 +758,6 @@ TEST_BEGIN(mraw_free_last_not_last)
     test_eq_size(lexbor_mraw_reference_count(&mraw), 1UL);
     test_eq_size(mraw.mem->chunk->length, length);
     test_eq_size(mraw.cache->tree_length, 1UL);
-    test_ne(lexbor_bst_search(mraw.cache, mraw.cache->root, 64), NULL);
 
     test_eq(lexbor_mraw_alloc(&mraw, 64), first);
 
@@ -789,7 +791,6 @@ TEST_END
 TEST_BEGIN(mraw_free)
 {
     lexbor_mraw_t mraw = {0};
-    lexbor_bst_entry_t *cache_entry;
 
     lexbor_mraw_init(&mraw, 1024);
 
@@ -798,13 +799,121 @@ TEST_BEGIN(mraw_free)
 
     lexbor_mraw_free(&mraw, data);
 
-    cache_entry = lexbor_bst_search(mraw.cache, mraw.cache->root,
-                                    lexbor_mem_align(23));
-    test_ne(cache_entry, NULL);
+    test_eq_size(mraw.cache->tree_length, 1UL);
+    test_eq_size(lexbor_mraw_reference_count(&mraw), 0UL);
 
-    cache_entry = lexbor_bst_search_close(mraw.cache, mraw.cache->root, 23);
-    test_ne(cache_entry, NULL);
-    test_eq_size(cache_entry->size, lexbor_mem_align(23));
+    test_eq(lexbor_mraw_alloc(&mraw, 5), data);
+    test_eq_size(lexbor_mraw_data_size(data), lexbor_mem_align(23));
+    test_eq_size(mraw.cache->tree_length, 0UL);
+
+    lexbor_mraw_destroy(&mraw, false);
+}
+TEST_END
+
+TEST_BEGIN(mraw_free_poison)
+{
+#if defined(LEXBOR_HAVE_ADDRESS_SANITIZER)
+    size_t i, k;
+    uint8_t *data, *last;
+    lexbor_mraw_t mraw = {0};
+
+    static const size_t sizes[] = {8, 64, 256, 504, 512, 4096};
+
+    lexbor_mraw_init(&mraw, 1024 * 16);
+
+    for (i = 0; i < sizeof(sizes) / sizeof(size_t); i++) {
+        data = lexbor_mraw_alloc(&mraw, sizes[i]);
+        test_ne(data, NULL);
+
+        last = lexbor_mraw_alloc(&mraw, 8);
+        test_ne(last, NULL);
+
+        lexbor_mraw_free(&mraw, data);
+
+        for (k = 0; k < sizes[i] + lexbor_mraw_meta_size(); k++) {
+            test_ne(__asan_address_is_poisoned(data + k
+                                               - lexbor_mraw_meta_size()), 0);
+        }
+
+        test_eq(lexbor_mraw_alloc(&mraw, sizes[i]), data);
+
+        for (k = 0; k < sizes[i] + lexbor_mraw_meta_size(); k++) {
+            test_eq(__asan_address_is_poisoned(data + k
+                                               - lexbor_mraw_meta_size()), 0);
+        }
+    }
+
+    lexbor_mraw_destroy(&mraw, false);
+#endif
+}
+TEST_END
+
+TEST_BEGIN(mraw_free_closest)
+{
+    size_t i, k, n, size, live, length;
+    uint32_t random;
+    lexbor_mraw_t mraw = {0};
+    size_t count[TEST_SIZES + 1];
+    uint8_t *slots[256];
+
+    lexbor_mraw_init(&mraw, 1024 * 1024 * 16);
+
+    live = 0;
+    length = 0;
+    random = 1;
+
+    memset(count, 0x00, sizeof(count));
+    memset(slots, 0x00, sizeof(slots));
+
+    for (i = 0; i < 100000; i++) {
+        random = random * 1103515245 + 12345;
+        n = (random >> 16) % 256;
+
+        if (slots[n] != NULL) {
+            size = lexbor_mraw_data_size(slots[n]);
+
+            for (k = 0; k < size; k++) {
+                test_eq(slots[n][k], (uint8_t) n);
+            }
+
+            lexbor_mraw_free(&mraw, slots[n]);
+            slots[n] = NULL;
+
+            count[size / LEXBOR_MEM_ALIGN_STEP]++;
+            length++;
+            live--;
+        }
+        else {
+            random = random * 1103515245 + 12345;
+            size = (random >> 16) % (TEST_SIZES * LEXBOR_MEM_ALIGN_STEP);
+            size = lexbor_mem_align(size);
+
+            slots[n] = lexbor_mraw_alloc(&mraw, size);
+            test_ne(slots[n], NULL);
+
+            k = size / LEXBOR_MEM_ALIGN_STEP;
+
+            while (k <= TEST_SIZES && count[k] == 0) {
+                k++;
+            }
+
+            if (k <= TEST_SIZES) {
+                size = k * LEXBOR_MEM_ALIGN_STEP;
+                count[k]--;
+                length--;
+            }
+
+            test_eq_size(lexbor_mraw_data_size(slots[n]), size);
+
+            memset(slots[n], (int) n, size);
+            live++;
+        }
+
+        test_eq_size(mraw.cache->tree_length, length);
+        test_eq_size(lexbor_mraw_reference_count(&mraw), live);
+    }
+
+    test_eq_size(mraw.mem->chunk_length, 1UL);
 
     lexbor_mraw_destroy(&mraw, false);
 }
@@ -961,6 +1070,46 @@ TEST_BEGIN(clean)
 }
 TEST_END
 
+TEST_BEGIN(clean_free)
+{
+    uint8_t *one, *two, *three;
+    lexbor_mraw_t mraw;
+
+    lexbor_mraw_init(&mraw, 4096);
+
+    one = lexbor_mraw_alloc(&mraw, 64);
+    test_ne(one, NULL);
+
+    two = lexbor_mraw_alloc(&mraw, 64);
+    test_ne(two, NULL);
+
+    three = lexbor_mraw_alloc(&mraw, 1024);
+    test_ne(three, NULL);
+
+    lexbor_mraw_free(&mraw, two);
+    lexbor_mraw_free(&mraw, three);
+
+    test_eq_size(mraw.cache->tree_length, 2UL);
+
+    lexbor_mraw_clean(&mraw);
+
+    test_eq_size(mraw.cache->tree_length, 0UL);
+    test_eq_size(lexbor_mraw_reference_count(&mraw), 0UL);
+
+    test_eq(lexbor_mraw_alloc(&mraw, 64), one);
+    test_eq(lexbor_mraw_alloc(&mraw, 64), two);
+    test_eq(lexbor_mraw_alloc(&mraw, 1024), three);
+
+    lexbor_mraw_free(&mraw, one);
+
+    test_eq_size(mraw.cache->tree_length, 1UL);
+    test_eq(lexbor_mraw_alloc(&mraw, 64), one);
+    test_eq_size(mraw.cache->tree_length, 0UL);
+
+    lexbor_mraw_destroy(&mraw, false);
+}
+TEST_END
+
 TEST_BEGIN(destroy)
 {
     lexbor_mraw_t *mraw = lexbor_mraw_create();
@@ -1019,10 +1168,13 @@ main(int argc, const char * argv[])
     TEST_ADD(mraw_free_last_not_last);
     TEST_ADD(mraw_free_last_poison);
     TEST_ADD(mraw_free);
+    TEST_ADD(mraw_free_poison);
+    TEST_ADD(mraw_free_closest);
     TEST_ADD(mraw_join);
     TEST_ADD(mraw_join_chunks);
     TEST_ADD(mraw_chunk_guard);
     TEST_ADD(clean);
+    TEST_ADD(clean_free);
     TEST_ADD(destroy);
     TEST_ADD(destroy_stack);
 
