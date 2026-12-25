@@ -1,0 +1,100 @@
+[
+    /* 1 */
+    {
+        "data": "font-family: Arial",
+        "results": [
+            {"type": "property", "name": "font-family", "value": "Arial", "important": false}
+        ]
+    },
+    /* 2 */
+    {
+        "data": "font-family: Segoe UI",
+        "results": [
+            {"type": "property", "name": "font-family", "value": "\"Segoe UI\"", "important": false}
+        ]
+    },
+    /* 3 */
+    {
+        "data": "font-family: Times  New\n Roman, Times, serif",
+        "results": [
+            {"type": "property", "name": "font-family", "value": "\"Times New Roman\", Times, serif", "important": false}
+        ]
+    },
+    /* 4 */
+    {
+        "data": "font-family: Times/**/New Roman",
+        "results": [
+            {"type": "property", "name": "font-family", "value": "\"Times New Roman\"", "important": false}
+        ]
+    },
+    /* 5 */
+    {
+        "data": "font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica Neue, Arial, sans-serif, Apple Color Emoji",
+        "results": [
+            {"type": "property", "name": "font-family", "value": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Helvetica Neue\", Arial, sans-serif, \"Apple Color Emoji\"", "important": false}
+        ]
+    },
+    /* 6 */
+    {
+        "data": "font-family: 'Segoe UI', Open Sans, sans-serif",
+        "results": [
+            {"type": "property", "name": "font-family", "value": "\"Segoe UI\", \"Open Sans\", sans-serif", "important": false}
+        ]
+    },
+    /* 7 */
+    {
+        "data": "font-family: sans-serif",
+        "results": [
+            {"type": "property", "name": "font-family", "value": "sans-serif", "important": false}
+        ]
+    },
+    /* 8 */
+    {
+        "data": "font-family: serif Pro",
+        "results": [
+            {"type": "property", "name": "font-family", "value": "\"serif Pro\"", "important": false}
+        ]
+    },
+    /* 9 */
+    {
+        "data": "font-family: Noto serif",
+        "results": [
+            {"type": "property", "name": "font-family", "value": "\"Noto serif\"", "important": false}
+        ]
+    },
+    /* 10 */
+    {
+        "data": "font-family: Segoe UI !important",
+        "results": [
+            {"type": "property", "name": "font-family", "value": "\"Segoe UI\"", "important": true}
+        ]
+    },
+    /* 11 */
+    {
+        "data": "font-family: Segoe 'UI'",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "Segoe 'UI'", "important": false}
+        ]
+    },
+    /* 12 */
+    {
+        "data": "font-family: 'Segoe' UI",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "'Segoe' UI", "important": false}
+        ]
+    },
+    /* 13 */
+    {
+        "data": "font-family: Press Start 2P",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "Press Start 2P", "important": false}
+        ]
+    },
+    /* 14 */
+    {
+        "data": "font-family: Segoe UI,",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "Segoe UI,", "important": false}
+        ]
+    }
+]
