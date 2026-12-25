@@ -143,13 +143,76 @@ static const test_selector_case_t cases[] = {
         "<!doctype html>"
         "<x-a id=a></x-a><x-a id=b disabled></x-a>",
         ":disabled",
-        {{"b", 0}}
+        {{0}}
     },
     {
         "<!doctype html>"
         "<x-a id=a></x-a><x-a id=b disabled></x-a>",
         ":enabled",
-        {{"a", 0}}
+        {{0}}
+    },
+    {
+        "<!doctype html>"
+        "<select id=s disabled><datalist id=l><option id=o></datalist>"
+        "</select>",
+        ":disabled",
+        {{"s", 0}}
+    },
+    {
+        "<!doctype html>"
+        "<select id=s disabled><datalist id=l><option id=o></datalist>"
+        "</select>",
+        ":enabled",
+        {{"o", 0}}
+    },
+    {
+        "<!doctype html>"
+        "<select id=s disabled><option id=a><div><option id=b></div>"
+        "</select>",
+        ":disabled",
+        {{"s", 0}, {"a", 0}}
+    },
+    {
+        "<!doctype html>"
+        "<select id=s disabled><option id=a><div><option id=b></div>"
+        "</select>",
+        ":enabled",
+        {{"b", 0}}
+    },
+    {
+        "<!doctype html>"
+        "<select id=s disabled><optgroup id=a><div><optgroup id=b>"
+        "<option id=c></optgroup></div></optgroup></select>",
+        ":disabled",
+        {{"s", 0}, {"a", 0}, {"b", 0}}
+    },
+    {
+        "<!doctype html>"
+        "<select id=s disabled><optgroup id=a><div><optgroup id=b>"
+        "<option id=c></optgroup></div></optgroup></select>",
+        ":enabled",
+        {{"c", 0}}
+    },
+    {
+        "<!doctype html>"
+        "<svg><fieldset id=a disabled><input id=b disabled></input>"
+        "<foreignObject><input id=c></foreignObject></fieldset></svg>",
+        ":disabled",
+        {{0}}
+    },
+    {
+        "<!doctype html>"
+        "<svg><fieldset id=a disabled><input id=b disabled></input>"
+        "<foreignObject><input id=c></foreignObject></fieldset></svg>",
+        ":enabled",
+        {{"c", 0}}
+    },
+    {
+        "<!doctype html>"
+        "<svg><fieldset id=a disabled><input id=b disabled></input>"
+        "<foreignObject><input id=c></foreignObject></fieldset></svg>",
+        ":read-write",
+        {{"c", 0}}
     },
     {
         "<!doctype html>"

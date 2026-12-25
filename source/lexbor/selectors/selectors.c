@@ -2416,14 +2416,14 @@ lxb_selectors_attr_disabled(const lxb_dom_node_t *node)
 static bool
 lxb_selectors_is_first_legend(const lxb_dom_node_t *node)
 {
-    if (node->local_name != LXB_TAG_LEGEND) {
+    if (node->local_name != LXB_TAG_LEGEND || node->ns != LXB_NS_HTML) {
         return false;
     }
 
     node = node->prev;
 
     while (node != NULL) {
-        if (node->local_name == LXB_TAG_LEGEND) {
+        if (node->local_name == LXB_TAG_LEGEND && node->ns == LXB_NS_HTML) {
             return false;
         }
 
@@ -2439,9 +2439,8 @@ lxb_selectors_in_disabled_fieldset(const lxb_dom_node_t *node)
     const lxb_dom_node_t *parent = node->parent;
 
     while (parent != NULL) {
-        /* A fieldset does not disable the content of its first legend. */
-
         if (parent->local_name == LXB_TAG_FIELDSET
+            && parent->ns == LXB_NS_HTML
             && lxb_selectors_attr_disabled(parent)
             && !lxb_selectors_is_first_legend(node))
         {
@@ -2461,18 +2460,20 @@ lxb_selectors_in_disabled_optgroup(const lxb_dom_node_t *node)
     node = node->parent;
 
     while (node != NULL) {
-        switch (node->local_name) {
-            case LXB_TAG_OPTGROUP:
-                return lxb_selectors_attr_disabled(node);
+        if (node->ns == LXB_NS_HTML) {
+            switch (node->local_name) {
+                case LXB_TAG_OPTGROUP:
+                    return lxb_selectors_attr_disabled(node);
 
-            case LXB_TAG_SELECT:
-            case LXB_TAG_HR:
-            case LXB_TAG_DATALIST:
-            case LXB_TAG_OPTION:
-                return false;
+                case LXB_TAG_DATALIST:
+                case LXB_TAG_HR:
+                case LXB_TAG_OPTION:
+                case LXB_TAG_SELECT:
+                    return false;
 
-            default:
-                break;
+                default:
+                    break;
+            }
         }
 
         node = node->parent;
@@ -2484,11 +2485,34 @@ lxb_selectors_in_disabled_optgroup(const lxb_dom_node_t *node)
 static bool
 lxb_selectors_in_disabled_select(const lxb_dom_node_t *node)
 {
+    bool optgroup = false;
+
     node = node->parent;
 
     while (node != NULL) {
-        if (node->local_name == LXB_TAG_SELECT) {
-            return lxb_selectors_pseudo_class_disabled(node);
+        if (node->ns == LXB_NS_HTML) {
+            switch (node->local_name) {
+                case LXB_TAG_SELECT:
+                    return lxb_selectors_attr_disabled(node)
+                        || lxb_selectors_in_disabled_fieldset(node);
+
+                case LXB_TAG_OPTGROUP:
+                    if (optgroup) {
+                        return false;
+                    }
+
+                    optgroup = true;
+                    break;
+
+                case LXB_TAG_DATALIST:
+                case LXB_TAG_HR:
+                case LXB_TAG_OPTION:
+                case LXB_TAG_SELECTEDCONTENT:
+                    return false;
+
+                default:
+                    break;
+            }
         }
 
         node = node->parent;
@@ -2500,6 +2524,10 @@ lxb_selectors_in_disabled_select(const lxb_dom_node_t *node)
 static bool
 lxb_selectors_pseudo_class_disabled(const lxb_dom_node_t *node)
 {
+    if (node->ns != LXB_NS_HTML) {
+        return false;
+    }
+
     switch (node->local_name) {
         case LXB_TAG_BUTTON:
         case LXB_TAG_FIELDSET:
@@ -2519,16 +2547,17 @@ lxb_selectors_pseudo_class_disabled(const lxb_dom_node_t *node)
                 || lxb_selectors_in_disabled_select(node);
 
         default:
-            /* Custom elements. */
-
-            return node->local_name >= LXB_TAG__LAST_ENTRY
-                && lxb_selectors_attr_disabled(node);
+            return false;
     }
 }
 
 static bool
 lxb_selectors_pseudo_class_enabled(const lxb_dom_node_t *node)
 {
+    if (node->ns != LXB_NS_HTML) {
+        return false;
+    }
+
     switch (node->local_name) {
         case LXB_TAG_BUTTON:
         case LXB_TAG_FIELDSET:
@@ -2537,19 +2566,11 @@ lxb_selectors_pseudo_class_enabled(const lxb_dom_node_t *node)
         case LXB_TAG_OPTION:
         case LXB_TAG_SELECT:
         case LXB_TAG_TEXTAREA:
-            break;
+            return !lxb_selectors_pseudo_class_disabled(node);
 
         default:
-            /* Custom elements. */
-
-            if (node->local_name < LXB_TAG__LAST_ENTRY) {
-                return false;
-            }
-
-            break;
+            return false;
     }
-
-    return !lxb_selectors_pseudo_class_disabled(node);
 }
 
 static bool
@@ -2631,8 +2652,9 @@ lxb_selectors_pseudo_class_read_write(const lxb_dom_node_t *node)
 {
     lxb_dom_attr_t *attr;
 
-    if (node->local_name == LXB_TAG_INPUT
-        || node->local_name == LXB_TAG_TEXTAREA)
+    if (node->ns == LXB_NS_HTML
+        && (node->local_name == LXB_TAG_INPUT
+            || node->local_name == LXB_TAG_TEXTAREA))
     {
         attr = lxb_dom_element_attr_by_id(lxb_dom_interface_element(node),
                                           LXB_DOM_ATTR_READONLY);
