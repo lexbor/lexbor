@@ -3587,6 +3587,8 @@ lxb_css_property_state_clear(lxb_css_parser_t *parser,
         case LXB_CSS_CLEAR_RIGHT:
         case LXB_CSS_CLEAR_TOP:
         case LXB_CSS_CLEAR_BOTTOM:
+        case LXB_CSS_CLEAR_BOTH_INLINE:
+        case LXB_CSS_CLEAR_BOTH_BLOCK:
         case LXB_CSS_CLEAR_BOTH:
         case LXB_CSS_CLEAR_NONE:
             declar->u.clear->type = type;

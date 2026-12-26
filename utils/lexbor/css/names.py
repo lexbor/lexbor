@@ -192,7 +192,7 @@ styles = {
 
     "float-reference": {"values": ["inline", "column", "region", "page"], "initial": "&(lxb_css_property_float_reference_t) {.type = LXB_CSS_FLOAT_REFERENCE_INLINE}"},
     "float": {"values": ["block-start", "block-end", "inline-start", "inline-end", "snap-block", "start", "end", "near", "snap-inline", "left", "right", "top", "bottom", "none"], "initial": "&(lxb_css_property_float_t) {.type = LXB_CSS_FLOAT_NONE}"},
-    "clear": {"values": ["inline-start", "inline-end", "block-start", "block-end", "left", "right", "top", "bottom", "both", "none"], "initial": "&(lxb_css_property_clear_t) {.type = LXB_CSS_CLEAR_NONE}"},
+    "clear": {"values": ["inline-start", "inline-end", "block-start", "block-end", "left", "right", "top", "bottom", "both-inline", "both-block", "both", "none"], "initial": "&(lxb_css_property_clear_t) {.type = LXB_CSS_CLEAR_NONE}"},
     "float-defer": {"values": ["_integer", "last", "none"], "initial": "&(lxb_css_property_float_defer_t) {.type = LXB_CSS_FLOAT_DEFER_NONE}"},
     "float-offset": {"values": ["_length", "_percentage"], "initial": "&(lxb_css_property_float_offset_t) {.type = LXB_CSS_VALUE__NUMBER, .u = {.length = {.num = 0, .is_float = false, .unit = LXB_CSS_UNIT__UNDEF}}}"},
 
@@ -261,6 +261,76 @@ compiles = [
 global_values = {
     "initial": [], "inherit": [], "unset": [], "revert": []
 }
+
+values_order = [
+    "flex-start", "flex-end", "center", "space-between", "space-around",
+    "stretch", "baseline", "auto", "text-bottom", "alphabetic", "ideographic",
+    "middle", "central", "mathematical", "text-top", "_length", "_percentage",
+    "sub", "super", "top", "bottom", "first", "last", "thin", "medium",
+    "thick", "none", "hidden", "dotted", "dashed", "solid", "double", "groove",
+    "ridge", "inset", "outset", "content-box", "border-box", "inline-start",
+    "inline-end", "block-start", "block-end", "left", "right", "currentcolor",
+    "transparent", "hex", "aliceblue", "antiquewhite", "aqua", "aquamarine",
+    "azure", "beige", "bisque", "black", "blanchedalmond", "blue",
+    "blueviolet", "brown", "burlywood", "cadetblue", "chartreuse", "chocolate",
+    "coral", "cornflowerblue", "cornsilk", "crimson", "cyan", "darkblue",
+    "darkcyan", "darkgoldenrod", "darkgray", "darkgreen", "darkgrey",
+    "darkkhaki", "darkmagenta", "darkolivegreen", "darkorange", "darkorchid",
+    "darkred", "darksalmon", "darkseagreen", "darkslateblue", "darkslategray",
+    "darkslategrey", "darkturquoise", "darkviolet", "deeppink", "deepskyblue",
+    "dimgray", "dimgrey", "dodgerblue", "firebrick", "floralwhite",
+    "forestgreen", "fuchsia", "gainsboro", "ghostwhite", "gold", "goldenrod",
+    "gray", "green", "greenyellow", "grey", "honeydew", "hotpink", "indianred",
+    "indigo", "ivory", "khaki", "lavender", "lavenderblush", "lawngreen",
+    "lemonchiffon", "lightblue", "lightcoral", "lightcyan",
+    "lightgoldenrodyellow", "lightgray", "lightgreen", "lightgrey",
+    "lightpink", "lightsalmon", "lightseagreen", "lightskyblue",
+    "lightslategray", "lightslategrey", "lightsteelblue", "lightyellow",
+    "lime", "limegreen", "linen", "magenta", "maroon", "mediumaquamarine",
+    "mediumblue", "mediumorchid", "mediumpurple", "mediumseagreen",
+    "mediumslateblue", "mediumspringgreen", "mediumturquoise",
+    "mediumvioletred", "midnightblue", "mintcream", "mistyrose", "moccasin",
+    "navajowhite", "navy", "oldlace", "olive", "olivedrab", "orange",
+    "orangered", "orchid", "palegoldenrod", "palegreen", "paleturquoise",
+    "palevioletred", "papayawhip", "peachpuff", "peru", "pink", "plum",
+    "powderblue", "purple", "rebeccapurple", "red", "rosybrown", "royalblue",
+    "saddlebrown", "salmon", "sandybrown", "seagreen", "seashell", "sienna",
+    "silver", "skyblue", "slateblue", "slategray", "slategrey", "snow",
+    "springgreen", "steelblue", "tan", "teal", "thistle", "tomato",
+    "turquoise", "violet", "wheat", "white", "whitesmoke", "yellow",
+    "yellowgreen", "Canvas", "CanvasText", "LinkText", "VisitedText",
+    "ActiveText", "ButtonFace", "ButtonText", "ButtonBorder", "Field",
+    "FieldText", "Highlight", "HighlightText", "SelectedItem",
+    "SelectedItemText", "Mark", "MarkText", "GrayText", "AccentColor",
+    "AccentColorText", "rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch",
+    "oklab", "oklch", "color", "ltr", "rtl", "block", "inline", "run-in",
+    "flow", "flow-root", "table", "flex", "grid", "ruby", "list-item",
+    "table-row-group", "table-header-group", "table-footer-group", "table-row",
+    "table-cell", "table-column-group", "table-column", "table-caption",
+    "ruby-base", "ruby-text", "ruby-base-container", "ruby-text-container",
+    "contents", "inline-block", "inline-table", "inline-flex", "inline-grid",
+    "hanging", "content", "row", "row-reverse", "column", "column-reverse",
+    "_number", "nowrap", "wrap", "wrap-reverse", "snap-block", "start", "end",
+    "near", "snap-inline", "_integer", "region", "page", "serif", "sans-serif",
+    "cursive", "fantasy", "monospace", "system-ui", "emoji", "math",
+    "fangsong", "ui-serif", "ui-sans-serif", "ui-monospace", "ui-rounded",
+    "xx-small", "x-small", "small", "large", "x-large", "xx-large",
+    "xxx-large", "larger", "smaller", "normal", "ultra-condensed",
+    "extra-condensed", "condensed", "semi-condensed", "semi-expanded",
+    "expanded", "extra-expanded", "ultra-expanded", "italic", "oblique",
+    "bold", "bolder", "lighter", "force-end", "allow-end", "min-content",
+    "max-content", "_angle", "manual", "loose", "strict", "anywhere",
+    "visible", "clip", "scroll", "break-word", "static", "relative",
+    "absolute", "sticky", "fixed", "justify", "match-parent", "justify-all",
+    "all", "digits", "underline", "overline", "line-through", "blink", "wavy",
+    "each-line", "inter-word", "inter-character", "mixed", "upright",
+    "sideways", "ellipsis", "capitalize", "uppercase", "lowercase",
+    "full-width", "full-size-kana", "embed", "isolate", "bidi-override",
+    "isolate-override", "plaintext", "collapse", "pre", "pre-wrap",
+    "break-spaces", "pre-line", "keep-all", "break-all", "both", "minimum",
+    "maximum", "clear", "horizontal-tb", "vertical-rl", "vertical-lr",
+    "sideways-rl", "sideways-lr", "both-inline", "both-block"
+]
 
 # Units
 
@@ -423,7 +493,7 @@ class Pseudo:
         all_props_enum.append(base_name, "0x{0:04x}".format(all_vals["_undef"]))
         res.append("{{(lxb_char_t *) \"{}\", {}, {}}}".format("_undef", len("_undef"), base_name))
 
-        for val in global_values:
+        for val in list(global_values) + values_order:
             all_vals[val] = values_idx
             values_idx += 1
 
@@ -447,13 +517,7 @@ class Pseudo:
                 base_name = self.make_enum_name("value", val)
 
                 if val not in all_vals:
-                    all_vals[val] = values_idx
-                    values_idx += 1
-
-                    all_props_enum.append(base_name, "0x{0:04x}".format(all_vals[val]))
-                    vals_hash.append({"key": val.lower(), "value": "(void *) {}".format(base_name)})
-
-                    res.append("{{(lxb_char_t *) \"{}\", {}, {}}}".format(val, len(val), base_name))
+                    raise Exception("Append \"{}\" to the end of values_order".format(val))
 
                 enum_name = self.make_enum_name(name, val)
                 prop_enum.append(enum_name, base_name)

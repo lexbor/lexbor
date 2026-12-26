@@ -1,5 +1,5 @@
 [
-    /* Test count: 16 */
+    /* Test count: 19 */
     /* 1 */
     {
         "data": "clear: initial",
@@ -110,6 +110,27 @@
         "data": "clear: both left",
         "results": [
             {"type": "undef", "name": "clear", "value": "both left", "important": false}
+        ]
+    },
+    /* 17 */
+    {
+        "data": "clear: both-inline",
+        "results": [
+            {"type": "property", "name": "clear", "value": "both-inline", "important": false}
+        ]
+    },
+    /* 18 */
+    {
+        "data": "clear: both-block",
+        "results": [
+            {"type": "property", "name": "clear", "value": "both-block", "important": false}
+        ]
+    },
+    /* 19 */
+    {
+        "data": "clear: both-inline both-block",
+        "results": [
+            {"type": "undef", "name": "clear", "value": "both-inline both-block", "important": false}
         ]
     }
 ]
