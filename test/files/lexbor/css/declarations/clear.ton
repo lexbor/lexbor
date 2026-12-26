@@ -1,0 +1,136 @@
+[
+    /* Test count: 19 */
+    /* 1 */
+    {
+        "data": "clear: initial",
+        "results": [
+            {"type": "property", "name": "clear", "value": "initial", "important": false}
+        ]
+    },
+    /* 2 */
+    {
+        "data": "clear: inherit",
+        "results": [
+            {"type": "property", "name": "clear", "value": "inherit", "important": false}
+        ]
+    },
+    /* 3 */
+    {
+        "data": "clear: unset",
+        "results": [
+            {"type": "property", "name": "clear", "value": "unset", "important": false}
+        ]
+    },
+    /* 4 */
+    {
+        "data": "clear: revert",
+        "results": [
+            {"type": "property", "name": "clear", "value": "revert", "important": false}
+        ]
+    },
+    /* 5 */
+    {
+        "data": "clear: inline-start",
+        "results": [
+            {"type": "property", "name": "clear", "value": "inline-start", "important": false}
+        ]
+    },
+    /* 6 */
+    {
+        "data": "clear: inline-end",
+        "results": [
+            {"type": "property", "name": "clear", "value": "inline-end", "important": false}
+        ]
+    },
+    /* 7 */
+    {
+        "data": "clear: block-start",
+        "results": [
+            {"type": "property", "name": "clear", "value": "block-start", "important": false}
+        ]
+    },
+    /* 8 */
+    {
+        "data": "clear: block-end",
+        "results": [
+            {"type": "property", "name": "clear", "value": "block-end", "important": false}
+        ]
+    },
+    /* 9 */
+    {
+        "data": "clear: left",
+        "results": [
+            {"type": "property", "name": "clear", "value": "left", "important": false}
+        ]
+    },
+    /* 10 */
+    {
+        "data": "clear: right",
+        "results": [
+            {"type": "property", "name": "clear", "value": "right", "important": false}
+        ]
+    },
+    /* 11 */
+    {
+        "data": "clear: top",
+        "results": [
+            {"type": "property", "name": "clear", "value": "top", "important": false}
+        ]
+    },
+    /* 12 */
+    {
+        "data": "clear: bottom",
+        "results": [
+            {"type": "property", "name": "clear", "value": "bottom", "important": false}
+        ]
+    },
+    /* 13 */
+    {
+        "data": "clear: both",
+        "results": [
+            {"type": "property", "name": "clear", "value": "both", "important": false}
+        ]
+    },
+    /* 14 */
+    {
+        "data": "clear: none",
+        "results": [
+            {"type": "property", "name": "clear", "value": "none", "important": false}
+        ]
+    },
+    /* 15 */
+    {
+        "data": "clear: auto",
+        "results": [
+            {"type": "undef", "name": "clear", "value": "auto", "important": false}
+        ]
+    },
+    /* 16 */
+    {
+        "data": "clear: both left",
+        "results": [
+            {"type": "undef", "name": "clear", "value": "both left", "important": false}
+        ]
+    },
+    /* 17 */
+    {
+        "data": "clear: both-inline",
+        "results": [
+            {"type": "property", "name": "clear", "value": "both-inline", "important": false}
+        ]
+    },
+    /* 18 */
+    {
+        "data": "clear: both-block",
+        "results": [
+            {"type": "property", "name": "clear", "value": "both-block", "important": false}
+        ]
+    },
+    /* 19 */
+    {
+        "data": "clear: both-inline both-block",
+        "results": [
+            {"type": "undef", "name": "clear", "value": "both-inline both-block", "important": false}
+        ]
+    }
+]
