@@ -129,6 +129,9 @@ static bool
 lxb_selectors_pseudo_class_disabled(const lxb_dom_node_t *node);
 
 static bool
+lxb_selectors_pseudo_class_empty(const lxb_dom_node_t *node);
+
+static bool
 lxb_selectors_pseudo_class_enabled(const lxb_dom_node_t *node);
 
 static bool
@@ -1879,7 +1882,6 @@ lxb_selectors_pseudo_class(const lxb_selectors_t *selectors,
 {
     lexbor_str_t *str;
     lxb_dom_attr_t *attr;
-    const lxb_dom_node_t *root;
     const lxb_css_selector_pseudo_t *pseudo = &selector->u.pseudo;
 
     static const lxb_char_t checkbox[] = "checkbox";
@@ -1965,31 +1967,7 @@ lxb_selectors_pseudo_class(const lxb_selectors_t *selectors,
             return lxb_selectors_pseudo_class_disabled(node);
 
         case LXB_CSS_SELECTOR_PSEUDO_CLASS_EMPTY:
-            root = node;
-            node = node->first_child;
-
-            while (node != NULL) {
-                if (node->local_name != LXB_TAG__EM_COMMENT) {
-                    return false;
-                }
-
-                if (node->first_child != NULL) {
-                    node = node->first_child;
-                }
-                else {
-                    while (node != root && node->next == NULL) {
-                        node = node->parent;
-                    }
-
-                    if (node == root) {
-                        break;
-                    }
-
-                    node = node->next;
-                }
-            }
-
-            return true;
+            return lxb_selectors_pseudo_class_empty(node);
 
         case LXB_CSS_SELECTOR_PSEUDO_CLASS_ENABLED:
             return lxb_selectors_pseudo_class_enabled(node);
@@ -2546,6 +2524,45 @@ lxb_selectors_pseudo_class_disabled(const lxb_dom_node_t *node)
         default:
             return false;
     }
+}
+
+static bool
+lxb_selectors_pseudo_class_empty(const lxb_dom_node_t *node)
+{
+    lxb_char_t chr;
+    const lexbor_str_t *str;
+
+    node = node->first_child;
+
+    while (node != NULL) {
+        switch (node->type) {
+            case LXB_DOM_NODE_TYPE_ELEMENT:
+                return false;
+
+            case LXB_DOM_NODE_TYPE_TEXT:
+            case LXB_DOM_NODE_TYPE_CDATA_SECTION:
+                str = &lxb_dom_interface_character_data(node)->data;
+
+                for (size_t i = 0; i < str->length; i++) {
+                    chr = str->data[i];
+
+                    if (chr != ' ' && chr != '\t'
+                        && chr != '\n' && chr != '\r')
+                    {
+                        return false;
+                    }
+                }
+
+                break;
+
+            default:
+                break;
+        }
+
+        node = node->next;
+    }
+
+    return true;
 }
 
 static bool
