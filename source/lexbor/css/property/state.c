@@ -809,9 +809,11 @@ lxb_css_property_state_color_hsla(lxb_css_parser_t *parser,
     lxb_css_property_state_check_token(parser, token);
 
     if (token->type == LXB_CSS_SYNTAX_TOKEN_COMMA) {
-        /* Deprecated format. */
+        /* Deprecated format, hwb() never had it. */
 
-        if (hsl->h.type == LXB_CSS_VALUE_NONE) {
+        if (hsl->h.type == LXB_CSS_VALUE_NONE
+            || color->type == LXB_CSS_COLOR_HWB)
+        {
             return false;
         }
 
@@ -852,6 +854,9 @@ lxb_css_property_state_color_hsla(lxb_css_parser_t *parser,
     else if (token->type == LXB_CSS_SYNTAX_TOKEN_R_PARENTHESIS) {
         lxb_css_syntax_parser_consume(parser);
         return true;
+    }
+    else {
+        return false;
     }
 
     res = lxb_css_property_state_number_percentage_none(parser, token, &hsl->a);

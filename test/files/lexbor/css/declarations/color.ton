@@ -1,0 +1,80 @@
+[
+    /* Test count: 11 */
+    /* 1 */
+    {
+        "data": "color: hsl(120 50% 50%)",
+        "results": [
+            {"type": "property", "name": "color", "value": "hsl(120 50% 50%)", "important": false}
+        ]
+    },
+    /* 2 */
+    {
+        "data": "color: hsl(120 50% 50% / 0.5)",
+        "results": [
+            {"type": "property", "name": "color", "value": "hsl(120 50% 50% / 0.5)", "important": false}
+        ]
+    },
+    /* 3 */
+    {
+        "data": "color: hsl(120, 50%, 50%)",
+        "results": [
+            {"type": "property", "name": "color", "value": "hsl(120, 50%, 50%)", "important": false}
+        ]
+    },
+    /* 4 */
+    {
+        "data": "color: hsla(120, 50%, 50%, 0.5)",
+        "results": [
+            {"type": "property", "name": "color", "value": "hsla(120, 50%, 50%, 0.5)", "important": false}
+        ]
+    },
+    /* 5 */
+    {
+        "data": "color: hwb(120 10% 10%)",
+        "results": [
+            {"type": "property", "name": "color", "value": "hwb(120 10% 10%)", "important": false}
+        ]
+    },
+    /* 6 */
+    {
+        "data": "color: hwb(120 10% 10% / 50%)",
+        "results": [
+            {"type": "property", "name": "color", "value": "hwb(120 10% 10% / 50%)", "important": false}
+        ]
+    },
+    /* 7 */
+    {
+        "data": "color: hsl(120 50% 50% 0.5)",
+        "results": [
+            {"type": "undef", "name": "color", "value": "hsl(120 50% 50% 0.5)", "important": false}
+        ]
+    },
+    /* 8 */
+    {
+        "data": "color: hsla(none none none none)",
+        "results": [
+            {"type": "undef", "name": "color", "value": "hsla(none none none none)", "important": false}
+        ]
+    },
+    /* 9 */
+    {
+        "data": "color: hwb(120 10% 10% 50%)",
+        "results": [
+            {"type": "undef", "name": "color", "value": "hwb(120 10% 10% 50%)", "important": false}
+        ]
+    },
+    /* 10 */
+    {
+        "data": "color: hwb(120, 10%, 10%)",
+        "results": [
+            {"type": "undef", "name": "color", "value": "hwb(120, 10%, 10%)", "important": false}
+        ]
+    },
+    /* 11 */
+    {
+        "data": "color: hwb(120, 10%, 10%, 0.5)",
+        "results": [
+            {"type": "undef", "name": "color", "value": "hwb(120, 10%, 10%, 0.5)", "important": false}
+        ]
+    }
+]
