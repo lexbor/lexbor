@@ -1,5 +1,5 @@
 [
-    /* Test count: 9 */
+    /* Test count: 18 */
     /* 1 */
     {
         "data": "font-style: normal",
@@ -61,6 +61,69 @@
         "data": "font-style: oblique 91deg",
         "results": [
             {"type": "undef", "name": "font-style", "value": "oblique 91deg", "important": false}
+        ]
+    },
+    /* 10 */
+    {
+        "data": "font-style: oblique !important",
+        "results": [
+            {"type": "property", "name": "font-style", "value": "oblique", "important": true}
+        ]
+    },
+    /* 11 */
+    {
+        "data": "font-style: oblique -90deg",
+        "results": [
+            {"type": "property", "name": "font-style", "value": "oblique -90deg", "important": false}
+        ]
+    },
+    /* 12 */
+    {
+        "data": "font-style: oblique -91deg",
+        "results": [
+            {"type": "undef", "name": "font-style", "value": "oblique -91deg", "important": false}
+        ]
+    },
+    /* 13 */
+    {
+        "data": "font-style: oblique 100grad",
+        "results": [
+            {"type": "property", "name": "font-style", "value": "oblique 100grad", "important": false}
+        ]
+    },
+    /* 14 */
+    {
+        "data": "font-style: oblique 101grad",
+        "results": [
+            {"type": "undef", "name": "font-style", "value": "oblique 101grad", "important": false}
+        ]
+    },
+    /* 15 */
+    {
+        "data": "font-style: oblique 1.57rad",
+        "results": [
+            {"type": "property", "name": "font-style", "value": "oblique 1.57rad", "important": false}
+        ]
+    },
+    /* 16 */
+    {
+        "data": "font-style: oblique 1.58rad",
+        "results": [
+            {"type": "undef", "name": "font-style", "value": "oblique 1.58rad", "important": false}
+        ]
+    },
+    /* 17 */
+    {
+        "data": "font-style: oblique -0.25turn",
+        "results": [
+            {"type": "property", "name": "font-style", "value": "oblique -0.25turn", "important": false}
+        ]
+    },
+    /* 18 */
+    {
+        "data": "font-style: oblique 1turn",
+        "results": [
+            {"type": "undef", "name": "font-style", "value": "oblique 1turn", "important": false}
         ]
     }
 ]

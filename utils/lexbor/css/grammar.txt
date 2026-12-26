@@ -8,8 +8,8 @@
 
 <angle> = [<number min=0 max=360> deg^WS] | [<number min=-100 max=100> grad^WS] |
           [<number min=0 max=2> rad^WS]   | [<number min=0 max=1> turn^WS]
-<angle-90-deg> = [<number min=-90 max=90> deg^WS] | [<number min=-90 max=90> grad^WS] |
-                 [<number min=-90 max=90> rad^WS]   | [<number min=-90 max=90> turn^WS]
+<angle-90-deg> = [<number min=-90 max=90> deg^WS] | [<number min=-100 max=100> grad^WS] |
+                 [<number min=-1.57 max=1.57> rad^WS]   | [<number min=-0.25 max=0.25> turn^WS]
 <time> = <number> <time-units>^WS
 <frequency> = <number> <frequency-units>^WS
 <resolution> = <number> <resolution-units>^WS
@@ -30,6 +30,8 @@
 <min-max> = <length-percentage min=0 max=128> | min-content | max-content
 <padding-value> = <length-percentage min=0 max=128>
 <margin-value> = <padding-value> | auto
+<flex-basis-value> = content | auto | min-content | max-content | <percentage min=0 max=128> |
+                     <number min=0 max=128> [<relative-units> | <absolute-units>]^WS
 
 <border-values> = [<line-width> || <line-style> || <color-handler>/1]
 <line-width> = <length min=0 max=128> | thin | medium | thick
@@ -188,7 +190,7 @@
 <text-justify> = auto | none | inter-word | inter-character
 <text-indent> = <length-percentage> && hanging? && each-line?
 <white-space> = normal | pre | nowrap | pre-wrap | break-spaces | pre-line
-<tab-size> = <number> | <length>
+<tab-size> = <number min=0> | <length min=0>
 <word-break> = normal | keep-all | break-all | break-word
 <line-break> = auto | loose | normal | strict | anywhere
 <hyphens> = none | manual | auto
@@ -228,7 +230,7 @@
 <flex-direction> = row | row-reverse | column | column-reverse
 <flex-wrap> = nowrap | wrap | wrap-reverse
 <flex-flow> = <flex-direction> || <flex-wrap>
-<flex> = none | [ <flex-grow> <flex-shrink>? || <flex-basis> ]
+<flex> = none | [ <flex-grow> <flex-shrink>? || <flex-basis-value> ] | [ <flex-grow> <flex-shrink> 0 ]
 <flex-grow> = <number min=0>
 <flex-shrink> = <number min=0>
 <flex-basis> = content | <width>
@@ -242,7 +244,7 @@
 <alignment-baseline> = baseline | text-bottom | alphabetic | ideographic | middle | central | mathematical | text-top
 <baseline-shift> = 	<length-percentage> | sub | super | top | center | bottom
 <baseline-source> = auto | first | last
-<line-height> = normal | <number> | <length-percentage>
+<line-height> = normal | <number min=0> | <length-percentage min=0>
 
 <z-index> = auto | <integer>
 <direction> = ltr | rtl

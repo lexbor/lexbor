@@ -1,5 +1,5 @@
 [
-    /* Test count: 81 */
+    /* Test count: 95 */
     /* 1 */
     {
         "data": "width: 10px",
@@ -565,6 +565,104 @@
         "data": "border-left: -1px",
         "results": [
             {"type": "undef", "name": "border-left", "value": "-1px", "important": false}
+        ]
+    },
+    /* 82 */
+    {
+        "data": "flex: 1",
+        "results": [
+            {"type": "property", "name": "flex", "value": "1", "important": false}
+        ]
+    },
+    /* 83 */
+    {
+        "data": "flex: 1 2",
+        "results": [
+            {"type": "property", "name": "flex", "value": "1 2", "important": false}
+        ]
+    },
+    /* 84 */
+    {
+        "data": "flex: 1 2 5px",
+        "results": [
+            {"type": "property", "name": "flex", "value": "1 2 5px", "important": false}
+        ]
+    },
+    /* 85 */
+    {
+        "data": "flex: 1 2 0",
+        "results": [
+            {"type": "property", "name": "flex", "value": "1 2 0", "important": false}
+        ]
+    },
+    /* 86 */
+    {
+        "data": "flex: 5px 1 2",
+        "results": [
+            {"type": "property", "name": "flex", "value": "1 2 5px", "important": false}
+        ]
+    },
+    /* 87 */
+    {
+        "data": "flex: -1",
+        "results": [
+            {"type": "undef", "name": "flex", "value": "-1", "important": false}
+        ]
+    },
+    /* 88 */
+    {
+        "data": "flex: 1 -1",
+        "results": [
+            {"type": "undef", "name": "flex", "value": "1 -1", "important": false}
+        ]
+    },
+    /* 89 */
+    {
+        "data": "flex: -1 1 5px",
+        "results": [
+            {"type": "undef", "name": "flex", "value": "-1 1 5px", "important": false}
+        ]
+    },
+    /* 90 */
+    {
+        "data": "flex: 1 -1 5px",
+        "results": [
+            {"type": "undef", "name": "flex", "value": "1 -1 5px", "important": false}
+        ]
+    },
+    /* 91 */
+    {
+        "data": "flex: 5px -1",
+        "results": [
+            {"type": "undef", "name": "flex", "value": "5px -1", "important": false}
+        ]
+    },
+    /* 92 */
+    {
+        "data": "flex: 5px 1 -1",
+        "results": [
+            {"type": "undef", "name": "flex", "value": "5px 1 -1", "important": false}
+        ]
+    },
+    /* 93 */
+    {
+        "data": "flex: 1 1 -5px",
+        "results": [
+            {"type": "undef", "name": "flex", "value": "1 1 -5px", "important": false}
+        ]
+    },
+    /* 94 */
+    {
+        "data": "flex: 1 2 3",
+        "results": [
+            {"type": "undef", "name": "flex", "value": "1 2 3", "important": false}
+        ]
+    },
+    /* 95 */
+    {
+        "data": "flex: 0 1 2",
+        "results": [
+            {"type": "undef", "name": "flex", "value": "0 1 2", "important": false}
         ]
     }
 ]

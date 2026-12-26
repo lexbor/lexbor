@@ -463,7 +463,6 @@ compare_declr(helper_t *helper, lxb_css_rule_t *rule,
     lexbor_str_t *str = &helper->str;
     lxb_css_rule_declaration_t *declr = lxb_css_rule_declaration(rule);
 
-    /* LXB_CSS_PROPERTY__LAST_ENTRY stands for any known property. */
     if ((type == LXB_CSS_PROPERTY__LAST_ENTRY)
         ? declr->type <= LXB_CSS_PROPERTY__CUSTOM : declr->type != type)
     {

@@ -809,7 +809,7 @@ lxb_css_property_state_color_hsla(lxb_css_parser_t *parser,
     lxb_css_property_state_check_token(parser, token);
 
     if (token->type == LXB_CSS_SYNTAX_TOKEN_COMMA) {
-        /* Deprecated format, hwb() never had it. */
+        /* Deprecated format. */
 
         if (hsl->h.type == LXB_CSS_VALUE_NONE
             || color->type == LXB_CSS_COLOR_HWB)
@@ -3315,6 +3315,7 @@ lxb_css_property_state_font_style(lxb_css_parser_t *parser,
                                   const lxb_css_syntax_token_t *token, void *ctx)
 {
     bool res;
+    double max;
     lxb_css_value_type_t type;
     lxb_css_rule_declaration_t *declar = ctx;
     lxb_css_property_font_style_t *fs = declar->u.font_style;
@@ -3347,14 +3348,30 @@ lxb_css_property_state_font_style(lxb_css_parser_t *parser,
             res = lxb_css_property_state_angle(parser, token, &fs->angle);
 
             if (res) {
-                if (fs->angle.num < -90 || fs->angle.num > 90) {
+                switch (fs->angle.unit) {
+                    case LXB_CSS_UNIT_GRAD:
+                        max = 100;
+                        break;
+
+                    case LXB_CSS_UNIT_RAD:
+                        max = 1.5707963267948966;
+                        break;
+
+                    case LXB_CSS_UNIT_TURN:
+                        max = 0.25;
+                        break;
+
+                    default:
+                        max = 90;
+                        break;
+                }
+
+                if (fs->angle.num < -max || fs->angle.num > max) {
                     return lxb_css_parser_failed(parser);
                 }
 
                 return lxb_css_parser_success(parser);
             }
-
-            /* The token is not a part of the value: leave it for the caller. */
 
             fs->angle.unit = (lxb_css_unit_angle_t) LXB_CSS_UNIT__UNDEF;
 
@@ -3967,6 +3984,10 @@ lxb_css_property_state_flex_grow_shrink(lxb_css_parser_t *parser,
 {
     bool res;
 
+    if (lxb_css_property_state_is_negative(token)) {
+        return false;
+    }
+
     res = lxb_css_property_state_number(parser, token, &flex->grow.number);
     if (!res) {
         return false;
@@ -3977,6 +3998,10 @@ lxb_css_property_state_flex_grow_shrink(lxb_css_parser_t *parser,
     lxb_css_syntax_parser_consume(parser);
     token = lxb_css_syntax_parser_token_wo_ws(parser);
     lxb_css_property_state_check_token(parser, token);
+
+    if (lxb_css_property_state_is_negative(token)) {
+        return true;
+    }
 
     res = lxb_css_property_state_number(parser, token, &flex->shrink.number);
     if (res) {
@@ -4032,28 +4057,7 @@ lxb_css_property_state_flex(lxb_css_parser_t *parser,
         token = lxb_css_syntax_parser_token_wo_ws(parser);
         lxb_css_property_state_check_token(parser, token);
 
-        res = lxb_css_property_state_flex_grow_basis(parser, token, flex);
-
-        if (!res && token->type != LXB_CSS_SYNTAX_TOKEN__END) {
-            flex->basis.type = LXB_CSS_VALUE__NUMBER;
-            flex->basis.u.length.num = flex->grow.number.num;
-            flex->basis.u.length.unit = LXB_CSS_UNIT__UNDEF;
-            flex->basis.u.length.is_float = flex->grow.number.is_float;
-
-            flex->grow.type = LXB_CSS_VALUE__UNDEF;
-
-            if (flex->shrink.type != LXB_CSS_VALUE__UNDEF) {
-                flex->grow = flex->shrink;
-                flex->shrink.type = LXB_CSS_VALUE__UNDEF;
-
-                goto try_shrink_last;
-            }
-
-            res = lxb_css_property_state_flex_grow_shrink(parser, token, flex);
-            if (!res) {
-                return lxb_css_parser_failed(parser);
-            }
-        }
+        (void) lxb_css_property_state_flex_grow_basis(parser, token, flex);
 
         return lxb_css_parser_success(parser);
     }
@@ -4092,15 +4096,6 @@ lxb_css_property_state_flex(lxb_css_parser_t *parser,
     }
 
     lxb_css_syntax_parser_consume(parser);
-
-    return lxb_css_parser_success(parser);
-
-try_shrink_last:
-
-    res = lxb_css_property_state_number(parser, token, &flex->shrink.number);
-    if (res) {
-        flex->shrink.type = LXB_CSS_FLEX_SHRINK__NUMBER;
-    }
 
     return lxb_css_parser_success(parser);
 }
