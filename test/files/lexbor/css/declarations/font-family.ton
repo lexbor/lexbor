@@ -52,7 +52,7 @@
     {
         "data": "font-family: serif Pro",
         "results": [
-            {"type": "property", "name": "font-family", "value": "\"serif Pro\"", "important": false}
+            {"type": "undef", "name": "font-family", "value": "serif Pro", "important": false}
         ]
     },
     /* 9 */
@@ -95,6 +95,251 @@
         "data": "font-family: Segoe UI,",
         "results": [
             {"type": "undef", "name": "font-family", "value": "Segoe UI,", "important": false}
+        ]
+    },
+    /* 15 */
+    {
+        "data": "font-family: Mercury Serif, serif",
+        "results": [
+            {"type": "property", "name": "font-family", "value": "\"Mercury Serif\", serif", "important": false}
+        ]
+    },
+    /* 16 */
+    {
+        "data": "font-family: cursive serif",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "cursive serif", "important": false}
+        ]
+    },
+    /* 17 */
+    {
+        "data": "font-family: SERIF Pro",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "SERIF Pro", "important": false}
+        ]
+    },
+    /* 18 */
+    {
+        "data": "font-family: Arial, sans-serif Pro, serif",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "Arial, sans-serif Pro, serif", "important": false}
+        ]
+    },
+    /* 19 */
+    {
+        "data": "font-family: fantasy Foo",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "fantasy Foo", "important": false}
+        ]
+    },
+    /* 20 */
+    {
+        "data": "font-family: monospace Foo",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "monospace Foo", "important": false}
+        ]
+    },
+    /* 21 */
+    {
+        "data": "font-family: system-ui Foo",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "system-ui Foo", "important": false}
+        ]
+    },
+    /* 22 */
+    {
+        "data": "font-family: math Foo",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "math Foo", "important": false}
+        ]
+    },
+    /* 23 */
+    {
+        "data": "font-family: ui-serif Foo",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "ui-serif Foo", "important": false}
+        ]
+    },
+    /* 24 */
+    {
+        "data": "font-family: ui-sans-serif Foo",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "ui-sans-serif Foo", "important": false}
+        ]
+    },
+    /* 25 */
+    {
+        "data": "font-family: ui-monospace Foo",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "ui-monospace Foo", "important": false}
+        ]
+    },
+    /* 26 */
+    {
+        "data": "font-family: ui-rounded Foo",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "ui-rounded Foo", "important": false}
+        ]
+    },
+    /* 27 */
+    {
+        "data": "font-family: serif 'Foo'",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "serif 'Foo'", "important": false}
+        ]
+    },
+    /* 28 */
+    {
+        "data": "font-family: Emoji One, Fangsong Std",
+        "results": [
+            {"type": "property", "name": "font-family", "value": "\"Emoji One\", \"Fangsong Std\"", "important": false}
+        ]
+    },
+    /* 29 */
+    {
+        "data": "font-family: Red Hat Display, Black Ops One",
+        "results": [
+            {"type": "property", "name": "font-family", "value": "\"Red Hat Display\", \"Black Ops One\"", "important": false}
+        ]
+    },
+    /* 30 */
+    {
+        "data": "font-family: Foo inherit",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "Foo inherit", "important": false}
+        ]
+    },
+    /* 31 */
+    {
+        "data": "font-family: inherit Foo",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "inherit Foo", "important": false}
+        ]
+    },
+    /* 32 */
+    {
+        "data": "font-family: Foo initial Bar",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "Foo initial Bar", "important": false}
+        ]
+    },
+    /* 33 */
+    {
+        "data": "font-family: initial Foo",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "initial Foo", "important": false}
+        ]
+    },
+    /* 34 */
+    {
+        "data": "font-family: Foo unset",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "Foo unset", "important": false}
+        ]
+    },
+    /* 35 */
+    {
+        "data": "font-family: unset Foo",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "unset Foo", "important": false}
+        ]
+    },
+    /* 36 */
+    {
+        "data": "font-family: Foo revert",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "Foo revert", "important": false}
+        ]
+    },
+    /* 37 */
+    {
+        "data": "font-family: revert Foo",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "revert Foo", "important": false}
+        ]
+    },
+    /* 38 */
+    {
+        "data": "font-family: Foo revert-layer",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "Foo revert-layer", "important": false}
+        ]
+    },
+    /* 39 */
+    {
+        "data": "font-family: revert-layer Foo",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "revert-layer Foo", "important": false}
+        ]
+    },
+    /* 40 */
+    {
+        "data": "font-family: Foo revert-rule",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "Foo revert-rule", "important": false}
+        ]
+    },
+    /* 41 */
+    {
+        "data": "font-family: revert-rule Foo",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "revert-rule Foo", "important": false}
+        ]
+    },
+    /* 42 */
+    {
+        "data": "font-family: Foo default",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "Foo default", "important": false}
+        ]
+    },
+    /* 43 */
+    {
+        "data": "font-family: default Foo",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "default Foo", "important": false}
+        ]
+    },
+    /* 44 */
+    {
+        "data": "font-family: Arial, Foo DEFAULT, serif",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "Arial, Foo DEFAULT, serif", "important": false}
+        ]
+    },
+    /* 45 */
+    {
+        "data": "font-family: Foo \\69nherit",
+        "results": [
+            {"type": "undef", "name": "font-family", "value": "Foo \\69nherit", "important": false}
+        ]
+    },
+    /* 46 */
+    {
+        "data": "font-family: Foo inherits Display",
+        "results": [
+            {"type": "property", "name": "font-family", "value": "\"Foo inherits Display\"", "important": false}
+        ]
+    },
+    /* 47 */
+    {
+        "data": "font-family: 'Foo inherit', 'serif Pro'",
+        "results": [
+            {"type": "property", "name": "font-family", "value": "\"Foo inherit\", \"serif Pro\"", "important": false}
+        ]
+    },
+    /* 48 */
+    {
+        "data": "font-family: inherit",
+        "results": [
+            {"type": "property", "name": "font-family", "value": "inherit", "important": false}
+        ]
+    },
+    /* 49 */
+    {
+        "data": "font-family: serif, Foo Bar, monospace !important",
+        "results": [
+            {"type": "property", "name": "font-family", "value": "serif, \"Foo Bar\", monospace", "important": true}
         ]
     }
 ]
