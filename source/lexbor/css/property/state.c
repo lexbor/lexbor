@@ -3078,10 +3078,64 @@ next:
     }
 }
 
+static bool
+lxb_css_property_state_font_family_keyword(lxb_css_value_type_t type)
+{
+    switch (type) {
+        case LXB_CSS_VALUE_INITIAL:
+        case LXB_CSS_VALUE_INHERIT:
+        case LXB_CSS_VALUE_UNSET:
+        case LXB_CSS_VALUE_REVERT:
+        case LXB_CSS_FONT_FAMILY_SERIF:
+        case LXB_CSS_FONT_FAMILY_SANS_SERIF:
+        case LXB_CSS_FONT_FAMILY_CURSIVE:
+        case LXB_CSS_FONT_FAMILY_FANTASY:
+        case LXB_CSS_FONT_FAMILY_MONOSPACE:
+        case LXB_CSS_FONT_FAMILY_SYSTEM_UI:
+        case LXB_CSS_FONT_FAMILY_MATH:
+        case LXB_CSS_FONT_FAMILY_UI_SERIF:
+        case LXB_CSS_FONT_FAMILY_UI_SANS_SERIF:
+        case LXB_CSS_FONT_FAMILY_UI_MONOSPACE:
+        case LXB_CSS_FONT_FAMILY_UI_ROUNDED:
+            return true;
+
+        default:
+            return false;
+    }
+}
+
+static bool
+lxb_css_property_state_font_family_reserved(const lxb_char_t *data,
+                                            size_t length)
+{
+    size_t i;
+
+    static const lexbor_str_t names[] = {
+        lexbor_str("initial"),
+        lexbor_str("inherit"),
+        lexbor_str("unset"),
+        lexbor_str("revert"),
+        lexbor_str("revert-layer"),
+        lexbor_str("revert-rule"),
+        lexbor_str("default")
+    };
+
+    for (i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+        if (names[i].length == length
+            && lexbor_str_data_ncasecmp(names[i].data, data, length))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 bool
 lxb_css_property_state_font_family(lxb_css_parser_t *parser,
                                    const lxb_css_syntax_token_t *token, void *ctx)
 {
+    bool is_ident;
     size_t length;
     const lxb_char_t *data;
     lexbor_str_t *str;
@@ -3100,17 +3154,24 @@ lxb_css_property_state_font_family(lxb_css_parser_t *parser,
             return lxb_css_parser_memory_fail(parser);
         }
 
+        is_ident = false;
+        type = LXB_CSS_VALUE__UNDEF;
+        str = &name->u.str;
+
         if (token->type == LXB_CSS_SYNTAX_TOKEN_IDENT) {
             data = lxb_css_syntax_token_ident(token)->data;
             length = lxb_css_syntax_token_ident(token)->length;
 
             type = lxb_css_value_by_name(data, length);
-            if (type != LXB_CSS_VALUE__UNDEF) {
+
+            if (lxb_css_property_state_font_family_keyword(type)) {
                 name->generic = true;
                 name->u.type = type;
 
                 goto next;
             }
+
+            is_ident = true;
         }
         else if (token->type == LXB_CSS_SYNTAX_TOKEN_STRING) {
             data = lxb_css_syntax_token_string(token)->data;
@@ -3122,10 +3183,8 @@ lxb_css_property_state_font_family(lxb_css_parser_t *parser,
 
         name->generic = false;
 
-        str = &name->u.str;
-
         (void) lexbor_str_init(str, mraw, length);
-        if (name->u.str.data == NULL) {
+        if (str->data == NULL) {
             return lxb_css_parser_memory_fail(parser);
         }
 
@@ -3150,6 +3209,44 @@ lxb_css_property_state_font_family(lxb_css_parser_t *parser,
         lxb_css_syntax_parser_consume(parser);
         token = lxb_css_syntax_parser_token_wo_ws(parser);
         lxb_css_property_state_check_token(parser, token);
+
+        if (is_ident) {
+            if (token->type == LXB_CSS_SYNTAX_TOKEN_IDENT) {
+                if (lxb_css_property_state_font_family_reserved(str->data,
+                                                                str->length))
+                {
+                    return lxb_css_parser_failed(parser);
+                }
+
+                type = LXB_CSS_VALUE__UNDEF;
+            }
+
+            while (token->type == LXB_CSS_SYNTAX_TOKEN_IDENT) {
+                data = lxb_css_syntax_token_ident(token)->data;
+                length = lxb_css_syntax_token_ident(token)->length;
+
+                if (lxb_css_property_state_font_family_reserved(data, length)) {
+                    return lxb_css_parser_failed(parser);
+                }
+
+                if (lexbor_str_append_one(str, mraw, ' ') == NULL
+                    || lexbor_str_append(str, mraw, data, length) == NULL)
+                {
+                    return lxb_css_parser_memory_fail(parser);
+                }
+
+                lxb_css_syntax_parser_consume(parser);
+                token = lxb_css_syntax_parser_token_wo_ws(parser);
+                lxb_css_property_state_check_token(parser, token);
+            }
+
+            if (type != LXB_CSS_VALUE__UNDEF) {
+                (void) lexbor_str_destroy(str, mraw, false);
+
+                name->generic = true;
+                name->u.type = type;
+            }
+        }
 
         if (token->type != LXB_CSS_SYNTAX_TOKEN_COMMA) {
             if (token->type == LXB_CSS_SYNTAX_TOKEN__END) {
