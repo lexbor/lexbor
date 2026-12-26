@@ -218,7 +218,7 @@
 <float-reference> = inline | column | region | page
 <float> = block-start | block-end | inline-start | inline-end | snap-block
           | <snap-block()> | snap-inline | <snap-inline()> | left | right | top | bottom | none
-<clear> = inline-start | inline-end | block-start | block-end | left | right | top | bottom | none
+<clear> = inline-start | inline-end | block-start | block-end | left | right | top | bottom | both | none
 <float-defer> = <integer> | last | none
 <float-offset> = <length> | <percentage>
 
