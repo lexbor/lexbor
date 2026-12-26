@@ -17,7 +17,8 @@ import LXB
 attributes_name = [
     "accept", "accept-charset", "active", "align", "alink", "alt", "axis",
     "bgcolor", "charset", "checked", "class", "clear", "codetype", "color",
-    "compact", "content", "declare", "defer", "dir", "direction", "disabled",
+    "compact", "content", "contenteditable", "declare", "defer", "dir",
+    "direction", "disabled",
     "enctype", "face", "focus", "for", "frame", "height", "href", "hreflang",
     "hover", "html", "http-equiv", "id", "is", "lang", "language", "link",
     "maxlength", "media", "method", "multiple", "nohref", "noresize", "noshade",

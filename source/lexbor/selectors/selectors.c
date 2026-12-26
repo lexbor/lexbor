@@ -2090,7 +2090,8 @@ lxb_selectors_pseudo_class(const lxb_selectors_t *selectors,
             return false;
 
         case LXB_CSS_SELECTOR_PSEUDO_CLASS_READ_ONLY:
-            return !lxb_selectors_pseudo_class_read_write(node);
+            return node->ns == LXB_NS_HTML
+                && !lxb_selectors_pseudo_class_read_write(node);
 
         case LXB_CSS_SELECTOR_PSEUDO_CLASS_READ_WRITE:
             return lxb_selectors_pseudo_class_read_write(node);
@@ -2648,6 +2649,80 @@ lxb_selectors_pseudo_class_last_of_type(const lxb_dom_node_t *node)
 }
 
 static bool
+lxb_selectors_attr_value_equal(const lxb_dom_attr_t *attr,
+                               const lexbor_str_t *str)
+{
+    return attr->value != NULL && attr->value->length == str->length
+        && lexbor_str_data_ncasecmp(attr->value->data, str->data, str->length);
+}
+
+static bool
+lxb_selectors_input_readonly_applies(const lxb_dom_node_t *node)
+{
+    const lxb_dom_attr_t *attr;
+
+    static const lexbor_str_t types[] = {
+        lexbor_str("button"), lexbor_str("checkbox"), lexbor_str("color"),
+        lexbor_str("file"), lexbor_str("hidden"), lexbor_str("image"),
+        lexbor_str("radio"), lexbor_str("range"), lexbor_str("reset"),
+        lexbor_str("submit")
+    };
+
+    attr = lxb_dom_element_attr_by_id(lxb_dom_interface_element(node),
+                                      LXB_DOM_ATTR_TYPE);
+    if (attr == NULL) {
+        return true;
+    }
+
+    for (size_t i = 0; i < sizeof(types) / sizeof(lexbor_str_t); i++) {
+        if (lxb_selectors_attr_value_equal(attr, &types[i])) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static bool
+lxb_selectors_is_editable(const lxb_dom_node_t *node)
+{
+    const lxb_dom_attr_t *attr;
+
+    static const lexbor_str_t str_true = lexbor_str("true");
+    static const lexbor_str_t str_false = lexbor_str("false");
+    static const lexbor_str_t str_plain = lexbor_str("plaintext-only");
+
+    while (node != NULL && node->type == LXB_DOM_NODE_TYPE_ELEMENT) {
+        attr = lxb_dom_element_attr_by_id(lxb_dom_interface_element(node),
+                                          LXB_DOM_ATTR_CONTENTEDITABLE);
+        if (attr != NULL) {
+            if (lxb_selectors_attr_value_equal(attr, &str_false)) {
+                return false;
+            }
+
+            if (node->ns == LXB_NS_HTML
+                && (attr->value == NULL || attr->value->length == 0
+                    || lxb_selectors_attr_value_equal(attr, &str_true)
+                    || lxb_selectors_attr_value_equal(attr, &str_plain)))
+            {
+                return true;
+            }
+        }
+
+        if (node->ns != LXB_NS_HTML
+            && (node->ns != LXB_NS_SVG || node->local_name != LXB_TAG_SVG)
+            && (node->ns != LXB_NS_MATH || node->local_name != LXB_TAG_MATH))
+        {
+            return false;
+        }
+
+        node = node->parent;
+    }
+
+    return false;
+}
+
+static bool
 lxb_selectors_pseudo_class_read_write(const lxb_dom_node_t *node)
 {
     lxb_dom_attr_t *attr;
@@ -2662,10 +2737,16 @@ lxb_selectors_pseudo_class_read_write(const lxb_dom_node_t *node)
             return false;
         }
 
+        if (node->local_name == LXB_TAG_INPUT
+            && !lxb_selectors_input_readonly_applies(node))
+        {
+            return false;
+        }
+
         return !lxb_selectors_pseudo_class_disabled(node);
     }
 
-    return false;
+    return lxb_selectors_is_editable(node);
 }
 
 static bool
