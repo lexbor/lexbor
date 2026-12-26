@@ -2280,9 +2280,7 @@ lxb_selectors_pseudo_class_function(lxb_selectors_t *selectors,
 
             if (pseudo->type == LXB_CSS_SELECTOR_PSEUDO_CLASS_FUNCTION_NTH_CHILD) {
                 while (node != NULL) {
-                    if (node->local_name != LXB_TAG__TEXT
-                        && node->local_name != LXB_TAG__EM_COMMENT)
-                    {
+                    if (node->type == LXB_DOM_NODE_TYPE_ELEMENT) {
                         index++;
                     }
 
@@ -2291,9 +2289,7 @@ lxb_selectors_pseudo_class_function(lxb_selectors_t *selectors,
             }
             else {
                 while (node != NULL) {
-                    if (node->local_name != LXB_TAG__TEXT
-                        && node->local_name != LXB_TAG__EM_COMMENT)
-                    {
+                    if (node->type == LXB_DOM_NODE_TYPE_ELEMENT) {
                         index++;
                     }
 
@@ -2579,9 +2575,7 @@ lxb_selectors_pseudo_class_first_child(const lxb_dom_node_t *node)
     node = node->prev;
 
     while (node != NULL) {
-        if (node->local_name != LXB_TAG__TEXT
-            && node->local_name != LXB_TAG__EM_COMMENT)
-        {
+        if (node->type == LXB_DOM_NODE_TYPE_ELEMENT) {
             return false;
         }
 
@@ -2616,9 +2610,7 @@ lxb_selectors_pseudo_class_last_child(const lxb_dom_node_t *node)
     node = node->next;
 
     while (node != NULL) {
-        if (node->local_name != LXB_TAG__TEXT
-            && node->local_name != LXB_TAG__EM_COMMENT)
-        {
+        if (node->type == LXB_DOM_NODE_TYPE_ELEMENT) {
             return false;
         }
 

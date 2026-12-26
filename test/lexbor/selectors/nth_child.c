@@ -117,6 +117,28 @@ TEST_BEGIN(nested)
 }
 TEST_END
 
+TEST_BEGIN(doctype)
+{
+    static const char html[] =
+        "<!DOCTYPE html><!--comment--><html id=h><body id=b></body></html>";
+
+    static const test_selector_case_t cases[] = {
+        {html, "html:first-child", {{"h", 0}}},
+        {html, "html:last-child", {{"h", 0}}},
+        {html, "html:only-child", {{"h", 0}}},
+        {html, "html:nth-child(1)", {{"h", 0}}},
+        {html, "html:nth-child(2)", {{NULL, 0}}},
+        {html, "html:nth-child(1 of html)", {{"h", 0}}},
+        {html, "html:nth-last-child(1)", {{"h", 0}}},
+        {html, "html:first-child > body", {{"b", 0}}}
+    };
+
+    for (size_t i = 0; i < sizeof(cases) / sizeof(test_selector_case_t); i++) {
+        TEST_CALL_ARGS(test_selector_case, &cases[i]);
+    }
+}
+TEST_END
+
 int
 main(int argc, const char *argv[])
 {
@@ -126,6 +148,7 @@ main(int argc, const char *argv[])
     TEST_ADD(list);
     TEST_ADD(complex);
     TEST_ADD(nested);
+    TEST_ADD(doctype);
 
     TEST_RUN("lexbor/selectors/nth_child");
     TEST_RELEASE();
