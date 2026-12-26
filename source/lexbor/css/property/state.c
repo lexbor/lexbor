@@ -3353,11 +3353,12 @@ lxb_css_property_state_font_style(lxb_css_parser_t *parser,
 
                 return lxb_css_parser_success(parser);
             }
-            else {
-                fs->angle.unit = (lxb_css_unit_angle_t) LXB_CSS_UNIT__UNDEF;
-            }
 
-            break;
+            /* The token is not a part of the value: leave it for the caller. */
+
+            fs->angle.unit = (lxb_css_unit_angle_t) LXB_CSS_UNIT__UNDEF;
+
+            return lxb_css_parser_success(parser);
 
         default:
             return lxb_css_parser_failed(parser);

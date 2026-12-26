@@ -1,0 +1,66 @@
+[
+    /* Test count: 9 */
+    /* 1 */
+    {
+        "data": "font-style: normal",
+        "results": [
+            {"type": "property", "name": "font-style", "value": "normal", "important": false}
+        ]
+    },
+    /* 2 */
+    {
+        "data": "font-style: italic",
+        "results": [
+            {"type": "property", "name": "font-style", "value": "italic", "important": false}
+        ]
+    },
+    /* 3 */
+    {
+        "data": "font-style: oblique",
+        "results": [
+            {"type": "property", "name": "font-style", "value": "oblique", "important": false}
+        ]
+    },
+    /* 4 */
+    {
+        "data": "font-style: oblique 10deg",
+        "results": [
+            {"type": "property", "name": "font-style", "value": "oblique 10deg", "important": false}
+        ]
+    },
+    /* 5 */
+    {
+        "data": "font-style: oblique foo",
+        "results": [
+            {"type": "undef", "name": "font-style", "value": "oblique foo", "important": false}
+        ]
+    },
+    /* 6 */
+    {
+        "data": "font-style: oblique italic",
+        "results": [
+            {"type": "undef", "name": "font-style", "value": "oblique italic", "important": false}
+        ]
+    },
+    /* 7 */
+    {
+        "data": "font-style: oblique 1px",
+        "results": [
+            {"type": "undef", "name": "font-style", "value": "oblique 1px", "important": false}
+        ]
+    },
+    /* 8 */
+    {
+        "data": "font-style: oblique /",
+        "results": [
+            {"type": "undef", "name": "font-style", "value": "oblique /", "important": false}
+        ]
+    },
+    /* 9 */
+    {
+        "data": "font-style: oblique 91deg",
+        "results": [
+            {"type": "undef", "name": "font-style", "value": "oblique 91deg", "important": false}
+        ]
+    }
+]
