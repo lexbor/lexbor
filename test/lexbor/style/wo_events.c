@@ -293,8 +293,9 @@ TEST_BEGIN(wo_events_selectedcontent)
 
     /*
      * With events: attr_mutation->append fires for "selected" attribute,
-     * setting option->selectedness = true.  When the option is popped from
-     * the open elements stack, its content is cloned into <selectedcontent>.
+     * setting option->selectedness = true.  When the select is popped from
+     * the open elements stack, the content of its selected option is cloned
+     * into <selectedcontent>.
      */
 
     test_ne(sc_node->first_child, NULL);
@@ -322,9 +323,9 @@ TEST_BEGIN(wo_events_selectedcontent)
 
     /*
      * With WO_EVENTS: attr_mutation->append is NOT called for "selected",
-     * so option->selectedness stays false.  When popped from open elements,
-     * lxb_html_option_maybe_clone_to_selectedcontent returns early because
-     * selectedness == false.  Result: no children in <selectedcontent>.
+     * so option->selectedness stays false.  When the select is popped from
+     * open elements, lxb_html_select_element_pop_open_elements returns early.
+     * Result: no children in <selectedcontent>.
      */
 
     test_eq(sc_node->first_child, NULL);

@@ -10,9 +10,6 @@
 #include "lexbor/html/interfaces/document.h"
 
 
-static lxb_html_select_element_t *
-lxb_html_option_element_nearest_ancestor_select(lxb_html_option_element_t *option);
-
 lxb_html_option_element_t *
 lxb_html_option_element_interface_create(lxb_html_document_t *document)
 {
@@ -85,7 +82,7 @@ lxb_html_option_element_selectedness(lxb_html_option_element_t *option)
     return option->selectedness;
 }
 
-static lxb_html_select_element_t *
+lxb_html_select_element_t *
 lxb_html_option_element_nearest_ancestor_select(lxb_html_option_element_t *option)
 {
     lxb_dom_node_t *node;
@@ -206,11 +203,15 @@ lxb_html_option_element_pop_open_elements(lxb_dom_node_t *node)
 lxb_status_t
 lxb_html_option_element_insert_steps(lxb_dom_node_t *inserted_node)
 {
+    lxb_html_select_element_t *select;
     lxb_html_option_element_t *option;
 
     option = lxb_html_interface_option(inserted_node);
 
-    (void) lxb_html_option_update_nearest_ancestor_select(option);
+    select = lxb_html_option_element_nearest_ancestor_select(option);
+    if (select != NULL) {
+        (void) lxb_html_select_option_inserted(select, option);
+    }
 
     return LXB_STATUS_OK;
 }
@@ -223,7 +224,9 @@ lxb_html_option_element_remove_steps(lxb_dom_node_t *removed_node,
 
     option = lxb_html_interface_option(removed_node);
 
-    (void) lxb_html_option_update_nearest_ancestor_select(option);
+    if (option->selectedness) {
+        lxb_html_select_selectedness_reset(old_parent);
+    }
 
     return LXB_STATUS_OK;
 }
@@ -239,6 +242,8 @@ lxb_html_option_attr_steps_change(lxb_dom_element_t *element,
 
     if (name == LXB_DOM_ATTR_SELECTED) {
         option->selectedness = true;
+
+        lxb_html_select_selectedness_reset(lxb_dom_interface_node(option));
     }
 
     return LXB_STATUS_OK;
@@ -255,6 +260,10 @@ lxb_html_option_attr_steps_remove(lxb_dom_element_t *element,
 
     if (name == LXB_DOM_ATTR_SELECTED) {
         option->selectedness = false;
+    }
+
+    if (name == LXB_DOM_ATTR_SELECTED || name == LXB_DOM_ATTR_DISABLED) {
+        lxb_html_select_selectedness_reset(lxb_dom_interface_node(option));
     }
 
     return LXB_STATUS_OK;

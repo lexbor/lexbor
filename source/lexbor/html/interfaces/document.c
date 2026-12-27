@@ -9,7 +9,7 @@
 #include "lexbor/html/interfaces/document.h"
 #include "lexbor/html/interfaces/title_element.h"
 #include "lexbor/html/interfaces/style_element.h"
-#include "lexbor/html/interfaces/option_element.h"
+#include "lexbor/html/interfaces/select_element.h"
 #include "lexbor/html/element_steps.h"
 #include "lexbor/html/attribute_steps.h"
 #include "lexbor/html/node.h"

@@ -5,6 +5,7 @@
  */
 
 #include "lexbor/html/interfaces/opt_group_element.h"
+#include "lexbor/html/interfaces/select_element.h"
 #include "lexbor/html/interfaces/document.h"
 
 
@@ -32,4 +33,18 @@ lxb_html_opt_group_element_interface_destroy(lxb_html_opt_group_element_t *opt_g
 {
     (void) lxb_dom_node_interface_destroy(lxb_dom_interface_node(opt_group_element));
     return NULL;
+}
+
+lxb_status_t
+lxb_html_opt_group_attr_steps_remove(lxb_dom_element_t *element,
+                                     lxb_dom_attr_id_t name,
+                                     const lxb_char_t *old_value, size_t old_len,
+                                     const lxb_char_t *value, size_t value_len,
+                                     lxb_ns_id_t ns)
+{
+    if (name == LXB_DOM_ATTR_DISABLED) {
+        lxb_html_select_selectedness_reset(lxb_dom_interface_node(element));
+    }
+
+    return LXB_STATUS_OK;
 }

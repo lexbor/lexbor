@@ -7,6 +7,7 @@
 #include "lexbor/style/element_steps.h"
 #include "lexbor/dom/interfaces/document.h"
 
+#include "lexbor/html/interfaces/select_element.h"
 #include "lexbor/style/html/interfaces/element.h"
 #include "lexbor/style/html/interfaces/option_element.h"
 #include "lexbor/style/html/interfaces/style_element.h"
@@ -46,6 +47,13 @@ lxb_style_element_steps_removing(lxb_dom_node_t *removed_node,
 {
     lxb_dom_node_cb_removing_f removed;
     lxb_tag_id_t tag_id = removed_node->local_name;
+
+    if (removed_node->first_child != NULL
+        && (removed_node->local_name != LXB_TAG_OPTION
+            || removed_node->ns != LXB_NS_HTML))
+    {
+        lxb_html_select_selectedness_reset(old_parent);
+    }
 
     if (tag_id >= LXB_TAG__LAST_ENTRY) {
         if (tag_id == LXB_TAG__LAST_ENTRY) {

@@ -5,6 +5,7 @@
  */
 
 #include "lexbor/style/html/interfaces/document.h"
+#include "lexbor/html/interfaces/select_element.h"
 #include "lexbor/style/html/interfaces/style_element.h"
 #include "lexbor/style/tree/open_elements_res.h"
 #include "lexbor/style/style.h"

@@ -20,8 +20,17 @@ typedef lxb_status_t
                                 lxb_html_option_element_t *option, void *ctx);
 
 
+typedef enum {
+    LXB_HTML_SELECT_SELECTEDNESS_UNDEF = 0x00,
+    LXB_HTML_SELECT_SELECTEDNESS_NO_ENABLED,
+    LXB_HTML_SELECT_SELECTEDNESS_NO_SELECTED,
+    LXB_HTML_SELECT_SELECTEDNESS_ONE_SELECTED
+}
+lxb_html_select_selectedness_t;
+
 struct lxb_html_select_element {
-    lxb_html_element_t element;
+    lxb_html_element_t             element;
+    lxb_html_select_selectedness_t selectedness;
 };
 
 
@@ -41,8 +50,18 @@ lxb_html_select_list_of_options(lxb_html_select_element_t *el,
 LXB_API lxb_dom_exception_code_t
 lxb_html_select_selectedness_setting_algorithm(lxb_html_select_element_t *el);
 
+LXB_API lxb_dom_exception_code_t
+lxb_html_select_option_inserted(lxb_html_select_element_t *el,
+                                lxb_html_option_element_t *option);
+
+LXB_API void
+lxb_html_select_selectedness_reset(lxb_dom_node_t *node);
+
 LXB_API lxb_status_t
 lxb_html_select_element_insert_steps(lxb_dom_node_t *inserted_node);
+
+LXB_API lxb_status_t
+lxb_html_select_element_pop_open_elements(lxb_dom_node_t *node);
 
 
 #ifdef __cplusplus

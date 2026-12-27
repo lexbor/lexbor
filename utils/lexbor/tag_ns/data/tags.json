@@ -184,7 +184,18 @@
             "noscript": {"cat": ["SPECIAL"], "interface": "HTMLElement", "interface_type": "HTML"},
             "object": {"cat": ["SPECIAL", "SCOPE", "SCOPE_LIST_ITEM", "SCOPE_BUTTON"], "interface": "HTMLObjectElement", "interface_type": "HTML"},
             "ol": {"cat": ["SPECIAL", "SCOPE_LIST_ITEM"], "interface": "HTMLOListElement", "interface_type": "HTML"},
-            "optgroup": {"cat": ["ORDINARY"], "interface": "HTMLOptGroupElement", "interface_type": "HTML"},
+            "optgroup": {"cat": ["ORDINARY"], "interface": "HTMLOptGroupElement", "interface_type": "HTML",
+                "html": {
+                    "attr_steps": {
+                        "remove": "lxb_html_opt_group_attr_steps_remove"
+                    }
+                },
+                "style": {
+                    "attr_steps": {
+                        "remove": "lxb_style_html_opt_group_attr_remove"
+                    }
+                }
+            },
             "option": {"cat": ["ORDINARY"], "interface": "HTMLOptionElement", "interface_type": "HTML",
                 "html": {
                     "steps": {
@@ -193,8 +204,7 @@
                         "moved": "NULL",
                         "destroy": "NULL",
                         "children_changed": "NULL",
-                        "connected": "NULL",
-                        "pop": "lxb_html_option_element_pop_open_elements"
+                        "connected": "NULL"
                     },
                     "attr_steps": {
                         "change": "lxb_html_option_attr_steps_change",
@@ -233,7 +243,13 @@
             "samp": {"cat": ["ORDINARY"], "interface": "HTMLElement", "interface_type": "HTML"},
             "script": {"cat": ["SPECIAL"], "interface": "HTMLScriptElement", "interface_type": "HTML"},
             "section": {"cat": ["SPECIAL"], "interface": "HTMLElement", "interface_type": "HTML"},
-            "select": {"cat": ["SPECIAL", "SCOPE", "SCOPE_LIST_ITEM", "SCOPE_BUTTON"], "interface": "HTMLSelectElement", "interface_type": "HTML"},
+            "select": {"cat": ["SPECIAL", "SCOPE", "SCOPE_LIST_ITEM", "SCOPE_BUTTON"], "interface": "HTMLSelectElement", "interface_type": "HTML",
+                "html": {
+                    "steps": {
+                        "pop": "lxb_html_select_element_pop_open_elements"
+                    }
+                }
+            },
             "selectedcontent": {"cat": ["ORDINARY"], "interface": "HTMLSelectedContentElement", "interface_type": "HTML"},
             "search": {"cat": ["SPECIAL"], "interface": "HTMLSearchElement", "interface_type": "HTML"},
             "slot": {"cat": ["ORDINARY"], "interface": "HTMLSlotElement", "interface_type": "HTML"},

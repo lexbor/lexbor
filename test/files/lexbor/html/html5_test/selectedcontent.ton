@@ -1,5 +1,5 @@
 [
-    /* Test count: 15 */
+    /* Test count: 17 */
     /* Test number: 1 */
     {
         "data": $DATA{ ,12}
@@ -293,6 +293,40 @@
                   <selectedcontent>
                     <option selected="">
                       "a"
+        $DATA
+    },
+    /* Test number: 16 */
+    {
+        "data": $DATA{ ,12}
+            <select><option>a</option><option selected>b</option><button><selectedcontent></selectedcontent></button></select>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <select>
+                  <option>
+                    "a"
+                  <option selected="">
+                    "b"
+                  <button>
+                    <selectedcontent>
+                      "b"
+        $DATA
+    },
+    /* Test number: 17 */
+    {
+        "data": $DATA{ ,12}
+            <select multiple><selectedcontent></selectedcontent><option selected>a</option></select>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <select multiple="">
+                  <selectedcontent>
+                  <option selected="">
+                    "a"
         $DATA
     }
 ]

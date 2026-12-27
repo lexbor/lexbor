@@ -311,7 +311,7 @@ static const lxb_dom_document_attr_mutation_cb_t lxb_style_attribute_steps_res_d
     /* LXB_TAG_OL */
     {.change = lxb_style_html_element_attr_change, .append = lxb_style_html_element_attr_append, .remove = lxb_style_html_element_attr_remove, .replace = lxb_style_html_element_attr_replace},
     /* LXB_TAG_OPTGROUP */
-    {.change = lxb_style_html_element_attr_change, .append = lxb_style_html_element_attr_append, .remove = lxb_style_html_element_attr_remove, .replace = lxb_style_html_element_attr_replace},
+    {.change = lxb_style_html_element_attr_change, .append = lxb_style_html_element_attr_append, .remove = lxb_style_html_opt_group_attr_remove, .replace = lxb_style_html_element_attr_replace},
     /* LXB_TAG_OPTION */
     {.change = lxb_style_html_option_attr_change, .append = lxb_style_html_option_attr_append, .remove = lxb_style_html_option_attr_remove, .replace = lxb_style_html_option_attr_replace},
     /* LXB_TAG_OUTPUT */
