@@ -1,5 +1,5 @@
 [
-    /* Test count: 9 */
+    /* Test count: 15 */
     /* Test number: 1 */
     {
         "data": $DATA{ ,12}
@@ -180,6 +180,119 @@
                           "x"
                         <option>
                           "x"
+        $DATA
+    },
+    /* Test number: 10 */
+    {
+        "data": $DATA{ ,12}
+            <select><selectedcontent></selectedcontent><optgroup><option>a</option><option>b</option></optgroup></select>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <select>
+                  <selectedcontent>
+                    "a"
+                  <optgroup>
+                    <option>
+                      "a"
+                    <option>
+                      "b"
+        $DATA
+    },
+    /* Test number: 11 */
+    {
+        "data": $DATA{ ,12}
+            <select><selectedcontent></selectedcontent><div><option disabled>a</option><option>b</option></div></select>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <select>
+                  <selectedcontent>
+                    "b"
+                  <div>
+                    <option disabled="">
+                      "a"
+                    <option>
+                      "b"
+        $DATA
+    },
+    /* Test number: 12 */
+    {
+        "data": $DATA{ ,12}
+            <select><selectedcontent></selectedcontent><optgroup disabled><option>a</option></optgroup><optgroup><option>b</option></optgroup></select>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <select>
+                  <selectedcontent>
+                    "b"
+                  <optgroup disabled="">
+                    <option>
+                      "a"
+                  <optgroup>
+                    <option>
+                      "b"
+        $DATA
+    },
+    /* Test number: 13 */
+    {
+        "data": $DATA{ ,12}
+            <select><selectedcontent></selectedcontent><optgroup><div><optgroup><option selected>a</option></optgroup></div></optgroup><option>b</option></select>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <select>
+                  <selectedcontent>
+                    "b"
+                  <optgroup>
+                    <div>
+                      <optgroup>
+                        <option selected="">
+                          "a"
+                  <option>
+                    "b"
+        $DATA
+    },
+    /* Test number: 14 */
+    {
+        "data": $DATA{ ,12}
+            <select><selectedcontent></selectedcontent><datalist><option selected>a</option></datalist><option>b</option></select>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <select>
+                  <selectedcontent>
+                    "b"
+                  <datalist>
+                    <option selected="">
+                      "a"
+                  <option>
+                    "b"
+        $DATA
+    },
+    /* Test number: 15 */
+    {
+        "data": $DATA{ ,12}
+            <select><selectedcontent><option selected>a</option></selectedcontent></select>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <select>
+                  <selectedcontent>
+                    <option selected="">
+                      "a"
         $DATA
     }
 ]

@@ -299,6 +299,7 @@ lxb_html_select_list_of_options(lxb_html_select_element_t *el,
                 case LXB_TAG_DATALIST:
                 case LXB_TAG_HR:
                 case LXB_TAG_OPTION:
+                case LXB_TAG_SELECTEDCONTENT:
                     skip = true;
                     break;
 
@@ -306,7 +307,7 @@ lxb_html_select_list_of_options(lxb_html_select_element_t *el,
                     optgroup = node->parent;
 
                     while (optgroup != root) {
-                        if (optgroup->local_name != LXB_TAG_OPTGROUP
+                        if (optgroup->local_name == LXB_TAG_OPTGROUP
                             && optgroup->ns == LXB_NS_HTML)
                         {
                             skip = true;
@@ -323,7 +324,7 @@ lxb_html_select_list_of_options(lxb_html_select_element_t *el,
             }
         }
 
-        if (node->first_child != NULL && skip) {
+        if (node->first_child != NULL && !skip) {
             node = node->first_child;
         }
         else {

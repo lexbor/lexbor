@@ -98,6 +98,7 @@ lxb_html_option_element_nearest_ancestor_select(lxb_html_option_element_t *optio
             case LXB_TAG_DATALIST:
             case LXB_TAG_HR:
             case LXB_TAG_OPTION:
+            case LXB_TAG_SELECTEDCONTENT:
                 if (node->ns == LXB_NS_HTML) {
                     return NULL;
                 }
