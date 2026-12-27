@@ -1,0 +1,185 @@
+[
+    /* Test count: 9 */
+    /* Test number: 1 */
+    {
+        "data": $DATA{ ,12}
+            <select><selectedcontent></selectedcontent><option>a<marquee><select><selectedcontent></selectedcontent><option>b</option></select></marquee></option></select>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <select>
+                  <selectedcontent>
+                    "a"
+                    <marquee>
+                      <select>
+                        <selectedcontent>
+                        <option>
+                          "b"
+                  <option>
+                    "a"
+                    <marquee>
+                      <select>
+                        <selectedcontent>
+                        <option>
+                          "b"
+        $DATA
+    },
+    /* Test number: 2 */
+    {
+        "data": $DATA{ ,12}
+            <select><selectedcontent></selectedcontent><option selected><marquee><select><selectedcontent></selectedcontent><option selected><marquee><select><selectedcontent></selectedcontent><option selected>x</option></select></marquee></option></select></marquee></option></select>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <select>
+                  <selectedcontent>
+                    <marquee>
+                      <select>
+                        <selectedcontent>
+                        <option selected="">
+                          <marquee>
+                            <select>
+                              <selectedcontent>
+                              <option selected="">
+                                "x"
+                  <option selected="">
+                    <marquee>
+                      <select>
+                        <selectedcontent>
+                        <option selected="">
+                          <marquee>
+                            <select>
+                              <selectedcontent>
+                              <option selected="">
+                                "x"
+        $DATA
+    },
+    /* Test number: 3 */
+    {
+        "data": $DATA{ ,12}
+            <select><marquee><select><selectedcontent></selectedcontent><option>x</option></select></marquee></select>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <select>
+                  <marquee>
+                    <select>
+                      <selectedcontent>
+                      <option>
+                        "x"
+        $DATA
+    },
+    /* Test number: 4 */
+    {
+        "data": $DATA{ ,12}
+            <select><selectedcontent><marquee><select><selectedcontent></selectedcontent><option>x</option></select></marquee></selectedcontent></select>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <select>
+                  <selectedcontent>
+                    <marquee>
+                      <select>
+                        <selectedcontent>
+                        <option>
+                          "x"
+        $DATA
+    },
+    /* Test number: 5 */
+    {
+        "data": $DATA{ ,12}
+            <select><option>a<selectedcontent></selectedcontent>b</option></select>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <select>
+                  <option>
+                    "a"
+                    <selectedcontent>
+                    "b"
+        $DATA
+    },
+    /* Test number: 6 */
+    {
+        "data": $DATA{ ,12}
+            <option><select><selectedcontent></selectedcontent><option>x</option></select></option>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <option>
+                  <select>
+                    <selectedcontent>
+                    <option>
+                      "x"
+        $DATA
+    },
+    /* Test number: 7 */
+    {
+        "data": $DATA{ ,12}
+            <select><option disabled><selectedcontent></selectedcontent></option><button><selectedcontent></selectedcontent></button><option>x</option></select>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <select>
+                  <option disabled="">
+                    <selectedcontent>
+                  <button>
+                    <selectedcontent>
+                      "x"
+                  <option>
+                    "x"
+        $DATA
+    },
+    /* Test number: 8 */
+    {
+        "data": $DATA{ ,12}
+            <svg><option><foreignObject><select><selectedcontent></selectedcontent><option>x</option></select></foreignObject></option></svg>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <svg:svg>
+                  <svg:option>
+                    <svg:foreignObject>
+                      <select>
+                        <selectedcontent>
+                          "x"
+                        <option>
+                          "x"
+        $DATA
+    },
+    /* Test number: 9 */
+    {
+        "data": $DATA{ ,12}
+            <option><template><select><selectedcontent></selectedcontent><option>x</option></select></template></option>
+        $DATA,
+        "result": $DATA{ ,12}
+            <html>
+              <head>
+              <body>
+                <option>
+                  <template>
+                    #document-fragment
+                      <select>
+                        <selectedcontent>
+                          "x"
+                        <option>
+                          "x"
+        $DATA
+    }
+]

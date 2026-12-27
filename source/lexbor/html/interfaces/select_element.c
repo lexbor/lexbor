@@ -200,7 +200,6 @@ lxb_html_select_get_enabled_selectedcontent(lxb_html_select_element_t *el)
 {
     lxb_dom_attr_t *multiple;
     lxb_dom_node_t *selectedcontent, *node;
-    lxb_html_selectedcontent_element_t *sc;
 
     multiple = lxb_dom_element_attr_by_id(lxb_dom_interface_element(el),
                                           LXB_DOM_ATTR_MULTIPLE);
@@ -217,9 +216,25 @@ lxb_html_select_get_enabled_selectedcontent(lxb_html_select_element_t *el)
         return NULL;
     }
 
-    sc = lxb_html_interface_selectedcontent(selectedcontent);
+    node = node->parent;
 
-    return sc->disabled ? NULL : sc;
+    while (node != NULL) {
+        if (node->ns == LXB_NS_HTML) {
+            switch (node->local_name) {
+                case LXB_TAG_SELECT:
+                case LXB_TAG_OPTION:
+                case LXB_TAG_SELECTEDCONTENT:
+                    return NULL;
+
+                default:
+                    break;
+            }
+        }
+
+        node = node->parent;
+    }
+
+    return lxb_html_interface_selectedcontent(selectedcontent);
 }
 
 static lexbor_action_t
@@ -227,16 +242,24 @@ lxb_html_select_find_selectedcontent_cb(lxb_dom_node_t *node, void *ctx)
 {
     lxb_dom_node_t **selectedcontent;
 
-    if (node->local_name == LXB_TAG_SELECTEDCONTENT
-        && node->ns == LXB_NS_HTML)
-    {
-        selectedcontent = ctx;
-        *selectedcontent = node;
-
-        return LEXBOR_ACTION_STOP;
+    if (node->ns != LXB_NS_HTML) {
+        return LEXBOR_ACTION_OK;
     }
 
-    return LEXBOR_ACTION_OK;
+    switch (node->local_name) {
+        case LXB_TAG_SELECTEDCONTENT:
+            selectedcontent = ctx;
+            *selectedcontent = node;
+
+            return LEXBOR_ACTION_STOP;
+
+        case LXB_TAG_SELECT:
+        case LXB_TAG_OPTION:
+            return LEXBOR_ACTION_NEXT;
+
+        default:
+            return LEXBOR_ACTION_OK;
+    }
 }
 
 lxb_status_t
