@@ -35,7 +35,7 @@ LXB_API bool
 lxb_html_option_element_selectedness(lxb_html_option_element_t *option);
 
 LXB_API lxb_html_select_element_t *
-lxb_html_option_element_nearest_ancestor_select(lxb_html_option_element_t *option);
+lxb_html_option_element_ancestor_select(lxb_dom_node_t *node);
 
 LXB_API bool
 lxb_html_option_is_disabled(lxb_html_option_element_t *option);

@@ -54,6 +54,13 @@ LXB_API lxb_dom_exception_code_t
 lxb_html_select_option_inserted(lxb_html_select_element_t *el,
                                 lxb_html_option_element_t *option);
 
+LXB_API lxb_dom_exception_code_t
+lxb_html_select_option_removed(lxb_html_select_element_t *el, bool selected);
+
+LXB_API void
+lxb_html_select_descendants_removed(lxb_dom_node_t *removed_node,
+                                    lxb_dom_node_t *old_parent);
+
 LXB_API void
 lxb_html_select_selectedness_reset(lxb_dom_node_t *node);
 

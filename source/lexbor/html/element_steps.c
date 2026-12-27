@@ -63,7 +63,7 @@ lxb_html_element_steps_removing(lxb_dom_node_t *removed_node,
         && (removed_node->local_name != LXB_TAG_OPTION
             || removed_node->ns != LXB_NS_HTML))
     {
-        lxb_html_select_selectedness_reset(old_parent);
+        lxb_html_select_descendants_removed(removed_node, old_parent);
     }
 
     if (removed_node->ns != LXB_NS_HTML) {

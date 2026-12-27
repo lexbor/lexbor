@@ -94,6 +94,37 @@ first_destroy(lxb_dom_node_t *select)
 }
 
 static void
+selected_group_remove(lxb_dom_node_t *select)
+{
+    attr_set(select->first_child->first_child, "selected");
+    attr_set(select->first_child->last_child, "selected");
+    lxb_dom_node_remove(select->first_child);
+}
+
+static void
+first_move(lxb_dom_node_t *select)
+{
+    lxb_dom_node_t *option = select->first_child;
+
+    lxb_dom_node_remove(option);
+    lxb_dom_node_insert_child(select, option);
+}
+
+static void
+last_remove(lxb_dom_node_t *select)
+{
+    lxb_dom_node_remove(select->last_child);
+}
+
+static void
+all_remove(lxb_dom_node_t *select)
+{
+    while (select->first_child != NULL) {
+        lxb_dom_node_remove(select->first_child);
+    }
+}
+
+static void
 first_selected_remove(lxb_dom_node_t *select)
 {
     attr_remove(select->first_child, "selected");
@@ -189,6 +220,94 @@ TEST_BEGIN(select_list_of_options)
     TEST_CALL_ARGS(select_parse,
                    "<select><selectedcontent><option selected>a</option>"
                    "</selectedcontent></select>", "1");
+}
+TEST_END
+
+TEST_BEGIN_ARGS(select_change, const char *html, select_change_f change,
+                const char *need)
+{
+    lxb_status_t status;
+    select_state_t state;
+    lxb_dom_node_t *select;
+    lxb_html_document_t *document;
+
+    document = lxb_html_document_create();
+    test_ne(document, NULL);
+
+    status = lxb_html_document_parse(document, (const lxb_char_t *) html,
+                                     strlen(html));
+    test_eq(status, LXB_STATUS_OK);
+
+    select = lxb_dom_interface_node(document->body)->first_child;
+    test_ne(select, NULL);
+    test_eq(select->local_name, LXB_TAG_SELECT);
+
+    change(select);
+
+    select_state(select, &state);
+    test_eq_str(state.data, need);
+
+    lxb_html_document_destroy(document);
+}
+TEST_END
+
+TEST_BEGIN(select_remove_selected)
+{
+    TEST_CALL_ARGS(select_change, "<select><option selected>a<option>b"
+                   "<option>c</select>", first_remove, "10");
+
+    TEST_CALL_ARGS(select_change, "<select><option>a<option>b</select>",
+                   first_destroy, "1");
+
+    TEST_CALL_ARGS(select_change, "<select><option>a<option>b"
+                   "<option selected>c</select>", last_remove, "10");
+
+    TEST_CALL_ARGS(select_change, "<select><option>a<option>b"
+                   "<option selected>c</select>", first_remove, "01");
+
+    TEST_CALL_ARGS(select_change, "<select><option selected>a"
+                   "<option disabled>b<option>c</select>", first_remove, "01");
+
+    TEST_CALL_ARGS(select_change, "<select><option selected>a"
+                   "<optgroup disabled><option>b</optgroup><option>c</select>",
+                   first_remove, "01");
+
+    TEST_CALL_ARGS(select_change, "<select><option selected>a"
+                   "<option disabled>b</select>", first_remove, "0");
+
+    TEST_CALL_ARGS(select_change, "<select size=2><option selected>a"
+                   "<option>b</select>", first_remove, "0");
+
+    TEST_CALL_ARGS(select_change, "<select multiple><option selected>a"
+                   "<option>b</select>", first_remove, "0");
+
+    TEST_CALL_ARGS(select_change, "<select><option selected>a<option>b"
+                   "<option>c</select>", first_move, "001");
+
+    TEST_CALL_ARGS(select_change, "<select><option>a<option>b</select>",
+                   all_remove, "");
+}
+TEST_END
+
+TEST_BEGIN(select_remove_group)
+{
+    TEST_CALL_ARGS(select_change, "<select><optgroup><option>a<option selected>"
+                   "b</optgroup><option>c<option>d</select>", first_remove,
+                   "10");
+
+    TEST_CALL_ARGS(select_change, "<select><div><optgroup><option selected>a"
+                   "</optgroup></div><option>b</select>", first_destroy, "1");
+
+    TEST_CALL_ARGS(select_change, "<select><optgroup><option>a</optgroup>"
+                   "<option>b<option selected>c</select>", first_remove, "01");
+
+    TEST_CALL_ARGS(select_change, "<select><datalist><option selected>a"
+                   "</datalist><option>b<option selected>c</select>",
+                   first_remove, "01");
+
+    TEST_CALL_ARGS(select_change, "<select><div><option>a<option>b</div>"
+                   "<option>c<option selected>d</select>", selected_group_remove,
+                   "01");
 }
 TEST_END
 
@@ -361,6 +480,10 @@ TEST_BEGIN_ARGS(select_many, const char *tag, bool last)
             true);
     test_eq(select_count(select), 1);
 
+    all_remove(select);
+    lxb_dom_node_destroy_deep(body->first_child);
+    test_eq(body->first_child, select);
+
     lexbor_free(html);
     lxb_html_document_destroy(document);
 }
@@ -379,6 +502,8 @@ main(int argc, const char *argv[])
     TEST_INIT();
 
     TEST_ADD(select_list_of_options);
+    TEST_ADD(select_remove_selected);
+    TEST_ADD(select_remove_group);
     TEST_ADD(select_append_after_change);
     TEST_ADD(select_insert_first);
     TEST_ADD(select_many_options);

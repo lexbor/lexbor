@@ -10,6 +10,9 @@
 #include "lexbor/html/interfaces/document.h"
 
 
+static lxb_html_select_element_t *
+lxb_html_option_element_nearest_ancestor_select(lxb_html_option_element_t *option);
+
 lxb_html_option_element_t *
 lxb_html_option_element_interface_create(lxb_html_document_t *document)
 {
@@ -82,13 +85,18 @@ lxb_html_option_element_selectedness(lxb_html_option_element_t *option)
     return option->selectedness;
 }
 
-lxb_html_select_element_t *
+static lxb_html_select_element_t *
 lxb_html_option_element_nearest_ancestor_select(lxb_html_option_element_t *option)
 {
-    lxb_dom_node_t *node;
-    lxb_dom_node_t *optgroup = NULL;
+    lxb_dom_node_t *node = lxb_dom_interface_node(option);
 
-    node = lxb_dom_interface_node(option)->parent;
+    return lxb_html_option_element_ancestor_select(node->parent);
+}
+
+lxb_html_select_element_t *
+lxb_html_option_element_ancestor_select(lxb_dom_node_t *node)
+{
+    lxb_dom_node_t *optgroup = NULL;
 
     while (node != NULL) {
         switch (node->local_name) {
@@ -220,12 +228,14 @@ lxb_status_t
 lxb_html_option_element_remove_steps(lxb_dom_node_t *removed_node,
                                      lxb_dom_node_t *old_parent)
 {
+    lxb_html_select_element_t *select;
     lxb_html_option_element_t *option;
 
     option = lxb_html_interface_option(removed_node);
 
-    if (option->selectedness) {
-        lxb_html_select_selectedness_reset(old_parent);
+    select = lxb_html_option_element_ancestor_select(old_parent);
+    if (select != NULL) {
+        (void) lxb_html_select_option_removed(select, option->selectedness);
     }
 
     return LXB_STATUS_OK;
