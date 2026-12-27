@@ -27,7 +27,7 @@ LXB_API lxb_html_opt_group_element_t *
 lxb_html_opt_group_element_interface_destroy(lxb_html_opt_group_element_t *opt_group_element);
 
 LXB_API lxb_status_t
-lxb_html_opt_group_attr_steps_remove(lxb_dom_element_t *element,
+lxb_html_opt_group_attr_steps_change(lxb_dom_element_t *element,
                                      lxb_dom_attr_id_t name,
                                      const lxb_char_t *old_value, size_t old_len,
                                      const lxb_char_t *value, size_t value_len,

@@ -11,6 +11,7 @@
 #include "lexbor/style/html/interfaces/element.h"
 #include "lexbor/style/html/interfaces/opt_group_element.h"
 #include "lexbor/style/html/interfaces/option_element.h"
+#include "lexbor/style/html/interfaces/select_element.h"
 #include "lexbor/style/attribute_steps_res.h"
 
 

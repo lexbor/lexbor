@@ -187,11 +187,13 @@
             "optgroup": {"cat": ["ORDINARY"], "interface": "HTMLOptGroupElement", "interface_type": "HTML",
                 "html": {
                     "attr_steps": {
-                        "remove": "lxb_html_opt_group_attr_steps_remove"
+                        "append": "lxb_html_opt_group_attr_steps_change",
+                        "remove": "lxb_html_opt_group_attr_steps_change"
                     }
                 },
                 "style": {
                     "attr_steps": {
+                        "append": "lxb_style_html_opt_group_attr_append",
                         "remove": "lxb_style_html_opt_group_attr_remove"
                     }
                 }
@@ -207,7 +209,7 @@
                         "connected": "NULL"
                     },
                     "attr_steps": {
-                        "change": "lxb_html_option_attr_steps_change",
+                        "change": "NULL",
                         "append": "lxb_html_option_attr_steps_change",
                         "remove": "lxb_html_option_attr_steps_remove",
                         "replace": "NULL"
@@ -247,6 +249,18 @@
                 "html": {
                     "steps": {
                         "pop": "lxb_html_select_element_pop_open_elements"
+                    },
+                    "attr_steps": {
+                        "change": "lxb_html_select_attr_steps_change",
+                        "append": "lxb_html_select_attr_steps_append",
+                        "remove": "lxb_html_select_attr_steps_remove"
+                    }
+                },
+                "style": {
+                    "attr_steps": {
+                        "change": "lxb_style_html_select_attr_change",
+                        "append": "lxb_style_html_select_attr_append",
+                        "remove": "lxb_style_html_select_attr_remove"
                     }
                 }
             },

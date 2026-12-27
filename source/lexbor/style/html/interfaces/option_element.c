@@ -53,17 +53,6 @@ lxb_style_html_option_attr_change(lxb_dom_element_t *element,
                                   const lxb_char_t *value, size_t value_len,
                                   lxb_ns_id_t ns)
 {
-    lxb_status_t status;
-
-    if (element->node.ns == LXB_NS_HTML) {
-        status = lxb_html_option_attr_steps_change(element, name,
-                                                   old_value, old_len,
-                                                   value, value_len, ns);
-        if (status != LXB_STATUS_OK) {
-            return status;
-        }
-    }
-
     return lxb_style_html_element_attr_change(element, name, old_value,
                                               old_len, value, value_len, ns);
 }

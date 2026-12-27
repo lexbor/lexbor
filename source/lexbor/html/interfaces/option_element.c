@@ -233,9 +233,13 @@ lxb_html_option_element_remove_steps(lxb_dom_node_t *removed_node,
 
     option = lxb_html_interface_option(removed_node);
 
+    if (!option->selectedness) {
+        return LXB_STATUS_OK;
+    }
+
     select = lxb_html_option_element_ancestor_select(old_parent);
     if (select != NULL) {
-        (void) lxb_html_select_option_removed(select, option->selectedness);
+        (void) lxb_html_select_option_unselected(select);
     }
 
     return LXB_STATUS_OK;
@@ -248,12 +252,24 @@ lxb_html_option_attr_steps_change(lxb_dom_element_t *element,
                                   const lxb_char_t *value, size_t value_len,
                                   lxb_ns_id_t ns)
 {
+    lxb_html_select_element_t *select;
     lxb_html_option_element_t *option = lxb_html_interface_option(element);
+
+    if (name != LXB_DOM_ATTR_SELECTED && name != LXB_DOM_ATTR_DISABLED) {
+        return LXB_STATUS_OK;
+    }
+
+    if (option->selectedness) {
+        return LXB_STATUS_OK;
+    }
 
     if (name == LXB_DOM_ATTR_SELECTED) {
         option->selectedness = true;
+    }
 
-        lxb_html_select_selectedness_reset(lxb_dom_interface_node(option));
+    select = lxb_html_option_element_nearest_ancestor_select(option);
+    if (select != NULL) {
+        (void) lxb_html_select_option_inserted(select, option);
     }
 
     return LXB_STATUS_OK;
@@ -266,14 +282,30 @@ lxb_html_option_attr_steps_remove(lxb_dom_element_t *element,
                                   const lxb_char_t *value, size_t value_len,
                                   lxb_ns_id_t ns)
 {
+    lxb_html_select_element_t *select;
     lxb_html_option_element_t *option = lxb_html_interface_option(element);
 
     if (name == LXB_DOM_ATTR_SELECTED) {
-        option->selectedness = false;
-    }
+        if (!option->selectedness) {
+            return LXB_STATUS_OK;
+        }
 
-    if (name == LXB_DOM_ATTR_SELECTED || name == LXB_DOM_ATTR_DISABLED) {
-        lxb_html_select_selectedness_reset(lxb_dom_interface_node(option));
+        option->selectedness = false;
+
+        select = lxb_html_option_element_nearest_ancestor_select(option);
+        if (select != NULL) {
+            (void) lxb_html_select_option_unselected(select);
+        }
+    }
+    else if (name == LXB_DOM_ATTR_DISABLED) {
+        if (option->selectedness) {
+            return LXB_STATUS_OK;
+        }
+
+        select = lxb_html_option_element_nearest_ancestor_select(option);
+        if (select != NULL) {
+            (void) lxb_html_select_option_inserted(select, option);
+        }
     }
 
     return LXB_STATUS_OK;

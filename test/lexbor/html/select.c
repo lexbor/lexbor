@@ -137,9 +137,35 @@ first_disabled_remove(lxb_dom_node_t *select)
 }
 
 static void
+first_selected_set(lxb_dom_node_t *select)
+{
+    attr_set(select->first_child, "selected");
+}
+
+static void
+first_disabled_set(lxb_dom_node_t *select)
+{
+    attr_set(select->first_child, "disabled");
+}
+
+static void
 last_selected_set(lxb_dom_node_t *select)
 {
     attr_set(select->last_child, "selected");
+}
+
+static void
+last_selected_remove(lxb_dom_node_t *select)
+{
+    attr_remove(select->last_child, "selected");
+}
+
+static void
+size_one_set(lxb_dom_node_t *select)
+{
+    (void) lxb_dom_element_set_attribute(lxb_dom_interface_element(select),
+                                         (const lxb_char_t *) "size", 4,
+                                         (const lxb_char_t *) "1", 1);
 }
 
 static void
@@ -311,6 +337,78 @@ TEST_BEGIN(select_remove_group)
 }
 TEST_END
 
+TEST_BEGIN(select_option_attributes)
+{
+    TEST_CALL_ARGS(select_change, "<select><option>a<option selected>b"
+                   "</select>", last_selected_remove, "10");
+
+    TEST_CALL_ARGS(select_change, "<select><option selected>a<option>b"
+                   "</select>", first_selected_remove, "10");
+
+    TEST_CALL_ARGS(select_change, "<select><option selected>a"
+                   "<option selected>b</select>", first_selected_remove, "01");
+
+    TEST_CALL_ARGS(select_change, "<select><option disabled>a<option>b"
+                   "<option selected>c</select>", last_selected_remove, "010");
+
+    TEST_CALL_ARGS(select_change, "<select><option selected>a<option>b"
+                   "</select>", last_selected_set, "01");
+
+    TEST_CALL_ARGS(select_change, "<select><option>a<option selected>b"
+                   "</select>", first_selected_set, "01");
+
+    TEST_CALL_ARGS(select_change, "<select><option selected>a"
+                   "<option selected>b</select>", first_selected_set, "01");
+
+    TEST_CALL_ARGS(select_change, "<select size=2><option selected>a<option>b"
+                   "</select>", first_selected_remove, "00");
+
+    TEST_CALL_ARGS(select_change, "<select multiple><option selected>a"
+                   "<option>b</select>", last_selected_set, "11");
+
+    TEST_CALL_ARGS(select_change, "<select><option disabled>a"
+                   "<option disabled>b</select>", first_disabled_remove, "10");
+
+    TEST_CALL_ARGS(select_change, "<select><option disabled>a<option>b"
+                   "</select>", first_disabled_remove, "01");
+
+    TEST_CALL_ARGS(select_change, "<select><option>a<option>b</select>",
+                   first_disabled_set, "10");
+
+    TEST_CALL_ARGS(select_change, "<select><optgroup disabled><option>a"
+                   "<option>b</optgroup></select>", first_disabled_remove,
+                   "10");
+
+    TEST_CALL_ARGS(select_change, "<select><optgroup><option>a</optgroup>"
+                   "<option>b</select>", first_disabled_set, "10");
+}
+TEST_END
+
+TEST_BEGIN(select_attributes)
+{
+    TEST_CALL_ARGS(select_change, "<select size=2><option>a<option>b"
+                   "</select>", size_remove, "10");
+
+    TEST_CALL_ARGS(select_change, "<select size=2><option disabled>a<option>b"
+                   "</select>", size_one_set, "01");
+
+    TEST_CALL_ARGS(select_change, "<select size=2><option>a<option selected>b"
+                   "</select>", size_one_set, "01");
+
+    TEST_CALL_ARGS(select_change, "<select><option>a<option>b</select>",
+                   multiple_set, "10");
+
+    TEST_CALL_ARGS(select_change, "<select multiple><option>a<option selected>b"
+                   "<option selected>c</select>", multiple_remove, "010");
+
+    TEST_CALL_ARGS(select_change, "<select multiple><option>a<option>b"
+                   "</select>", multiple_remove, "10");
+
+    TEST_CALL_ARGS(select_change, "<select multiple size=2><option>a<option>b"
+                   "</select>", multiple_remove, "00");
+}
+TEST_END
+
 TEST_BEGIN_ARGS(select_append, const char *html, select_change_f change,
                 const char *attr, const char *need)
 {
@@ -391,7 +489,7 @@ TEST_BEGIN(select_append_after_change)
 
     TEST_CALL_ARGS(select_append, "<select multiple><option selected>a"
                    "<option selected>b</select>", multiple_remove, NULL,
-                   "010");
+                   "100");
 }
 TEST_END
 
@@ -504,6 +602,8 @@ main(int argc, const char *argv[])
     TEST_ADD(select_list_of_options);
     TEST_ADD(select_remove_selected);
     TEST_ADD(select_remove_group);
+    TEST_ADD(select_option_attributes);
+    TEST_ADD(select_attributes);
     TEST_ADD(select_append_after_change);
     TEST_ADD(select_insert_first);
     TEST_ADD(select_many_options);

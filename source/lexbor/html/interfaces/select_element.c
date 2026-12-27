@@ -35,6 +35,9 @@ lxb_html_select_first_enabled_cb(lxb_html_select_element_t *el,
 static lxb_status_t
 lxb_html_select_removed_cb(lxb_html_select_element_t *el,
                            lxb_html_option_element_t *option, void *ctx);
+static lxb_status_t
+lxb_html_select_first_selected_cb(lxb_html_select_element_t *el,
+                                  lxb_html_option_element_t *option, void *ctx);
 static lexbor_action_t
 lxb_html_select_find_selectedcontent_cb(lxb_dom_node_t *node, void *ctx);
 static lxb_status_t
@@ -211,24 +214,7 @@ lxb_html_select_in_optgroup(lxb_dom_node_t *node, lxb_dom_node_t *root)
     return false;
 }
 
-lxb_inline bool
-lxb_html_select_is_last_node(lxb_html_select_element_t *el,
-                             lxb_dom_node_t *node)
-{
-    lxb_dom_node_t *root = lxb_dom_interface_node(el);
-
-    while (node != root) {
-        if (node->next != NULL) {
-            return false;
-        }
-
-        node = node->parent;
-    }
-
-    return true;
-}
-
-static void
+static bool
 lxb_html_select_unselect_before(lxb_html_select_element_t *el,
                                 lxb_dom_node_t *node)
 {
@@ -247,7 +233,7 @@ lxb_html_select_unselect_before(lxb_html_select_element_t *el,
             node = node->parent;
 
             if (node == root) {
-                return;
+                return false;
             }
         }
 
@@ -261,9 +247,30 @@ lxb_html_select_unselect_before(lxb_html_select_element_t *el,
             && lxb_html_option_element_ancestor_select(node->parent) == el)
         {
             option->selectedness = false;
-            return;
+            return true;
         }
     }
+}
+
+lxb_dom_exception_code_t
+lxb_html_select_selectedness_update(lxb_html_select_element_t *el)
+{
+    switch (el->selectedness) {
+        case LXB_HTML_SELECT_SELECTEDNESS_ONE_SELECTED:
+            return LXB_DOM_EXCEPTION_OK;
+
+        case LXB_HTML_SELECT_SELECTEDNESS_NO_SELECTED:
+            if (lxb_html_select_selectedness_display_size(el) != 1) {
+                return LXB_DOM_EXCEPTION_OK;
+            }
+
+            break;
+
+        default:
+            break;
+    }
+
+    return lxb_html_select_selectedness_setting_algorithm(el);
 }
 
 lxb_dom_exception_code_t
@@ -278,11 +285,7 @@ lxb_html_select_option_inserted(lxb_html_select_element_t *el,
                 return LXB_DOM_EXCEPTION_OK;
             }
 
-            if (lxb_dom_element_attr_by_id(lxb_dom_interface_element(el),
-                                           LXB_DOM_ATTR_MULTIPLE) == NULL
-                && lxb_html_select_is_last_node(el, node))
-            {
-                lxb_html_select_unselect_before(el, node);
+            if (lxb_html_select_unselect_before(el, node)) {
                 return LXB_DOM_EXCEPTION_OK;
             }
 
@@ -291,14 +294,9 @@ lxb_html_select_option_inserted(lxb_html_select_element_t *el,
         case LXB_HTML_SELECT_SELECTEDNESS_NO_SELECTED:
             if (option->selectedness) {
                 el->selectedness = LXB_HTML_SELECT_SELECTEDNESS_ONE_SELECTED;
-                return LXB_DOM_EXCEPTION_OK;
             }
 
-            if (lxb_html_select_selectedness_display_size(el) != 1) {
-                return LXB_DOM_EXCEPTION_OK;
-            }
-
-            break;
+            return LXB_DOM_EXCEPTION_OK;
 
         case LXB_HTML_SELECT_SELECTEDNESS_NO_ENABLED:
             if (option->selectedness) {
@@ -320,56 +318,29 @@ lxb_html_select_option_inserted(lxb_html_select_element_t *el,
 }
 
 lxb_dom_exception_code_t
-lxb_html_select_option_removed(lxb_html_select_element_t *el, bool selected)
+lxb_html_select_option_unselected(lxb_html_select_element_t *el)
 {
-    lxb_html_option_element_t *first;
+    lxb_html_option_element_t *first = NULL;
 
-    switch (el->selectedness) {
-        case LXB_HTML_SELECT_SELECTEDNESS_ONE_SELECTED:
-            if (!selected) {
-                return LXB_DOM_EXCEPTION_OK;
-            }
-
-            if (lxb_dom_element_attr_by_id(lxb_dom_interface_element(el),
-                                           LXB_DOM_ATTR_MULTIPLE) != NULL)
-            {
-                break;
-            }
-
-            if (lxb_html_select_selectedness_display_size(el) != 1) {
-                el->selectedness = LXB_HTML_SELECT_SELECTEDNESS_NO_SELECTED;
-                return LXB_DOM_EXCEPTION_OK;
-            }
-
-            first = NULL;
-
-            (void) lxb_html_select_list_of_options(el,
-                                                   lxb_html_select_first_enabled_cb,
-                                                   &first);
-            if (first == NULL) {
-                el->selectedness = LXB_HTML_SELECT_SELECTEDNESS_NO_ENABLED;
-                return LXB_DOM_EXCEPTION_OK;
-            }
-
-            first->selectedness = true;
-
-            return LXB_DOM_EXCEPTION_OK;
-
-        case LXB_HTML_SELECT_SELECTEDNESS_NO_SELECTED:
-            if (lxb_html_select_selectedness_display_size(el) != 1) {
-                return LXB_DOM_EXCEPTION_OK;
-            }
-
-            break;
-
-        case LXB_HTML_SELECT_SELECTEDNESS_NO_ENABLED:
-            return LXB_DOM_EXCEPTION_OK;
-
-        default:
-            break;
+    if (el->selectedness != LXB_HTML_SELECT_SELECTEDNESS_ONE_SELECTED) {
+        return lxb_html_select_selectedness_setting_algorithm(el);
     }
 
-    return lxb_html_select_selectedness_setting_algorithm(el);
+    if (lxb_html_select_selectedness_display_size(el) != 1) {
+        el->selectedness = LXB_HTML_SELECT_SELECTEDNESS_NO_SELECTED;
+        return LXB_DOM_EXCEPTION_OK;
+    }
+
+    (void) lxb_html_select_list_of_options(el, lxb_html_select_first_enabled_cb,
+                                           &first);
+    if (first == NULL) {
+        el->selectedness = LXB_HTML_SELECT_SELECTEDNESS_NO_ENABLED;
+        return LXB_DOM_EXCEPTION_OK;
+    }
+
+    first->selectedness = true;
+
+    return LXB_DOM_EXCEPTION_OK;
 }
 
 static lxb_status_t
@@ -391,9 +362,8 @@ void
 lxb_html_select_descendants_removed(lxb_dom_node_t *removed_node,
                                     lxb_dom_node_t *old_parent)
 {
-    bool in_optgroup;
+    bool in_optgroup, selected;
     lxb_html_select_element_t *el;
-    lxb_html_option_element_t *option;
 
     el = lxb_html_option_element_ancestor_select(old_parent);
     if (el == NULL) {
@@ -425,12 +395,12 @@ lxb_html_select_descendants_removed(lxb_dom_node_t *removed_node,
         }
     }
 
-    option = NULL;
+    selected = false;
 
     (void) lxb_html_select_options_walk(el, removed_node, in_optgroup,
-                                        lxb_html_select_removed_cb, &option);
-    if (option != NULL) {
-        (void) lxb_html_select_option_removed(el, option->selectedness);
+                                        lxb_html_select_removed_cb, &selected);
+    if (selected) {
+        (void) lxb_html_select_option_unselected(el);
     }
 }
 
@@ -438,25 +408,11 @@ static lxb_status_t
 lxb_html_select_removed_cb(lxb_html_select_element_t *el,
                            lxb_html_option_element_t *option, void *ctx)
 {
-    lxb_html_option_element_t **removed = ctx;
+    bool *selected = ctx;
 
-    *removed = option;
+    *selected = option->selectedness;
 
     return (option->selectedness) ? LXB_STATUS_STOP : LXB_STATUS_OK;
-}
-
-void
-lxb_html_select_selectedness_reset(lxb_dom_node_t *node)
-{
-    while (node != NULL) {
-        if (node->local_name == LXB_TAG_SELECT && node->ns == LXB_NS_HTML) {
-            lxb_html_interface_select(node)->selectedness
-                = LXB_HTML_SELECT_SELECTEDNESS_UNDEF;
-            return;
-        }
-
-        node = node->parent;
-    }
 }
 
 static lxb_status_t
@@ -565,6 +521,83 @@ lxb_html_select_element_insert_steps(lxb_dom_node_t *inserted_node)
     lxb_html_select_element_t *select = lxb_html_interface_select(inserted_node);
 
     (void) lxb_html_select_selectedness_setting_algorithm(select);
+
+    return LXB_STATUS_OK;
+}
+
+lxb_status_t
+lxb_html_select_attr_steps_append(lxb_dom_element_t *element,
+                                  lxb_dom_attr_id_t name,
+                                  const lxb_char_t *old_value, size_t old_len,
+                                  const lxb_char_t *value, size_t value_len,
+                                  lxb_ns_id_t ns)
+{
+    lxb_html_select_element_t *select = lxb_html_interface_select(element);
+
+    if (name == LXB_DOM_ATTR_SIZE) {
+        (void) lxb_html_select_selectedness_update(select);
+    }
+    else if (name == LXB_DOM_ATTR_MULTIPLE) {
+        (void) lxb_html_select_selectedness_setting_algorithm(select);
+    }
+
+    return LXB_STATUS_OK;
+}
+
+lxb_status_t
+lxb_html_select_attr_steps_change(lxb_dom_element_t *element,
+                                  lxb_dom_attr_id_t name,
+                                  const lxb_char_t *old_value, size_t old_len,
+                                  const lxb_char_t *value, size_t value_len,
+                                  lxb_ns_id_t ns)
+{
+    lxb_html_select_element_t *select = lxb_html_interface_select(element);
+
+    if (name == LXB_DOM_ATTR_SIZE) {
+        (void) lxb_html_select_selectedness_update(select);
+    }
+
+    return LXB_STATUS_OK;
+}
+
+lxb_status_t
+lxb_html_select_attr_steps_remove(lxb_dom_element_t *element,
+                                  lxb_dom_attr_id_t name,
+                                  const lxb_char_t *old_value, size_t old_len,
+                                  const lxb_char_t *value, size_t value_len,
+                                  lxb_ns_id_t ns)
+{
+    lxb_html_option_element_t *first = NULL;
+    lxb_html_select_element_t *select = lxb_html_interface_select(element);
+
+    if (name == LXB_DOM_ATTR_SIZE) {
+        (void) lxb_html_select_selectedness_update(select);
+    }
+    else if (name == LXB_DOM_ATTR_MULTIPLE) {
+        (void) lxb_html_select_list_of_options(select,
+                                               lxb_html_select_first_selected_cb,
+                                               &first);
+
+        (void) lxb_html_select_selectedness_setting_algorithm(select);
+    }
+
+    return LXB_STATUS_OK;
+}
+
+static lxb_status_t
+lxb_html_select_first_selected_cb(lxb_html_select_element_t *el,
+                                  lxb_html_option_element_t *option, void *ctx)
+{
+    lxb_html_option_element_t **first = ctx;
+
+    if (option->selectedness) {
+        if (*first == NULL) {
+            *first = option;
+        }
+        else {
+            option->selectedness = false;
+        }
+    }
 
     return LXB_STATUS_OK;
 }

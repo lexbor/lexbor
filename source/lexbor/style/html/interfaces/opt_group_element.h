@@ -15,6 +15,13 @@ extern "C" {
 
 
 LXB_API lxb_status_t
+lxb_style_html_opt_group_attr_append(lxb_dom_element_t *element,
+                                     lxb_dom_attr_id_t name,
+                                     const lxb_char_t *old_value, size_t old_len,
+                                     const lxb_char_t *value, size_t value_len,
+                                     lxb_ns_id_t ns);
+
+LXB_API lxb_status_t
 lxb_style_html_opt_group_attr_remove(lxb_dom_element_t *element,
                                      lxb_dom_attr_id_t name,
                                      const lxb_char_t *old_value, size_t old_len,
