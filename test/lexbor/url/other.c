@@ -315,6 +315,7 @@ TEST_BEGIN(url_path_length)
         {NULL, "file:///C:/a/../..", "/C:/", 2},
         {NULL, "file:\\\\", "/", 1},
         {NULL, "file:\\\\\\\\", "//", 2},
+        {"file:///C:", "/bar", "/C:/bar", 2},
         {"file:///C:/a/b", "/", "/C:/", 2},
         {"file:///C:/a/b", "/..", "/C:/", 2},
         {"https://lexbor.com/b/c/", ".", "/b/c/", 3},

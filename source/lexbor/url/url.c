@@ -6780,6 +6780,11 @@ lxb_url_path_part_by_index(const lxb_url_t *url, size_t index,
         i += 1;
     }
 
+    if (index == 0) {
+        *out_length = length - begin;
+        return &data[begin];
+    }
+
     *out_length = 0;
 
     return NULL;
