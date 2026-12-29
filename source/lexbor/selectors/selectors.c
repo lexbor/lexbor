@@ -147,6 +147,9 @@ static bool
 lxb_selectors_pseudo_class_last_of_type(const lxb_dom_node_t *node);
 
 static bool
+lxb_selectors_pseudo_class_placeholder_shown(const lxb_dom_node_t *node);
+
+static bool
 lxb_selectors_pseudo_class_read_write(const lxb_dom_node_t *node);
 
 static bool
@@ -2057,15 +2060,7 @@ lxb_selectors_pseudo_class(const lxb_selectors_t *selectors,
             break;
 
         case LXB_CSS_SELECTOR_PSEUDO_CLASS_PLACEHOLDER_SHOWN:
-            if (node->local_name == LXB_TAG_INPUT
-                || node->local_name == LXB_TAG_TEXTAREA)
-            {
-                attr = lxb_dom_element_attr_by_id(lxb_dom_interface_element(node),
-                                                  LXB_DOM_ATTR_PLACEHOLDER);
-                return attr != NULL;
-            }
-
-            return false;
+            return lxb_selectors_pseudo_class_placeholder_shown(node);
 
         case LXB_CSS_SELECTOR_PSEUDO_CLASS_READ_ONLY:
             return node->ns == LXB_NS_HTML
@@ -2729,6 +2724,69 @@ lxb_selectors_is_editable(const lxb_dom_node_t *node)
     }
 
     return false;
+}
+
+static bool
+lxb_selectors_pseudo_class_placeholder_shown(const lxb_dom_node_t *node)
+{
+    size_t length;
+    const lxb_dom_attr_t *attr;
+    const lxb_dom_node_t *child;
+
+    /* Input types the placeholder attribute does not apply to. Unknown
+     * types behave as "text", so they are not listed here. */
+    static const lexbor_str_t types[] = {
+        lexbor_str("button"), lexbor_str("checkbox"), lexbor_str("color"),
+        lexbor_str("date"), lexbor_str("datetime-local"), lexbor_str("file"),
+        lexbor_str("hidden"), lexbor_str("image"), lexbor_str("month"),
+        lexbor_str("radio"), lexbor_str("range"), lexbor_str("reset"),
+        lexbor_str("submit"), lexbor_str("time"), lexbor_str("week")
+    };
+
+    if (node->ns != LXB_NS_HTML
+        || (node->local_name != LXB_TAG_INPUT
+            && node->local_name != LXB_TAG_TEXTAREA))
+    {
+        return false;
+    }
+
+    attr = lxb_dom_element_attr_by_id(lxb_dom_interface_element(node),
+                                      LXB_DOM_ATTR_PLACEHOLDER);
+    if (attr == NULL || attr->value == NULL || attr->value->length == 0) {
+        return false;
+    }
+
+    if (node->local_name == LXB_TAG_TEXTAREA) {
+        child = node->first_child;
+
+        while (child != NULL) {
+            if (child->type == LXB_DOM_NODE_TYPE_TEXT
+                && lxb_dom_interface_character_data(child)->data.length != 0)
+            {
+                return false;
+            }
+
+            child = child->next;
+        }
+
+        return true;
+    }
+
+    attr = lxb_dom_element_attr_by_id(lxb_dom_interface_element(node),
+                                      LXB_DOM_ATTR_TYPE);
+    if (attr != NULL) {
+        for (size_t i = 0; i < sizeof(types) / sizeof(lexbor_str_t); i++) {
+            if (lxb_selectors_attr_value_equal(attr, &types[i])) {
+                return false;
+            }
+        }
+    }
+
+    (void) lxb_dom_element_get_attribute(lxb_dom_interface_element(node),
+                                         (const lxb_char_t *) "value", 5,
+                                         &length);
+
+    return length == 0;
 }
 
 static bool
