@@ -1,5 +1,7 @@
 /*
  * Copyright (C) 2026 Alexander Borisov
+ *
+ * Author: youdie006 <https://github.com/youdie006>
  */
 
 #include "helper.h"
@@ -26,17 +28,21 @@ static const test_selector_case_t cases[] = {
         "<!doctype html>"
         "<svg><a id=a href=u></a><a id=b xlink:href=u></a>"
         "<area id=c href=u></area></svg>"
-        "<math><a id=d href=u></a><area id=e href=u></area></math>",
+        "<math><a id=d href=u></a><area id=e href=u></area>"
+        "<a id=f xlink:href=u></a><a id=g xlink:href=u href=u></a>"
+        "<a id=h></a><mrow id=i href=u></mrow></math>",
         ":link",
-        {{"a", 0}, {"b", 0}}
+        {{"a", 0}, {"b", 0}, {"d", 0}, {"g", 0}}
     },
     {
         "<!doctype html>"
         "<svg><a id=a href=u></a><a id=b xlink:href=u></a>"
         "<area id=c href=u></area></svg>"
-        "<math><a id=d href=u></a><area id=e href=u></area></math>",
+        "<math><a id=d href=u></a><area id=e href=u></area>"
+        "<a id=f xlink:href=u></a><a id=g xlink:href=u href=u></a>"
+        "<a id=h></a><mrow id=i href=u></mrow></math>",
         ":any-link",
-        {{"a", 0}, {"b", 0}}
+        {{"a", 0}, {"b", 0}, {"d", 0}, {"g", 0}}
     }
 };
 

@@ -2645,15 +2645,29 @@ lxb_selectors_pseudo_class_last_of_type(const lxb_dom_node_t *node)
 static bool
 lxb_selectors_pseudo_class_link(const lxb_dom_node_t *node)
 {
+    const lxb_dom_attr_t *attr;
+
     if ((node->local_name != LXB_TAG_A
-         || (node->ns != LXB_NS_HTML && node->ns != LXB_NS_SVG))
+         || (node->ns != LXB_NS_HTML && node->ns != LXB_NS_SVG
+             && node->ns != LXB_NS_MATH))
         && (node->local_name != LXB_TAG_AREA || node->ns != LXB_NS_HTML))
     {
         return false;
     }
 
-    return lxb_dom_element_attr_by_id(lxb_dom_interface_element(node),
-                                      LXB_DOM_ATTR_HREF) != NULL;
+    attr = lxb_dom_interface_element(node)->first_attr;
+
+    while (attr != NULL) {
+        if (attr->node.local_name == LXB_DOM_ATTR_HREF
+            && (attr->node.ns != LXB_NS_XLINK || node->ns == LXB_NS_SVG))
+        {
+            return true;
+        }
+
+        attr = attr->next;
+    }
+
+    return false;
 }
 
 static bool
