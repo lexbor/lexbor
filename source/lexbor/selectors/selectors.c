@@ -147,6 +147,9 @@ static bool
 lxb_selectors_pseudo_class_last_of_type(const lxb_dom_node_t *node);
 
 static bool
+lxb_selectors_pseudo_class_link(const lxb_dom_node_t *node);
+
+static bool
 lxb_selectors_pseudo_class_placeholder_shown(const lxb_dom_node_t *node);
 
 static bool
@@ -1900,16 +1903,7 @@ lxb_selectors_pseudo_class(const lxb_selectors_t *selectors,
             return attr != NULL;
 
         case LXB_CSS_SELECTOR_PSEUDO_CLASS_ANY_LINK:
-            if(node->local_name == LXB_TAG_A ||
-               node->local_name == LXB_TAG_AREA ||
-               node->local_name == LXB_TAG_MAP)
-            {
-                attr = lxb_dom_element_attr_by_id(lxb_dom_interface_element(node),
-                                                  LXB_DOM_ATTR_HREF);
-                return attr != NULL;
-            }
-
-            return false;
+            return lxb_selectors_pseudo_class_link(node);
 
         case LXB_CSS_SELECTOR_PSEUDO_CLASS_BLANK:
             return lxb_dom_node_is_empty(node);
@@ -2019,16 +2013,7 @@ lxb_selectors_pseudo_class(const lxb_selectors_t *selectors,
             return lxb_selectors_pseudo_class_last_of_type(node);
 
         case LXB_CSS_SELECTOR_PSEUDO_CLASS_LINK:
-            if (node->local_name == LXB_TAG_A
-                || node->local_name == LXB_TAG_AREA
-                || node->local_name == LXB_TAG_LINK)
-            {
-                attr = lxb_dom_element_attr_by_id(lxb_dom_interface_element(node),
-                                                  LXB_DOM_ATTR_HREF);
-                return attr != NULL;
-            }
-
-            return false;
+            return lxb_selectors_pseudo_class_link(node);
 
         case LXB_CSS_SELECTOR_PSEUDO_CLASS_LOCAL_LINK:
             break;
@@ -2650,6 +2635,34 @@ lxb_selectors_pseudo_class_last_of_type(const lxb_dom_node_t *node)
     }
 
     return true;
+}
+
+static bool
+lxb_selectors_pseudo_class_link(const lxb_dom_node_t *node)
+{
+    const lxb_dom_attr_t *attr;
+
+    if ((node->local_name != LXB_TAG_A
+         || (node->ns != LXB_NS_HTML && node->ns != LXB_NS_SVG
+             && node->ns != LXB_NS_MATH))
+        && (node->local_name != LXB_TAG_AREA || node->ns != LXB_NS_HTML))
+    {
+        return false;
+    }
+
+    attr = lxb_dom_interface_element(node)->first_attr;
+
+    while (attr != NULL) {
+        if (attr->node.local_name == LXB_DOM_ATTR_HREF
+            && (attr->node.ns != LXB_NS_XLINK || node->ns == LXB_NS_SVG))
+        {
+            return true;
+        }
+
+        attr = attr->next;
+    }
+
+    return false;
 }
 
 static bool
