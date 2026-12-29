@@ -88,11 +88,12 @@ typedef enum {
     LXB_DOM_ATTR_TITLE           = 0x0043,
     LXB_DOM_ATTR_TYPE            = 0x0044,
     LXB_DOM_ATTR_VALIGN          = 0x0045,
-    LXB_DOM_ATTR_VALUETYPE       = 0x0046,
-    LXB_DOM_ATTR_VLINK           = 0x0047,
-    LXB_DOM_ATTR_WIDTH           = 0x0048,
-    LXB_DOM_ATTR_XMLNS           = 0x0049,
-    LXB_DOM_ATTR__LAST_ENTRY     = 0x004a
+    LXB_DOM_ATTR_VALUE           = 0x0046,
+    LXB_DOM_ATTR_VALUETYPE       = 0x0047,
+    LXB_DOM_ATTR_VLINK           = 0x0048,
+    LXB_DOM_ATTR_WIDTH           = 0x0049,
+    LXB_DOM_ATTR_XMLNS           = 0x004a,
+    LXB_DOM_ATTR__LAST_ENTRY     = 0x004b
 }
 lxb_dom_attr_id_enum_t;
 

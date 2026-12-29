@@ -150,6 +150,9 @@ static bool
 lxb_selectors_pseudo_class_link(const lxb_dom_node_t *node);
 
 static bool
+lxb_selectors_pseudo_class_placeholder_shown(const lxb_dom_node_t *node);
+
+static bool
 lxb_selectors_pseudo_class_read_write(const lxb_dom_node_t *node);
 
 static bool
@@ -2042,15 +2045,7 @@ lxb_selectors_pseudo_class(const lxb_selectors_t *selectors,
             break;
 
         case LXB_CSS_SELECTOR_PSEUDO_CLASS_PLACEHOLDER_SHOWN:
-            if (node->local_name == LXB_TAG_INPUT
-                || node->local_name == LXB_TAG_TEXTAREA)
-            {
-                attr = lxb_dom_element_attr_by_id(lxb_dom_interface_element(node),
-                                                  LXB_DOM_ATTR_PLACEHOLDER);
-                return attr != NULL;
-            }
-
-            return false;
+            return lxb_selectors_pseudo_class_placeholder_shown(node);
 
         case LXB_CSS_SELECTOR_PSEUDO_CLASS_READ_ONLY:
             return node->ns == LXB_NS_HTML
@@ -2742,6 +2737,180 @@ lxb_selectors_is_editable(const lxb_dom_node_t *node)
     }
 
     return false;
+}
+
+static bool
+lxb_selectors_input_placeholder_applies(const lxb_dom_attr_t *type)
+{
+    static const lexbor_str_t types[] = {
+        lexbor_str("button"), lexbor_str("checkbox"), lexbor_str("color"),
+        lexbor_str("date"), lexbor_str("datetime-local"), lexbor_str("file"),
+        lexbor_str("hidden"), lexbor_str("image"), lexbor_str("month"),
+        lexbor_str("radio"), lexbor_str("range"), lexbor_str("reset"),
+        lexbor_str("submit"), lexbor_str("time"), lexbor_str("week")
+    };
+
+    if (type == NULL) {
+        return true;
+    }
+
+    for (size_t i = 0; i < sizeof(types) / sizeof(lexbor_str_t); i++) {
+        if (lxb_selectors_attr_value_equal(type, &types[i])) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static const lxb_char_t *
+lxb_selectors_skip_digits(const lxb_char_t *data, const lxb_char_t *end)
+{
+    while (data < end && *data >= '0' && *data <= '9') {
+        data++;
+    }
+
+    return data;
+}
+
+static bool
+lxb_selectors_is_valid_float(const lexbor_str_t *str)
+{
+    const lxb_char_t *data, *begin, *end;
+
+    data = str->data;
+    end = data + str->length;
+
+    if (data < end && *data == '-') {
+        data++;
+    }
+
+    begin = data;
+    data = lxb_selectors_skip_digits(begin, end);
+
+    if (data < end && *data == '.') {
+        begin = data + 1;
+        data = lxb_selectors_skip_digits(begin, end);
+    }
+
+    if (data == begin) {
+        return false;
+    }
+
+    if (data < end && (*data == 'e' || *data == 'E')) {
+        data++;
+
+        if (data < end && (*data == '-' || *data == '+')) {
+            data++;
+        }
+
+        begin = data;
+        data = lxb_selectors_skip_digits(begin, end);
+
+        if (data == begin) {
+            return false;
+        }
+    }
+
+    return data == end;
+}
+
+static bool
+lxb_selectors_input_value_is_empty(const lxb_dom_node_t *node,
+                                   const lxb_dom_attr_t *type)
+{
+    bool strip;
+    size_t length;
+    lxb_char_t chr;
+    const lexbor_str_t *str;
+    const lxb_dom_attr_t *attr;
+
+    static const lexbor_str_t str_url = lexbor_str("url");
+    static const lexbor_str_t str_email = lexbor_str("email");
+    static const lexbor_str_t str_number = lexbor_str("number");
+
+    attr = lxb_dom_element_attr_by_id(lxb_dom_interface_element(node),
+                                      LXB_DOM_ATTR_VALUE);
+    if (attr == NULL || attr->value == NULL || attr->value->length == 0) {
+        return true;
+    }
+
+    str = attr->value;
+    length = str->length;
+    strip = false;
+
+    if (type != NULL) {
+        if (lxb_selectors_attr_value_equal(type, &str_number)) {
+            return !lxb_selectors_is_valid_float(str);
+        }
+
+        if (lxb_selectors_attr_value_equal(type, &str_email)) {
+            strip = true;
+
+            attr = lxb_dom_element_attr_by_id(lxb_dom_interface_element(node),
+                                              LXB_DOM_ATTR_MULTIPLE);
+            if (attr != NULL && str->data[length - 1] == ',') {
+                length--;
+            }
+        }
+        else {
+            strip = lxb_selectors_attr_value_equal(type, &str_url);
+        }
+    }
+
+    for (size_t i = 0; i < length; i++) {
+        chr = str->data[i];
+
+        if (chr != '\n' && chr != '\r'
+            && (!strip || (chr != ' ' && chr != '\t' && chr != '\f')))
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static bool
+lxb_selectors_pseudo_class_placeholder_shown(const lxb_dom_node_t *node)
+{
+    const lxb_dom_attr_t *attr;
+
+    if (node->ns != LXB_NS_HTML
+        || (node->local_name != LXB_TAG_INPUT
+            && node->local_name != LXB_TAG_TEXTAREA))
+    {
+        return false;
+    }
+
+    attr = lxb_dom_element_attr_by_id(lxb_dom_interface_element(node),
+                                      LXB_DOM_ATTR_PLACEHOLDER);
+    if (attr == NULL) {
+        return false;
+    }
+
+    if (node->local_name == LXB_TAG_INPUT) {
+        attr = lxb_dom_element_attr_by_id(lxb_dom_interface_element(node),
+                                          LXB_DOM_ATTR_TYPE);
+
+        return lxb_selectors_input_placeholder_applies(attr)
+            && lxb_selectors_input_value_is_empty(node, attr);
+    }
+
+    node = node->first_child;
+
+    while (node != NULL) {
+        if ((node->type == LXB_DOM_NODE_TYPE_TEXT
+             || node->type == LXB_DOM_NODE_TYPE_CDATA_SECTION)
+            && lxb_dom_interface_character_data(node)->data.length != 0)
+        {
+            return false;
+        }
+
+        node = node->next;
+    }
+
+    return true;
 }
 
 static bool

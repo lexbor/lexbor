@@ -25,7 +25,7 @@ attributes_name = [
     "nowrap", "placeholder", "pool", "public", "readonly", "rel", "required",
     "rev", "rules", "scheme", "scope", "scrolling", "selected", "shape", "size",
     "slot", "src", "style", "system", "target", "text", "title", "type",
-    "valign", "valuetype", "vlink", "width", "xmlns"
+    "valign", "value", "valuetype", "vlink", "width", "xmlns"
 ]
 
 
