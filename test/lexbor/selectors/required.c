@@ -36,6 +36,18 @@ static const test_selector_case_t cases[] = {
         "<svg><input id=g required></input><select id=h></select></svg>",
         ":optional",
         {{"b", 0}, {"d", 0}}
+    },
+    {
+        "<!doctype html>"
+        "<input id=a><input id=b type=checkbox>"
+        "<input id=c type=FILE><input id=d type=x>"
+        "<input id=e type=hidden><input id=f type=range>"
+        "<input id=g type=Color><input id=h type=submit>"
+        "<input id=i type=image><input id=j type=reset>"
+        "<input id=k type=button><input id=l required>"
+        "<input id=m required type=hidden>",
+        ":optional",
+        {{"a", 0}, {"b", 0}, {"c", 0}, {"d", 0}}
     }
 };
 

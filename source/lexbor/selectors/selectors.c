@@ -156,6 +156,9 @@ static bool
 lxb_selectors_pseudo_class_read_write(const lxb_dom_node_t *node);
 
 static bool
+lxb_selectors_input_required_applies(const lxb_dom_node_t *node);
+
+static bool
 lxb_selectors_pseudo_class_required(const lxb_dom_node_t *node);
 
 static bool
@@ -2037,7 +2040,9 @@ lxb_selectors_pseudo_class(const lxb_selectors_t *selectors,
             {
                 attr = lxb_dom_element_attr_by_id(lxb_dom_interface_element(node),
                                                   LXB_DOM_ATTR_REQUIRED);
-                return attr == NULL;
+                return attr == NULL
+                    && (node->local_name != LXB_TAG_INPUT
+                        || lxb_selectors_input_required_applies(node));
             }
 
             return false;
