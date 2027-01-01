@@ -156,6 +156,12 @@ static bool
 lxb_selectors_pseudo_class_read_write(const lxb_dom_node_t *node);
 
 static bool
+lxb_selectors_input_required_applies(const lxb_dom_node_t *node);
+
+static bool
+lxb_selectors_pseudo_class_required(const lxb_dom_node_t *node);
+
+static bool
 lxb_selectors_anb_calc(lxb_css_selector_anb_of_t *anb, size_t index);
 
 static lxb_status_t
@@ -2027,13 +2033,16 @@ lxb_selectors_pseudo_class(const lxb_selectors_t *selectors,
             && lxb_selectors_pseudo_class_last_of_type(node);
 
         case LXB_CSS_SELECTOR_PSEUDO_CLASS_OPTIONAL:
-            if (node->local_name == LXB_TAG_INPUT
-                || node->local_name == LXB_TAG_SELECT
-                || node->local_name == LXB_TAG_TEXTAREA)
+            if (node->ns == LXB_NS_HTML
+                && (node->local_name == LXB_TAG_INPUT
+                    || node->local_name == LXB_TAG_SELECT
+                    || node->local_name == LXB_TAG_TEXTAREA))
             {
                 attr = lxb_dom_element_attr_by_id(lxb_dom_interface_element(node),
                                                   LXB_DOM_ATTR_REQUIRED);
-                return attr == NULL;
+                return attr == NULL
+                    && (node->local_name != LXB_TAG_INPUT
+                        || lxb_selectors_input_required_applies(node));
             }
 
             return false;
@@ -2055,16 +2064,7 @@ lxb_selectors_pseudo_class(const lxb_selectors_t *selectors,
             return lxb_selectors_pseudo_class_read_write(node);
 
         case LXB_CSS_SELECTOR_PSEUDO_CLASS_REQUIRED:
-            if (node->local_name == LXB_TAG_INPUT
-                || node->local_name == LXB_TAG_SELECT
-                || node->local_name == LXB_TAG_TEXTAREA)
-            {
-                attr = lxb_dom_element_attr_by_id(lxb_dom_interface_element(node),
-                                                  LXB_DOM_ATTR_REQUIRED);
-                return attr != NULL;
-            }
-
-            return false;
+            return lxb_selectors_pseudo_class_required(node);
 
         case LXB_CSS_SELECTOR_PSEUDO_CLASS_ROOT:
             return lxb_dom_document_root(node->owner_document) == node;
@@ -2938,6 +2938,53 @@ lxb_selectors_pseudo_class_read_write(const lxb_dom_node_t *node)
     }
 
     return lxb_selectors_is_editable(node);
+}
+
+static bool
+lxb_selectors_input_required_applies(const lxb_dom_node_t *node)
+{
+    const lxb_dom_attr_t *attr;
+
+    static const lexbor_str_t types[] = {
+        lexbor_str("button"), lexbor_str("color"), lexbor_str("hidden"),
+        lexbor_str("image"), lexbor_str("range"), lexbor_str("reset"),
+        lexbor_str("submit")
+    };
+
+    attr = lxb_dom_element_attr_by_id(lxb_dom_interface_element(node),
+                                      LXB_DOM_ATTR_TYPE);
+    if (attr == NULL) {
+        return true;
+    }
+
+    for (size_t i = 0; i < sizeof(types) / sizeof(lexbor_str_t); i++) {
+        if (lxb_selectors_attr_value_equal(attr, &types[i])) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static bool
+lxb_selectors_pseudo_class_required(const lxb_dom_node_t *node)
+{
+    if (node->ns != LXB_NS_HTML
+        || (node->local_name != LXB_TAG_INPUT
+            && node->local_name != LXB_TAG_SELECT
+            && node->local_name != LXB_TAG_TEXTAREA))
+    {
+        return false;
+    }
+
+    if (lxb_dom_element_attr_by_id(lxb_dom_interface_element(node),
+                                   LXB_DOM_ATTR_REQUIRED) == NULL)
+    {
+        return false;
+    }
+
+    return node->local_name != LXB_TAG_INPUT
+        || lxb_selectors_input_required_applies(node);
 }
 
 static bool
