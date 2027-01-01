@@ -42,7 +42,8 @@ static const char *test_selectors[] = {
     ":where(a, :lexbor-contains(\"abc\" i x))",
     ":nth-child(2n+1 of p):nth-last-child(odd of .a > b)",
     ":nth-of-type(2n x), a",
-    ":current(a, :not(.b)) :has(> c)"
+    ":current(a, :not(.b)) :has(> c)",
+    "[*|refs='link' i]"
 };
 
 

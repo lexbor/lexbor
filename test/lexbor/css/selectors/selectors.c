@@ -153,6 +153,61 @@ static const lxb_test_entry_t selectors_list[] =
      "",
      lxb_css_selectors_parse},
 
+    {"[*|refs]",
+     "[*|refs]",
+     "",
+     lxb_css_selectors_parse},
+
+    {"[*|refs='link']",
+     "[*|refs=\"link\"]",
+     "",
+     lxb_css_selectors_parse},
+
+    {"[ *|refs = 'link' i ]",
+     "[*|refs=\"link\"i]",
+     "",
+     lxb_css_selectors_parse},
+
+    {"[*|refs|='en']",
+     "[*|refs|=\"en\"]",
+     "",
+     lxb_css_selectors_parse},
+
+    {"*|div[*|refs]",
+     "*|div[*|refs]",
+     "",
+     lxb_css_selectors_parse},
+
+    {"[*|refs",
+     "[*|refs]",
+     "Syntax error. Selectors. End Of File in attribute selector",
+     lxb_css_selectors_parse},
+
+    {"[* |refs]",
+     "",
+     "Syntax error. Selectors. Unexpected token:  ",
+     lxb_css_selectors_parse},
+
+    {"[*| refs]",
+     "",
+     "Syntax error. Selectors. Unexpected token:  ",
+     lxb_css_selectors_parse},
+
+    {"[*|*]",
+     "",
+     "Syntax error. Selectors. Unexpected token: *",
+     lxb_css_selectors_parse},
+
+    {"[*]",
+     "",
+     "Syntax error. Selectors. Unexpected token: ]",
+     lxb_css_selectors_parse},
+
+    {"[*|]",
+     "",
+     "Syntax error. Selectors. Unexpected token: ]",
+     lxb_css_selectors_parse},
+
     {"[ns|refs]",
      "[ns|refs]",
      "",
@@ -1252,7 +1307,8 @@ TEST_BEGIN(lexbor_selectors_destroy_memory)
         {":current(.class, div)"},
         {":nth-child(2n+1 of .class)"},
         {":lexbor-contains(A)"},
-        {":lexbor-contains(\"A\" i)"}
+        {":lexbor-contains(\"A\" i)"},
+        {"[*|refs=\"link\"]"}
     };
 
     size_t entries_length = sizeof(entries) / sizeof(lxb_test_destroy_entry_t);
@@ -1305,7 +1361,9 @@ TEST_BEGIN(lexbor_selectors_failed_memory)
         {":lexbor-contains(1):is(a)"},
         {"a, :lexbor-contains(\"abc\" i x)"},
         {":nth-child(x):is(a)"},
-        {":is(:nth-child(x))"}
+        {":is(:nth-child(x))"},
+        {"[* |refs]"},
+        {"[*|*]"}
     };
 
     size_t entries_length = sizeof(entries) / sizeof(lxb_test_destroy_entry_t);

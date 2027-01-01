@@ -207,6 +207,14 @@ static const test_data_t lxb_data[] = {
         .a = 0, .b = 0, .c = 1
     },
     {
+        .selector = lexbor_str("[*|refs]"),
+        .a = 0, .b = 1, .c = 0
+    },
+    {
+        .selector = lexbor_str("*|div[*|refs='link']"),
+        .a = 0, .b = 1, .c = 1
+    },
+    {
         .selector = lexbor_str(":is(ns|div)"),
         .a = 0, .b = 0, .c = 1
     },
