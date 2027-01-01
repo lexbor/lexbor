@@ -1127,6 +1127,7 @@ lxb_css_selectors_state_element(lxb_css_parser_t *parser,
 static lxb_status_t
 lxb_css_selectors_state_attribute(lxb_css_parser_t *parser)
 {
+    bool any_ns;
     lxb_char_t modifier;
     lxb_status_t status;
     lxb_css_selector_t *selector;
@@ -1141,7 +1142,19 @@ lxb_css_selectors_state_attribute(lxb_css_parser_t *parser)
 
     switch (token->type) {
         case LXB_CSS_SYNTAX_TOKEN_DELIM:
-            if (lxb_css_syntax_token_delim_char(token) != '|') {
+            any_ns = lxb_css_syntax_token_delim_char(token) == '*';
+
+            if (any_ns) {
+                lxb_css_syntax_parser_consume(parser);
+                lxb_css_parser_token_status_m(parser, token);
+
+                if (token->type != LXB_CSS_SYNTAX_TOKEN_DELIM
+                    || lxb_css_syntax_token_delim_char(token) != '|')
+                {
+                    goto failed;
+                }
+            }
+            else if (lxb_css_syntax_token_delim_char(token) != '|') {
                 goto failed;
             }
 
@@ -1154,13 +1167,21 @@ lxb_css_selectors_state_attribute(lxb_css_parser_t *parser)
 
             selector->type = LXB_CSS_SELECTOR_TYPE_ATTRIBUTE;
 
-            selector->ns.data = lexbor_mraw_alloc(parser->memory->mraw, 1);
+            selector->ns.data = lexbor_mraw_alloc(parser->memory->mraw,
+                                                  any_ns ? 2 : 1);
             if (selector->ns.data == NULL) {
                 return LXB_STATUS_ERROR_MEMORY_ALLOCATION;
             }
 
-            selector->ns.data[0] = '\0';
-            selector->ns.length = 0;
+            if (any_ns) {
+                selector->ns.data[0] = '*';
+                selector->ns.data[1] = '\0';
+                selector->ns.length = 1;
+            }
+            else {
+                selector->ns.data[0] = '\0';
+                selector->ns.length = 0;
+            }
 
             lxb_css_selectors_state_string_dup_m(parser->selectors,
                                                  &selector->name);
